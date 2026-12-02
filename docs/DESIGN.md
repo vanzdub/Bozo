@@ -442,3 +442,69 @@ bench, dunes, sky-watching spot). Hidden progress shows only as world effects:
 antenna height, panel patches, bolts on his body, console lights. Inside the
 warehouse the racks hold his drawings; look at one to read it. The look is an
 original design.
+
+## 17. Feeling more alive (added 2026-12-02 at the owner's request)
+
+Built from phases 3 to 5, all on plain rules, all working with no key. Nothing
+here touches the fuel rule: none of it earns fuel or shows progress.
+
+**Questions for visitors** (`robot/questions.py`). He keeps one open question
+("what is rain?"). About two times in three, once he knows a little, it is a
+word from a confirmed memory that he has no memory of yet ("a dog is a
+mammal" leads to "what is a mammal?"); otherwise one of a list of simple
+things. He asks while pondering, watching the sky, wandering or researching,
+switches after 10 hours unanswered, and waits 30 minutes after an answer. An
+answer is an ordinary lesson (same filter, fact-check and fuel); it only
+lowers curiosity and loneliness. The wall shows "answered Bozo's question".
+
+**Warehouse tours** (`robot/tour.py`). Each rack carries a few rule-made lines
+in his voice: who taught it and when, what the fact-check found, how many
+people reminded him, whether it is a core memory or getting blurry. Click a
+drawing in the list or in the 3D warehouse (or press Enter while looking at
+one) for a tour card with previous/next. "Read it aloud" uses the browser's
+built-in speech, only when pressed.
+
+**Body** (`robot/body.py`). `wear` (0 to 100, shown only as words: in good
+shape, a bit squeaky, rattly, falling apart) rises about 6 a day, faster in
+the sand and in storms, and costs a little battery. Wandering finds spare
+parts (30 % per trip, at most 6, visible on his bench); tinkering spends one
+to fix something (wear -22, only above 35). The hidden repairs level only
+slows wear. **Glitches** (a freeze, flickering eyes, a stutter, static in the
+bubble, his head spinning) come mostly from battery below 45 %, at most one
+per 30 minutes, and last 1 to 3 minutes. Simulated: about 0.6 a day normally,
+about 6 a day in a global dust storm.
+
+**Mars** (`robot/mars.py`). Checked 2026-12-02:
+
+- A sol is 24 h 39 min 35.244 s; MSD 44796.0 is about 2000 January 6.0
+  ([Mars24 technical notes](https://oregonl5.nss.org/mist/docs/Mars24J/help/notes.html), mirror of NASA GISS).
+- One-way light time is about 4 to 24 minutes
+  ([ESA Mars Express blog](https://blogs.esa.int/mex/?p=257)). Bozo computes
+  it from the planets' positions (JPL approximate Keplerian elements). Tested
+  against the 2003, 2018 and 2025 close approaches (55.8, 57.6 and 96.1
+  million km, within 1 %); 2020 to 2030 gives 3.5 to 21.9 minutes.
+- Solar conjunction comes about every two years with a pause in commanding
+  ([JPL](https://www.jpl.nasa.gov/news/whats-mars-solar-conjunction-and-why-does-it-matter/)).
+  Bozo treats Mars within 2 degrees of the Sun as blocked (an approximation);
+  that gives 2023-11-12 to 11-24, matching NASA's Nov 11 to 25 pause. The next
+  is March 2028.
+- Dust storms: the 2018 storm reached tau 10.8 and covered a quarter of the
+  planet, and Opportunity's solar power dropped until it fell silent
+  ([JPL](https://www.jpl.nasa.gov/news/opportunity-hunkers-down-during-dust-storm/)).
+  Bozo's storm frequencies (local about every 18 days, regional about every
+  120, global about every 1,500) are tuned for the story, not measured, and
+  the site does not state them as facts. A storm cuts solar charging (never
+  below 30 %), darkens the 3D sky and hides Earth; sleeping in a storm saves
+  extra power so he never sits at zero.
+
+Day and night still follow the computer's clock by default (the owner's
+choice). `BOZO_DAY=mars` switches to a real sol at `BOZO_MARS_LONGITUDE`
+(default 0). The page always shows the sol count since he woke and the
+current signal delay.
+
+**Diary** (`robot/diary.py`). Each night he writes a short diary from the
+day's events and "sends" it with the current delay (held during
+conjunction), shown under "Transmissions to Earth". With an AI key the model
+may reword it (hard daily cap, same filter as visitor text, rules fallback).
+**Replies from Earth are not built**: they depend on the lore outline the
+owner approves first.

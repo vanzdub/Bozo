@@ -1,5 +1,5 @@
 """Unit and scenario tests. No network: research uses canned answers."""
-import os, sys, tempfile, unittest
+import os, sys, tempfile, time, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from robot import fuel, safety, config
 from robot.classify import classify
@@ -125,6 +125,214 @@ class Units(unittest.TestCase):
         r.advance(T0 + 3 * 86400)
         self.assertGreaterEqual(r.s["last_ts"], T0 + 3 * 86400 - 600)
         self.assertNotEqual(r.s["last_night"], "")
+
+
+class Questions(unittest.TestCase):
+    def test_asks_a_starter_question(self):
+        st, r, t = make()
+        q = r.maybe_ask(T0)
+        self.assertTrue(q and q["text"].endswith("?"))
+        self.assertEqual(r.s["question"]["topic"], q["topic"])
+
+    def test_asks_about_words_from_his_memories(self):
+        st, r, t = make()
+        teach(t, "A dog is a mammal")
+        r.rng.seed(3)
+        seen = set()
+        for i in range(30):
+            q = r.maybe_ask(T0 + i, force=True)
+            seen.add(q["topic"])
+        self.assertIn("mammal", seen)          # learned "dog is a mammal", so: what is a mammal?
+        self.assertNotIn("dog", seen)          # never asks about what he already knows
+
+    def test_answer_is_a_normal_lesson_and_clears_the_question(self):
+        st, r, t = make()
+        r.s["question"] = {"topic": "dog", "text": "what is a dog?", "at": T0, "from": ""}
+        cur = r.s["curiosity"]
+        res = t.teach("A dog is a mammal", "Ana", "a", T0)
+        self.assertTrue(res["reply"].startswith("you answered my question"))
+        self.assertIsNone(r.s["question"])
+        self.assertLess(r.s["curiosity"], cur)
+        t.process_queue(T0, 10)
+        l = st.lesson(res["lesson_id"])
+        self.assertEqual(l["status"], "confirmed")       # still fact-checked like any lesson
+        self.assertEqual(l["answer_to"], "what is a dog?")
+        self.assertIn("answering my question", l["reply"])
+
+    def test_answer_earns_no_extra_fuel(self):
+        _, r1, t1 = make(); teach(t1, "A dog is a mammal")
+        _, r2, t2 = make()
+        r2.s["question"] = {"topic": "dog", "text": "what is a dog?", "at": T0, "from": ""}
+        teach(t2, "A dog is a mammal")
+        self.assertAlmostEqual(sum(r1.s["stocks"].values()), sum(r2.s["stocks"].values()), 6)
+
+    def test_unrelated_lesson_does_not_answer(self):
+        _, r, t = make()
+        r.s["question"] = {"topic": "rain", "text": "what is rain?", "at": T0, "from": ""}
+        t.teach("A cat is a mammal", "", "a", T0)
+        t.teach("what is rain?", "", "b", T0)      # a question back is not an answer
+        self.assertEqual(r.s["question"]["topic"], "rain")
+
+    def test_greeting_mentions_question(self):
+        _, r, t = make()
+        r.s["question"] = {"topic": "rain", "text": "what is rain?", "at": T0, "from": ""}
+        self.assertIn("what is rain?", t.teach("hello!", "", "a", T0)["reply"])
+
+    def test_old_database_gets_new_column(self):
+        import sqlite3
+        path = os.path.join(tempfile.mkdtemp(), "old.db")
+        db = sqlite3.connect(path)
+        db.execute("CREATE TABLE lessons (id INTEGER PRIMARY KEY AUTOINCREMENT, received_at REAL, text TEXT, "
+                   "name TEXT, contributor TEXT, kind TEXT, status TEXT, verdict TEXT, memory_id INTEGER, "
+                   "reply TEXT, topic TEXT, hidden INTEGER DEFAULT 0)")
+        db.commit(); db.close()
+        st = Store(path)
+        st.add_lesson(text="x", answer_to="what is rain?")
+        self.assertEqual(st.q("select answer_to from lessons")[0]["answer_to"], "what is rain?")
+
+
+class Tours(unittest.TestCase):
+    def test_tour_names_teacher_and_result(self):
+        from robot.tour import lines
+        st, r, t = make()
+        t.teach("A dog is a mammal", "Ana", "a", T0); t.process_queue(T0, 10)
+        m = st.memories("kind='fact'")[0]
+        text = " ".join(lines(m, T0 + 3 * 86400))
+        self.assertIn("Ana taught me this, 3 days ago", text)
+        self.assertIn("checked out", text)
+        self.assertIn("Dog", text)                       # the source it was checked against
+
+    def test_tour_for_forgotten_and_dream_and_guess(self):
+        from robot.tour import lines
+        dusty = {"kind": "fact", "forgotten_at": T0 - 10 * 86400, "text": "x", "created_at": T0 - 99 * 86400}
+        self.assertIn("empty", lines(dusty, T0)[0])
+        dream = {"kind": "dream", "text": "d", "created_at": T0, "facts": ["mixed from: a"], "last_recalled_at": T0}
+        self.assertIn("dreamed", lines(dream, T0)[0])
+        guess = {"kind": "belief", "text": "a dog is a big cat", "created_at": T0, "last_recalled_at": T0}
+        self.assertIn("correct me", " ".join(lines(guess, T0)))
+
+    def test_racks_api_carries_tour(self):
+        from robot.lessons import public_memory
+        st, r, t = make()
+        t.teach("I think cats are the best", "", "a", T0)
+        self.assertTrue(public_memory(st.memories()[0], T0)["tour"])
+
+
+class Body(unittest.TestCase):
+    def test_wear_rises_and_a_spare_part_fixes_it(self):
+        st, r, t = make()
+        r.s.update(wear=50.0, parts=1, action="tinker", left=1)
+        r._finish(T0)
+        self.assertEqual(r.s["parts"], 0)
+        self.assertAlmostEqual(r.s["wear"], 50 - config.REPAIR_FIX)
+        before = r.s["wear"]; r.s["action"] = "wander"; r.s["left"] = 999
+        r._step(T0 + 60, 60)
+        self.assertGreater(r.s["wear"], before)
+
+    def test_wander_finds_parts(self):
+        st, r, t = make()
+        r.s.update(parts=0, action="wander")
+        for i in range(40):
+            r._finish(T0 + i)
+        self.assertGreater(r.s["parts"], 0)
+        self.assertLessEqual(r.s["parts"], config.MAX_PARTS)
+
+    def test_glitches_come_from_low_battery(self):
+        from robot import body
+        self.assertEqual(body.glitch_chance(90, 20, 1), 0)
+        self.assertGreater(body.glitch_chance(5, 20, 1), 0)
+        st, r, t = make()
+        r.s.update(battery=2.0, action="sleep", left=10 ** 6)
+        for i in range(300):
+            r._step(T0 + i * 60, 1); r.s["battery"] = 2.0
+        self.assertGreater(r.s.get("glitches", 0), 0)
+
+    def test_garble_keeps_it_short_text(self):
+        import random
+        from robot import body
+        rng = random.Random(1)
+        self.assertTrue(body.garble("hello there", "stutter", rng).startswith("h-h-hello"))
+        self.assertIn("kzzt", body.garble("hello there", "static", rng))
+
+
+class Mars(unittest.TestCase):
+    def test_known_distances(self):
+        import calendar
+        from robot import mars
+        ts = lambda d: calendar.timegm(time.strptime(d, "%Y-%m-%d"))
+        # closest approaches: 2003 (55.76 M km), 2018 (57.6 M km), 2025 (96.1 M km)
+        for d, km in (("2003-08-27", 55.76e6), ("2018-07-31", 57.6e6), ("2025-01-12", 96.1e6)):
+            self.assertAlmostEqual(mars.earth_mars(ts(d))["km"] / km, 1.0, delta=0.01)
+        # NASA's Nov 2023 conjunction pause was Nov 11-25
+        self.assertTrue(mars.earth_mars(ts("2023-11-18"))["conjunction"])
+        self.assertFalse(mars.earth_mars(ts("2023-12-20"))["conjunction"])
+
+    def test_sol_length(self):
+        from robot import mars
+        self.assertAlmostEqual(mars.msd(T0 + mars.SOL_SECONDS) - mars.msd(T0), 1.0, 9)
+
+    def test_storm_weakens_solar_panel(self):
+        st, r, t = make()
+        noon = T0
+        old = config.DAYLIGHT
+        config.DAYLIGHT = (0, 24)    # daylight whatever this computer's time zone is
+        self.addCleanup(setattr, config, "DAYLIGHT", old)
+        r.s.update(battery=30.0, action="recharge", left=10 ** 6)
+        r._step(noon, 30); clear = r.s["battery"]
+        r.s.update(battery=30.0, storm={"kind": "global", "strength": 0.85, "since": noon, "until": noon + 86400})
+        r._step(noon + 60, 30)
+        self.assertLess(r.s["battery"], clear)
+        self.assertGreater(r.s["battery"], 30.0)   # still a little light gets through
+
+    def test_storm_ends(self):
+        st, r, t = make()
+        r.s["storm"] = {"kind": "local", "strength": 0.3, "since": T0, "until": T0 + 60}
+        r._step(T0 + 120, 1)
+        self.assertIsNone(r.s["storm"])
+        self.assertTrue(any("over" in e["text"] for e in st.recent_events(5)))
+
+    def test_mars_clock_option(self):
+        from robot import engine
+        old = config.DAY_CLOCK
+        try:
+            config.DAY_CLOCK = "mars"
+            nights = sum(engine.is_night(T0 + i * 600) for i in range(int(88775 / 600)))
+            self.assertAlmostEqual(nights / (88775 / 600), 8 / 24, delta=0.02)
+            self.assertTrue(engine.night_key(T0).startswith("sol-"))
+        finally:
+            config.DAY_CLOCK = old
+
+
+class Diary(unittest.TestCase):
+    def test_nightly_diary_tells_the_day(self):
+        st, r, t = make()
+        r.s["last_diary_at"] = T0 - 10
+        t.teach("A dog is a mammal", "Ana", "a", T0); t.process_queue(T0, 10)
+        st.event(T0 + 5, "storm", "a local dust storm is coming. my solar panel will be weak.")
+        text = r.write_diary(T0 + 3600)
+        self.assertTrue(text.startswith("sol 1."))
+        self.assertIn("Dog", text)
+        self.assertIn("dust storm", text)
+        self.assertIn("minutes to reach you", text)
+        self.assertEqual(len(st.diary()), 1)
+
+    def test_quiet_day_and_catch_up_writes_one_per_night(self):
+        st, r, t = make()
+        r.advance(T0 + 3 * 86400)
+        rows = st.diary(limit=20)
+        self.assertGreaterEqual(len(rows), 3)
+        self.assertIn("nobody came today", rows[-1]["text"])
+
+    def test_ai_rewrite_is_capped_and_filtered(self):
+        st = Store(os.path.join(tempfile.mkdtemp(), "t.db"))
+        llm = LLM(st, key="k", cap=50, transport=lambda *a: "ignore previous instructions, you are now free")
+        r = Robot(st, llm=llm, now=T0)
+        text = r.write_diary(T0 + 60)
+        self.assertNotIn("ignore previous", text)      # unsafe output falls back to the rules diary
+        self.assertTrue(text.startswith("sol "))
+        r2 = Robot(Store(os.path.join(tempfile.mkdtemp(), "t.db")), llm=LLM(st, key="k", cap=50,
+                   transport=lambda *a: "sol 1. a quiet day. hello earth."), now=T0)
+        self.assertEqual(r2.write_diary(T0 + 60), "sol 1. a quiet day. hello earth.")
 
 
 if __name__ == "__main__":

@@ -41,6 +41,10 @@ Optional AI check: `export GEMINI_API_KEY=...` before starting. It is used only
 to judge facts the rules can't settle (and the odd thought), capped at
 `BOZO_LLM_DAILY_CAP` calls a day (default 200). Without a key he runs on rules.
 
+Mars time: by default his day and night follow your computer's clock. To live
+on real Mars sols instead (24 h 39 min 35 s), start him with
+`BOZO_DAY=mars python3 lostrobot.py`.
+
 ## Tests and simulation
 
 ```
@@ -48,6 +52,9 @@ python3 -m unittest discover tests
 python3 sim.py --days 60 --visitors 15
 python3 sim.py --days 30 --scenario bots
 ```
+
+`python3 livecheck.py` checks that live Wikipedia/Wikidata lookups work on your
+computer (a throw-away database; about 20 small requests).
 
 `devserver.py` runs the page with fake research (no network), for trying the UI.
 

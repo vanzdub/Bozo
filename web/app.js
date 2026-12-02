@@ -47,6 +47,15 @@ async function loadState() {
   $("mood").textContent = "mood: " + state.mood;
   $("doing").textContent = ACTION_WORDS[state.action] || state.action;
   $("daytime").textContent = state.night ? "night on Mars" : "day on Mars";
+  const bd = state.body || {}, mr = state.mars || {};
+  $("body").textContent = "body: " + (bd.condition || "?") + " · spare parts: " + (bd.parts || 0);
+  $("storm").hidden = !mr.storm;
+  $("storm").textContent = mr.storm ? mr.storm + " dust storm" : "";
+  $("glitch").hidden = !bd.glitch;
+  $("glitch").textContent = bd.glitch ? "*glitch*" : "";
+  $("sol").textContent = "sol " + (mr.sol || 1) + (mr.clock === "mars" ? " · Mars time " + mr.time : "");
+  $("signal").textContent = mr.conjunction ? "signal to Earth: blocked, the Sun is in the way"
+    : "signal to Earth: about " + mr.signal_minutes + " min one way";
   const needs = $("needs");
   needs.textContent = "";
   Object.keys(NEED_WORDS).forEach((k) => {
@@ -59,6 +68,8 @@ async function loadState() {
   const ev = $("events"); ev.textContent = "";
   state.events.forEach((e) => ev.appendChild(el("li", null, ago(e.t) + " · " + e.text)));
   $("honesty").textContent = state.honesty;
+  $("ask").hidden = !state.question;
+  $("ask-text").textContent = state.question || "";
   window.dispatchEvent(new CustomEvent("bozo-state", { detail: state }));
 }
 
@@ -75,6 +86,7 @@ function wallItem(l) {
   const link = safeLink(l.source);
   if (link) { who.appendChild(document.createTextNode(" · ")); who.appendChild(link); }
   li.appendChild(who);
+  if (l.answer_to) li.appendChild(el("div", "who", "answered Bozo's question: " + l.answer_to));
   if (l.reply) li.appendChild(el("div", "bozo", "Bozo: " + l.reply));
   return li;
 }
@@ -88,13 +100,39 @@ async function loadWall(older) {
   $("more-wall").hidden = rows.length < 20;
 }
 
+// ---------------------------------------------------------------- diary
+let diaryOldest = null;
+async function loadDiary(older) {
+  try {
+    const rows = await (await fetch("/api/diary" + (older && diaryOldest ? "?before=" + diaryOldest : ""))).json();
+    const ul = $("diary");
+    if (!older) ul.textContent = "";
+    if (!rows.length && !older) ul.appendChild(el("li", "who", "no transmissions yet. he writes one each night."));
+    rows.forEach((d) => {
+      const li = el("li");
+      li.appendChild(el("div", "who", "sol " + d.sol + " · " + ago(d.at) + " · " +
+        (d.held ? "held: the Sun is in the way" : "about " + d.minutes + " min to reach Earth")));
+      li.appendChild(el("div", "bozo", d.text));
+      ul.appendChild(li);
+    });
+    if (rows.length) diaryOldest = rows[rows.length - 1].id;
+    $("more-diary").hidden = rows.length < 10;
+  } catch (e) { /* try later */ }
+}
+$("more-diary").addEventListener("click", () => loadDiary(true));
+
 // ---------------------------------------------------------------- racks
 let rackOldest = null, rackDone = false, rackBusy = false;
+const rackList = [];
 function rackCard(m) {
   const d = el("div", "rack " + m.state);
   const c = document.createElement("canvas");
   c.width = 240; c.height = 200;
-  c.setAttribute("aria-label", "Bozo's drawing of: " + m.text);
+  c.setAttribute("aria-label", "Bozo's drawing of: " + m.text + ". Click for the story.");
+  c.tabIndex = 0; c.className = "tourable";
+  const open = () => window.BozoTour.open(rackList, rackList.indexOf(m));
+  c.addEventListener("click", open);
+  c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
   d.appendChild(c);
   if (m.drawing) window.BozoDraw.drawSpec(c, m.drawing);
   const t = el("div", "t", m.text);
@@ -121,7 +159,7 @@ async function loadRacks() {
   rackBusy = true;
   try {
     const rows = await (await fetch("/api/racks" + (rackOldest ? "?before=" + rackOldest : ""))).json();
-    rows.forEach((m) => $("racks").appendChild(rackCard(m)));
+    rows.forEach((m) => { rackList.push(m); $("racks").appendChild(rackCard(m)); });
     if (rows.length) rackOldest = rows[rows.length - 1].id;
     if (rows.length < 12) {
       rackDone = true;
@@ -129,6 +167,62 @@ async function loadRacks() {
     }
   } finally { rackBusy = false; }
 }
+
+// ---------------------------------------------------------------- warehouse tours
+// Click a drawing: Bozo tells you what it is, who taught him and how well he
+// remembers it (the words come from /api/racks "tour", made by plain rules).
+// "read it aloud" uses the browser's own speech, only when you press it.
+window.BozoTour = (() => {
+  let list = [], i = 0, lastFocus = null;
+  const speech = "speechSynthesis" in window;
+  if (!speech) $("tour-speak").hidden = true;
+  function say(text) {
+    if (!speech) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.pitch = 0.6; u.rate = 0.92;   // an old robot voice
+    speechSynthesis.speak(u);
+  }
+  function show() {
+    const m = list[i];
+    if (!m) return;
+    const c = $("tour-pic");
+    c.getContext("2d").clearRect(0, 0, c.width, c.height);
+    if (m.drawing && m.state !== "dusty") window.BozoDraw.drawSpec(c, m.drawing);
+    c.style.opacity = m.state === "dusty" ? 0.15 : m.state === "fading" ? 0.55 : 1;
+    $("tour-title").textContent = m.state === "dusty" ? "an empty shelf" : m.text;
+    const say_ = $("tour-say"); say_.textContent = "";
+    (m.tour || []).forEach((line) => say_.appendChild(el("p", null, line)));
+    const src = $("tour-src"); src.textContent = "";
+    (m.sources || []).forEach((s) => { const a = safeLink(s); if (a) { src.appendChild(a); src.appendChild(document.createTextNode(" ")); } });
+    $("tour-prev").disabled = i <= 0;
+    $("tour-next").disabled = i >= list.length - 1;
+    if (speech) speechSynthesis.cancel();
+  }
+  function open(items, index) {
+    list = items || []; i = Math.max(0, index || 0);
+    lastFocus = document.activeElement;
+    $("tour").hidden = false; document.body.classList.add("touring");
+    show(); $("tour-close").focus();
+  }
+  function close() {
+    $("tour").hidden = true; document.body.classList.remove("touring");
+    if (speech) speechSynthesis.cancel();
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  $("tour-close").addEventListener("click", close);
+  $("tour").addEventListener("click", (e) => { if (e.target === $("tour")) close(); });
+  $("tour-prev").addEventListener("click", () => { if (i > 0) { i--; show(); } });
+  $("tour-next").addEventListener("click", () => { if (i < list.length - 1) { i++; show(); } });
+  $("tour-speak").addEventListener("click", () => { const m = list[i]; if (m) say((m.tour || []).join(" ")); });
+  document.addEventListener("keydown", (e) => {
+    if ($("tour").hidden) return;
+    if (e.key === "Escape") close();
+    else if (e.key === "ArrowRight") $("tour-next").click();
+    else if (e.key === "ArrowLeft") $("tour-prev").click();
+  });
+  return { open, close };
+})();
 
 // ---------------------------------------------------------------- teaching
 $("teach").addEventListener("submit", async (e) => {
@@ -146,11 +240,24 @@ $("teach").addEventListener("submit", async (e) => {
   } finally { btn.disabled = false; }
 });
 $("more-wall").addEventListener("click", () => loadWall(true));
+// "what is a dog?" -> start the answer for them: "A dog is "
+$("ask-answer").addEventListener("click", () => {
+  const q = (state && state.question) || "";
+  const m = /what (?:is|are) (.+?)\?$/i.exec(q);
+  const box = $("lesson");
+  if (m && !box.value.trim()) {
+    const subj = m[1].charAt(0).toUpperCase() + m[1].slice(1);
+    box.value = subj + " is ";
+  }
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+});
 
 new IntersectionObserver((ents) => { if (ents.some((x) => x.isIntersecting)) loadRacks(); })
   .observe($("rack-sentinel"));
 
-loadState(); loadWall(false);
+loadState(); loadWall(false); loadDiary(false);
+setInterval(() => loadDiary(false), 300000);
 setInterval(loadState, 15000);
 // the 3D world loads after this script; send it the state once it is listening
 setTimeout(loadState, 1500);

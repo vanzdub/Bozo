@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS research_cache (topic TEXT PRIMARY KEY, fetched_at RE
 CREATE TABLE IF NOT EXISTS research_queue (lesson_id INTEGER PRIMARY KEY, attempts INTEGER, next_try_at REAL);
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, type TEXT, text TEXT);
 CREATE TABLE IF NOT EXISTS counters (name TEXT, day TEXT, value REAL, PRIMARY KEY (name, day));
+CREATE TABLE IF NOT EXISTS diary (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, sol INTEGER, text TEXT,
+  signal_minutes REAL, held INTEGER DEFAULT 0, by_ai INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, action TEXT, target TEXT);
 """
 
@@ -67,7 +69,17 @@ class Store:
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        self._migrate()
         self.db.commit()
+
+    # columns added after the first release: (table, column, type)
+    LATER_COLUMNS = [("lessons", "answer_to", "TEXT")]
+
+    def _migrate(self):
+        for table, col, typ in self.LATER_COLUMNS:
+            have = [r[1] for r in self.db.execute("PRAGMA table_info(%s)" % table)]
+            if col not in have:
+                self.db.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, col, typ))
 
     # ------------------------------------------------------------ low level
     def q(self, sql, args=()):
@@ -107,6 +119,18 @@ class Store:
 
     def recent_events(self, n=15):
         return self.q("SELECT * FROM events ORDER BY id DESC LIMIT ?", (n,))
+
+    def events_since(self, ts, limit=500):
+        return self.q("SELECT * FROM events WHERE ts > ? ORDER BY id ASC LIMIT ?", (ts, limit))
+
+    def diary_add(self, ts, sol, text, signal_minutes, held, by_ai):
+        return self.x("INSERT INTO diary (ts,sol,text,signal_minutes,held,by_ai) VALUES (?,?,?,?,?,?)",
+                      (ts, sol, text, signal_minutes, 1 if held else 0, 1 if by_ai else 0))
+
+    def diary(self, before=None, limit=10):
+        if before:
+            return self.q("SELECT * FROM diary WHERE id < ? ORDER BY id DESC LIMIT ?", (before, limit))
+        return self.q("SELECT * FROM diary ORDER BY id DESC LIMIT ?", (limit,))
 
     def prune_events(self, keep=5000):
         self.x("DELETE FROM events WHERE id < (SELECT MAX(id) FROM events) - ?", (keep,))

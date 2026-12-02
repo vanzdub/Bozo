@@ -14,7 +14,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import config, engine, fuel
+from . import body, config, engine, fuel, mars
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
 from .llm import LLM
@@ -63,6 +63,7 @@ class App:
         now = now or time.time()
         with self.lock:
             self.robot.advance(now)
+            self.robot.maybe_ask_idle(now)
             self.teacher.process_queue(now)
             self.robot.maybe_llm_thought(now)
             if self.robot.s.get("needs_backup") or now - self.last_backup > 6 * 3600:
@@ -98,11 +99,25 @@ class App:
                 "night": engine.is_night(now), "daylight": engine.is_daylight(now),
                 "world": fuel.world_effects(s["stocks"]), "structures": structures,
                 "skill": round(r.skill(), 3),
+                "question": (s.get("question") or {}).get("text", ""),
+                "mars": self.mars_view(now),
+                "body": {"condition": body.condition(s["wear"]), "parts": s["parts"],
+                         "glitch": r.glitching(now) or ""},
                 "events": [{"t": e["ts"], "text": e["text"]} for e in ev],
                 "brain": "rules + AI" if self.llm.enabled else "rules",
                 "honesty": HONESTY % (" and, when enabled, a language model for some sentences" if self.llm.enabled else ""),
                 "now": now,
             }
+
+    def mars_view(self, now):
+        s = self.robot.s
+        sig = mars.earth_mars(now)
+        st = s.get("storm") if self.robot.storm_strength(now) else None
+        h = mars.mars_hour(now)
+        return {"sol": mars.sols_between(s.get("born_at", now), now) + 1, "clock": config.DAY_CLOCK,
+                "time": "%02d:%02d" % (int(h), int((h % 1) * 60)),
+                "signal_minutes": round(sig["minutes"]), "conjunction": sig["conjunction"],
+                "storm": st["kind"] if st else "", "storm_strength": st["strength"] if st else 0}
 
     def wall(self, before=None, limit=20):
         where = "hidden=0 AND status NOT IN ('rejected')"
@@ -120,7 +135,8 @@ class App:
                     src = m["sources"][0]
             out.append({"id": l["id"], "text": l["text"], "name": l["name"] or "a visitor",
                         "status": l["status"], "badge": STATUS_TEXT.get(l["status"], l["status"]),
-                        "reply": l.get("reply") or "", "at": l["received_at"], "source": src})
+                        "reply": l.get("reply") or "", "at": l["received_at"], "source": src,
+                        "answer_to": l.get("answer_to") or ""})
         return out
 
     def racks(self, before=None, limit=config.RACKS_PAGE, now=None):
@@ -201,6 +217,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, app.state())
             if path == "/api/wall":
                 return self._send(200, app.wall(q.get("before") if (q.get("before") or "").isdigit() else None))
+            if path == "/api/diary":
+                b = q.get("before") or ""
+                with app.lock:
+                    rows = app.store.diary(int(b) if b.isdigit() else None)
+                return self._send(200, [{"id": d["id"], "at": d["ts"], "sol": d["sol"], "text": d["text"],
+                                         "minutes": round(d["signal_minutes"] or 0), "held": bool(d["held"])}
+                                        for d in rows])
             if path == "/api/racks":
                 b, n = q.get("before"), q.get("limit") or ""
                 return self._send(200, app.racks(b if b and b.isdigit() else None,
