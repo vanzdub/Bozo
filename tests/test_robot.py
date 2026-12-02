@@ -546,5 +546,55 @@ class Creator(unittest.TestCase):
             srv.shutdown()
 
 
+class SortingTable(unittest.TestCase):
+    def test_new_lessons_show_on_the_table_until_sorted(self):
+        from robot.server import App
+        app = App(os.path.join(tempfile.mkdtemp(), "t.db"), researcher=FakeResearcher(PAGES), llm=LLM(None, key=""), now=T0)
+        app.teacher.teach("A dog is a mammal", "", "a", T0)
+        app.teacher.process_queue(T0 + 5, 10)
+        self.assertEqual([m["text"] for m in app.table(T0 + 10)], ["A dog is a mammal"])
+        self.assertEqual(app.racks(now=T0 + 10), [])
+        app.robot.sort(T0 + 20)
+        self.assertEqual(app.table(T0 + 30), [])
+        self.assertEqual(len(app.racks(now=T0 + 30)), 1)
+
+
+class Workbench(unittest.TestCase):
+    def test_he_starts_on_a_new_lesson_at_once(self):
+        st, r, t = make()
+        r.s["action"], r.s["left"], r.s["battery"] = "wander", 30, 80
+        teach(t, "A dog is a mammal")
+        self.assertEqual(r.s["action"], "sort_racks")
+        self.assertTrue(r.s["working"])
+        self.assertLessEqual(r.s["left"], config.WORK_MINUTES[1])
+        r.advance(T0 + 6 * 60)
+        self.assertEqual(st.count_memories("racked_at IS NOT NULL"), 1)
+        self.assertEqual(r.s["work"], [])
+
+    def test_ten_on_the_bench_then_a_line(self):
+        from robot.server import App
+        app = App(os.path.join(tempfile.mkdtemp(), "t.db"), researcher=FakeResearcher(PAGES), llm=LLM(None, key=""), now=T0)
+        app.robot.s["battery"] = 90
+        for i in range(13):
+            app.teacher._hearsay({"kind": "story"}, 0, "story number %d about my garden" % i, "garden",
+                                 "garden%d" % i, "", "who%d" % i, T0 + i)
+        w = app.work_view()
+        self.assertEqual((w["count"], w["bench"], w["line"]), (13, 10, 3))
+        places = [m["place"] for m in app.table(T0 + 20)]
+        self.assertEqual(places[0], "working on it now")
+        self.assertIn("in line, #1", places)
+        for k in range(1, 14 * 5 + 1):                       # one at a time, a few minutes each
+            app.robot.advance(T0 + k * 60)
+        self.assertEqual(app.work_view()["count"], 0)
+        self.assertEqual(app.store.count_memories("racked_at IS NOT NULL AND kind != 'dream'"), 13)
+
+    def test_too_drained_to_start(self):
+        st, r, t = make()
+        r.s["action"], r.s["battery"] = "recharge", 5
+        teach(t, "A dog is a mammal")
+        self.assertEqual(r.s["action"], "recharge")
+        self.assertEqual(len(r.s["work"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -78,6 +78,7 @@ async function loadState() {
   $("ask").hidden = !state.question;
   $("ask-text").textContent = state.question || "";
   window.dispatchEvent(new CustomEvent("bozo-state", { detail: state }));
+  showWork(state.work || {});
 }
 
 
@@ -131,13 +132,28 @@ $("more-diary").addEventListener("click", () => loadDiary(true));
 // ---------------------------------------------------------------- racks
 let rackOldest = null, rackDone = false, rackBusy = false;
 const rackList = [];
-function rackCard(m) {
+// live work: lessons arrive on his terminal; he draws and racks them one by one
+let workKey = "";
+function showWork(w) {
+  $("workbar").hidden = !w.count;
+  if (!w.count) { if (workKey) { workKey = ""; loadTable(); } return; }
+  $("work-now").textContent = w.working ? "working on: " + (w.topics[0] || "a lesson") : "a lesson is waiting on his terminal";
+  const more = [];
+  if (w.bench > 1) more.push((w.bench - 1) + " more on his workbench");
+  if (w.line) more.push(w.line + " in line");
+  $("work-more").textContent = more.length ? "· " + more.join(" · ") : "";
+  const key = w.id + ":" + w.count;
+  if (key !== workKey) { workKey = key; loadTable(); }
+}
+
+function rackCard(m, list) {
+  list = list || rackList;
   const d = el("div", "rack " + m.state);
   const c = document.createElement("canvas");
   c.width = 240; c.height = 200;
   c.setAttribute("aria-label", "Bozo's drawing of: " + m.text + ". Click for the story.");
   c.tabIndex = 0; c.className = "tourable";
-  const open = () => window.BozoTour.open(rackList, rackList.indexOf(m));
+  const open = () => window.BozoTour.open(list, list.indexOf(m));
   c.addEventListener("click", open);
   c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
   d.appendChild(c);
@@ -149,6 +165,7 @@ function rackCard(m) {
   if (m.core) by.appendChild(el("span", "core", " · core memory"));
   if (m.taught > 1) by.appendChild(document.createTextNode(" · taught " + m.taught + "×"));
   d.appendChild(by);
+  if (m.place) d.appendChild(el("div", "place" + (m.place === "working on it now" ? " now" : ""), m.place));
   if ((m.facts && m.facts.length) || (m.sources && m.sources.length) || m.note) {
     const det = el("details");
     det.appendChild(el("summary", null, "reference card"));
@@ -161,6 +178,32 @@ function rackCard(m) {
   }
   return d;
 }
+// lessons not sorted yet, and racks sorted since the page loaded
+const tableList = [];
+let tableKey = "";
+async function loadTable() {
+  let rows;
+  try { rows = await (await fetch("/api/table")).json(); } catch (e) { return; }
+  const key = rows.map((m) => m.id + m.verdict).join(",");
+  if (key !== tableKey) {
+    tableKey = key;
+    tableList.length = 0;
+    const box = $("table"); box.textContent = "";
+    rows.forEach((m) => { tableList.push(m); box.appendChild(rackCard(m, tableList)); });
+    $("table-wrap").hidden = rows.length === 0;
+  }
+  if (!rackList.length && !rackDone) return;
+  let fresh;
+  try { fresh = await (await fetch("/api/racks")).json(); } catch (e) { return; }
+  const newest = rackList.length ? rackList[0].id : 0;
+  fresh.filter((m) => m.id > newest).reverse().forEach((m) => {
+    rackList.unshift(m);
+    $("racks").prepend(rackCard(m));
+    if (!rackOldest) rackOldest = m.id;
+  });
+  if (rackList.length) $("rack-sentinel").textContent = "that's every rack so far.";
+}
+
 async function loadRacks() {
   if (rackBusy || rackDone) return;
   rackBusy = true;
@@ -241,7 +284,7 @@ $("teach").addEventListener("submit", async (e) => {
       body: JSON.stringify({ text: $("lesson").value.slice(0, 280), name: $("name").value.slice(0, 24) }) });
     const res = await r.json();
     $("reply").textContent = "Bozo: " + (res.reply || "...");
-    if (res.ok) { $("lesson").value = ""; loadWall(false); loadState(); }
+    if (res.ok) { $("lesson").value = ""; loadWall(false); loadState(); loadTable(); }
   } catch (err) {
     $("reply").textContent = "Bozo: *static* ...I couldn't hear you. try again?";
   } finally { btn.disabled = false; }
@@ -271,7 +314,7 @@ $("chat").addEventListener("submit", async (e) => {
       body: JSON.stringify({ text, name: $("name").value.slice(0, 24) }) });
     const res = await r.json();
     chatLine("bozo", res.reply || "...", res.learned ? "noted as a lesson: " + (res.badge || "checking...") : "");
-    if (res.learned) { loadWall(false); loadState(); }
+    if (res.learned) { loadWall(false); loadState(); loadTable(); }
   } catch (err) {
     chatLine("bozo", "*static* ...I couldn't hear you. try again?");
   } finally { btn.disabled = false; box.focus(); }
@@ -295,7 +338,12 @@ new IntersectionObserver((ents) => { if (ents.some((x) => x.isIntersecting)) loa
 
 loadState(); loadWall(false); loadDiary(false);
 setInterval(() => loadDiary(false), 300000);
-setInterval(loadState, 15000);
+// every 15 s, or every 3 s while he is working so visitors can watch
+(function tick() {
+  loadState().finally(() => setTimeout(tick, state && state.work && state.work.count ? 3000 : 15000));
+})();
+loadTable();
+setInterval(loadTable, 20000);
 // the 3D world loads after this script; send it the state once it is listening
 setTimeout(loadState, 1500);
 setInterval(() => loadWall(false), 30000);

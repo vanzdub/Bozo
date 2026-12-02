@@ -19,6 +19,10 @@ LOOP_SECONDS = 20          # how often the server checks the clock (not his spee
 TIMEZONE_OFFSET_HOURS = None  # None = the computer's local time zone
 
 # ------------------------------------------------------------------ the clock
+WORKBENCH = 10            # lessons he works on at once; more wait in line
+WORK_MINUTES = (2, 4)     # time to draw and rack one lesson
+MAX_LINE = 500            # beyond this, lessons wait for his normal sorting
+WORK_MIN_BATTERY = 10     # below this he charges first
 STEP_MINUTES = 1           # one engine step = one real minute
 CATCHUP_CHUNK_MIN = 10     # after downtime, replay in 10 minute chunks
 CATCHUP_DETAIL_DAYS = 30   # beyond this, one coarse jump

@@ -549,3 +549,14 @@ hint). A typed name never counts, so visitors can't pretend. It changes words
 only: no extra fuel, limits, verdicts or progress. "Forget me" deletes the
 secret, which signs out every browser. Honesty stays: he says the owner made the
 program and the lost-robot part is a story.
+
+## 21. Working on lessons right away (added 2026-12-02 at the owner's request)
+A finished lesson (checked, or kept as hearsay) arrives on his old terminal and
+goes on his workbench (`state["work"]`). He drops what he is doing and works on
+it at once (action `sort_racks`, 2 to 4 minutes per lesson): in 3D he reads it
+at the terminal, carries the printout to the racks and racks it. Up to
+`WORKBENCH` = 10 lessons sit on the bench; more wait in line and he takes them in
+order. Below `WORK_MIN_BATTERY` he charges first. The page shows a live work bar
+("working on: dog · 2 more on his workbench · 3 in line"), the sorting table
+labels each lesson's place, and the page polls every 3 seconds while he works.
+Working changes no fuel, verdicts or limits.
