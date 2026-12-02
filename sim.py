@@ -42,6 +42,7 @@ def run(days, visitors, scenario, seed=1):
     acts, moods = collections.Counter(), collections.Counter()
     lo = {k: 100 for k in config.NEEDS}; hi = {k: 0 for k in config.NEEDS}
     monthly = []
+    wears = []
     t = t0
     known_topics = 0
     for d in range(days):
@@ -79,8 +80,9 @@ def run(days, visitors, scenario, seed=1):
             r._step(t, 10)
             acts[r.s["action"]] += 1
             moods[r.mood(t)] += 1
-            for k in config.NEEDS:
-                lo[k] = min(lo[k], r.s[k]); hi[k] = max(hi[k], r.s[k])
+            for k in config.NEEDS + ("wear",):
+                lo[k] = min(lo.get(k, 100), r.s[k]); hi[k] = max(hi.get(k, 0), r.s[k])
+            wears.append(r.s["wear"])
         r.s["last_ts"] = t
         if (d + 1) % 30 == 0 or d == days - 1:
             monthly.append((d + 1, r.active_count(), st.count_memories(), st.count_memories("forgotten_at IS NOT NULL"),
@@ -94,7 +96,10 @@ def run(days, visitors, scenario, seed=1):
     for row in st.q("select hash, raw_credit from contributors"):
         key = row["hash"] if row["hash"].startswith("bot") else "people"
         fuel_by[key] += fuel.soft_cap(row["raw_credit"])   # what each one could add per day
-    return dict(acts=acts, moods=moods, lo=lo, hi=hi, monthly=monthly, look=look, hits=hits, miss=miss,
+    events = collections.Counter(row["type"] for row in st.q("select type from events"))
+    body = dict(storms=r.s.get("storms", 0), calls=r.s.get("calls", 0), glitches=r.s.get("glitches", 0), repairs=r.s.get("repairs_done", 0), parts=r.s["parts"],
+                wear_avg=sum(wears) / max(1, len(wears)), events=events)
+    return dict(body=body, acts=acts, moods=moods, lo=lo, hi=hi, monthly=monthly, look=look, hits=hits, miss=miss,
                 fuel_by=fuel_by, lessons=st.count_memories(), rejected=st.q("select name, sum(value) v from counters where name like 'rejected_%' group by name"))
 
 
@@ -106,6 +111,11 @@ def report(days, visitors, scenario):
     mt = sum(out["moods"].values())
     lines += ["", "Mood mix:"] + ["  %-9s %5.1f %%" % (m, 100 * n / mt) for m, n in out["moods"].most_common()]
     lines += ["", "Need ranges: " + ", ".join("%s %d-%d" % (k, out["lo"][k], out["hi"][k]) for k in config.NEEDS)]
+    b = out["body"]
+    lines += ["Body: wear %d-%d (avg %.0f), %d repairs with spare parts, %d parts left, %d glitches (%.1f/day)" % (
+        out["lo"]["wear"], out["hi"]["wear"], b["wear_avg"], b["repairs"], b["parts"], b["glitches"], b["glitches"] / days)]
+    lines += ["Mars: %d dust storms, %d calls to Earth" % (b["storms"], b["calls"])]
+    lines += ["Events: " + ", ".join("%s %d" % kv for kv in b["events"].most_common())]
     lines += ["", "Day   active racks  memories  forgotten  hidden levels (log scale)"]
     lines += ["%-5d %12d %9d %10d  %s" % m for m in out["monthly"]]
     if out["look"]:

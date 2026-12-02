@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import config, drawing, fuel, questions
+from . import body, config, drawing, fuel, mars, questions
 
 THOUGHTS = {
     "recharge": ["sun on the panel. mmm, volts.", "charging... slowly. very slowly.",
@@ -52,22 +52,30 @@ def day_key(now):
     return time.strftime("%Y-%m-%d", local(now))
 
 
+def hour(now):
+    """Hour of his day: the computer's clock, or a Mars sol when BOZO_DAY=mars."""
+    if config.DAY_CLOCK == "mars":
+        return mars.mars_hour(now)
+    t = local(now)
+    return t.tm_hour + t.tm_min / 60.0
+
+
 def is_night(now):
-    h = local(now).tm_hour
+    h = hour(now)
     return h >= config.NIGHT_START_HOUR or h < config.NIGHT_END_HOUR
 
 
 def is_daylight(now):
-    h = local(now).tm_hour
+    h = hour(now)
     return config.DAYLIGHT[0] <= h < config.DAYLIGHT[1]
 
 
 def night_key(now):
-    """The night belongs to the evening it started on."""
-    t = local(now)
-    if t.tm_hour < config.NIGHT_END_HOUR:
-        return day_key(now - 86400)
-    return day_key(now)
+    """The night belongs to the evening (or sol) it started on."""
+    early = hour(now) < config.NIGHT_END_HOUR
+    if config.DAY_CLOCK == "mars":
+        return "sol-%d" % (mars.local_sol(now) - (1 if early else 0))
+    return day_key(now - 86400) if early else day_key(now)
 
 
 def strength(m, now):
@@ -101,6 +109,8 @@ def new_state(now):
         "last_night": "", "last_proud_at": 0, "last_visit_at": 0, "last_llm_thought": 0,
         "action_counts": {}, "needs_backup": False,
         "question": None, "asked": [], "question_cleared_at": 0,
+        "wear": 15.0, "parts": 1, "glitch": None, "last_glitch_event": 0,
+        "storm": None,
     }
 
 
@@ -158,8 +168,11 @@ class Robot:
             "ponder": (0.15 + co / 100 * 0.5) if have_mem else -9,
             "wander": 0.15 + cu / 100 * 0.6,
             "watch_sky": 0.1 + lo / 100 * 0.9 + (0.15 if night else 0),
-            "tinker": 0.2 + (0.2 if 30 < b < 70 else 0),
+            "tinker": 0.2 + (0.2 if 30 < b < 70 else 0)
+                      + (s["wear"] / 100 * 0.8 if s["parts"] > 0 and s["wear"] > config.REPAIR_FROM else 0),
         }
+        if s["parts"] == 0 and s["wear"] > 45:
+            scores["wander"] += 0.25   # go and look for spare parts
         if b < 10:  # nearly empty: only charge or rest
             for k in scores:
                 if k not in ("recharge", "sleep"):
@@ -191,10 +204,19 @@ class Robot:
         extra = MOOD_LINES.get(self.mood(now), "")
         if extra and self.rng.random() < 0.35:
             line = extra
+        if self.storm_strength(now) and self.rng.random() < 0.4:
+            line = self.rng.choice(mars.STORM_THOUGHTS)
         static = fuel.world_effects(self.s["stocks"])["static"]
         if self.s["battery"] < 15 and self.rng.random() < static:
             line = line.replace(" ", " ..", 1) + " *bzzt*"
+        g = self.glitching(now)
+        if g:
+            line = body.garble(line, g, self.rng)
         return line[:160]
+
+    def glitching(self, now):
+        g = self.s.get("glitch")
+        return g["kind"] if g and now < g["until"] else None
 
     # ------------------------------------------------------------ living
     def advance(self, now):
@@ -242,13 +264,25 @@ class Robot:
             s[k] += v * minutes
         if s["action"] == "sleep":
             s["battery"] += 0.05 * minutes   # sleeping saves most of the drain
+        self._weather(t, minutes)
         fx = config.ACTIONS[s["action"]]["fx"]
         if s["action"] == "recharge" and not is_daylight(t):
             fx = {}
+        storm = self.storm_strength(t)
+        if storm and s["action"] in ("recharge", "watch_sky"):
+            fx = dict(fx)
+            if s["action"] == "recharge":
+                fx["battery"] = fx.get("battery", 0) * mars.solar_factor(s["storm"])
+            else:   # he can't see Earth through thick dust
+                fx["loneliness"] = fx.get("loneliness", 0) * (1 - storm)
         for k, v in fx.items():
             s[k] += v * minutes
+        s["battery"] -= s["wear"] / 100 * config.WEAR_BATTERY_COST * minutes
+        s["wear"] = clamp(s["wear"] + body.wear_rate(s["action"], fuel.level(s["stocks"].get("repairs", 0)),
+                                                     self.storm_strength(t)) * minutes)
         for k in config.NEEDS:
             s[k] = clamp(s[k])
+        self._maybe_glitch(t, minutes)
         s["left"] -= minutes
         s["minutes"] += minutes
         if s["left"] <= 0:
@@ -257,8 +291,66 @@ class Robot:
         if is_night(t) and s["last_night"] != night_key(t):
             self.nightly(t)
 
+    def storm_strength(self, t):
+        st = self.s.get("storm")
+        return st["strength"] if st and t < st["until"] else 0.0
+
+    def _weather(self, t, minutes):
+        s = self.s
+        st = s.get("storm")
+        if st and t >= st["until"]:
+            s["storm"] = None
+            self.store.event(t, "storm", "the %s dust storm is over. the sun is back!" % st["kind"])
+        elif not st:
+            new = mars.maybe_storm(self.rng, minutes)
+            if new:
+                kind, strength, dur = new
+                s["storm"] = {"kind": kind, "strength": round(strength, 2), "since": t, "until": t + dur * 60}
+                s["storms"] = s.get("storms", 0) + 1
+                self.store.event(t, "storm", "a %s dust storm is coming. my solar panel will be weak." % kind)
+
+    def _call_earth(self, t):
+        """He sends a hello toward Earth. It takes minutes to get there; nobody answers (yet)."""
+        sig = mars.earth_mars(t)
+        if sig["conjunction"]:
+            text = "tried to call Earth, but the Sun is in the way."
+        elif self.storm_strength(t) > 0.6:
+            text = "tried to find Earth in the sky, but the dust is too thick."
+        else:
+            text = "sent a hello toward Earth. it takes about %d minutes to get there." % round(sig["minutes"])
+        self.s["calls"] = self.s.get("calls", 0) + 1
+        if self.rng.random() < 0.5:   # don't fill the log with every call
+            self.store.event(t, "call", text)
+        return text
+
+    def _maybe_glitch(self, t, minutes):
+        s = self.s
+        if self.glitching(t) or self.rng.random() >= body.glitch_chance(s["battery"], s["wear"], minutes):
+            return None
+        kind = self.rng.choice(body.GLITCHES)
+        s["glitch"] = {"kind": kind, "until": t + self.rng.randint(*config.GLITCH_MINUTES) * 60}
+        s["thought"] = body.garble(s["thought"], kind, self.rng)[:160]
+        s["glitches"] = s.get("glitches", 0) + 1
+        if t - s.get("last_glitch_event", 0) > config.GLITCH_EVENT_HOURS * 3600:
+            s["last_glitch_event"] = t
+            why = "low battery" if s["battery"] < config.GLITCH_BATTERY else "old parts"
+            self.store.event(t, "glitch", "glitch: %s (%s)" % (body.GLITCH_WORDS[kind], why))
+        return kind
+
     def _finish(self, t):
         a = self.s["action"]
+        s = self.s
+        if a == "wander" and s["parts"] < config.MAX_PARTS and self.rng.random() < config.PART_FIND_CHANCE:
+            s["parts"] += 1
+            self.store.event(t, "part", "found a %s in the sand. spare parts: %d" % (
+                self.rng.choice(body.PARTS), s["parts"]))
+        elif a == "tinker" and s["parts"] > 0 and s["wear"] > config.REPAIR_FROM:
+            s["parts"] -= 1
+            s["wear"] = clamp(s["wear"] - config.REPAIR_FIX)
+            s["repairs_done"] = s.get("repairs_done", 0) + 1
+            self.store.event(t, "repair", "fixed %s with a spare part" % self.rng.choice(body.FIXES))
+        if a == "watch_sky":
+            self._call_earth(t)
         if a == "sort_racks":
             n = self.sort(t, limit=3)
             if n:

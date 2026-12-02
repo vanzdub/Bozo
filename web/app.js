@@ -47,6 +47,15 @@ async function loadState() {
   $("mood").textContent = "mood: " + state.mood;
   $("doing").textContent = ACTION_WORDS[state.action] || state.action;
   $("daytime").textContent = state.night ? "night on Mars" : "day on Mars";
+  const bd = state.body || {}, mr = state.mars || {};
+  $("body").textContent = "body: " + (bd.condition || "?") + " · spare parts: " + (bd.parts || 0);
+  $("storm").hidden = !mr.storm;
+  $("storm").textContent = mr.storm ? mr.storm + " dust storm" : "";
+  $("glitch").hidden = !bd.glitch;
+  $("glitch").textContent = bd.glitch ? "*glitch*" : "";
+  $("sol").textContent = "sol " + (mr.sol || 1) + (mr.clock === "mars" ? " · Mars time " + mr.time : "");
+  $("signal").textContent = mr.conjunction ? "signal to Earth: blocked, the Sun is in the way"
+    : "signal to Earth: about " + mr.signal_minutes + " min one way";
   const needs = $("needs");
   needs.textContent = "";
   Object.keys(NEED_WORDS).forEach((k) => {

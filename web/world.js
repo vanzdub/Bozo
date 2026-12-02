@@ -201,6 +201,12 @@ mesh(new THREE.BoxGeometry(3, 0.15, 1.4), mat("#6d5a48"), 0, 1.1, 0, bench);
 mesh(new THREE.TorusGeometry(0.3, 0.1, 6, 12), mat("#888"), -0.6, 1.3, 0, bench);
 mesh(new THREE.BoxGeometry(0.5, 0.3, 0.4), mat("#a33"), 0.7, 1.33, 0, bench);
 walls.push([22.5, 25.5, -10.7, -9.3]);
+const spareParts = [];   // spare parts he found in the sand, lined up on the bench
+for (let i = 0; i < 6; i++) {
+  const g = i % 3 === 0 ? new THREE.TorusGeometry(0.12, 0.04, 6, 10) : i % 3 === 1 ? new THREE.CylinderGeometry(0.06, 0.06, 0.3, 6) : new THREE.BoxGeometry(0.2, 0.12, 0.2);
+  const p = mesh(g, mat(["#9aa0a6", "#b87333", "#6f7a80"][i % 3]), -1.2 + i * 0.45, 1.28, 0.45, bench);
+  p.visible = false; spareParts.push(p);
+}
 walls.push([13.5, 18.5, -7.5, -4.5]);
 
 // ---------------------------------------------------------------- Bozo
@@ -306,7 +312,15 @@ addEventListener("bozo-state", (e) => {
   const b = (st.needs.battery || 0) / 100;
   chest.scale.x = Math.max(0.05, b); chest.material.color.set(b < 0.2 ? "#e0455a" : "#7fe08a");
   bubble.textContent = st.thought;
+  const bd = st.body || {};
+  spareParts.forEach((p, i) => (p.visible = i < (bd.parts || 0)));
+  wornLean = { "in good shape": 0, "a bit squeaky": 0.02, "rattly": 0.05, "falling apart": 0.09 }[bd.condition] || 0;
+  glitch = bd.glitch || "";
+  const mr = st.mars || {};
+  storm = mr.storm ? mr.storm_strength || 0.5 : 0;
 });
+let wornLean = 0, glitch = "", storm = 0;
+const DUST = new THREE.Color("#8a5a3a");
 
 // ---------------------------------------------------------------- racks with drawings
 const loader = [];
@@ -431,7 +445,7 @@ function frame() {
   // Bozo rolls toward his spot, slowly (he is old)
   tmp.copy(target).sub(bozo.position); tmp.y = 0;
   const dist = tmp.length();
-  const moving = dist > 0.3;
+  const moving = dist > 0.3 && glitch !== "freeze";
   if (moving) {
     // go through the door, not the wall
     const insideB = bozo.position.z < W.z1 && bozo.position.z > W.z0;
@@ -450,8 +464,10 @@ function frame() {
   bozo.position.y = bInside ? 0.1 : duneHeight(bozo.position.x, bozo.position.z);
   const a = st ? st.action : "";
   body.position.y = moving ? Math.abs(Math.sin(t * 8)) * 0.05 : 0;
+  body.rotation.z = wornLean + (glitch === "stutter" ? Math.sin(t * 40) * 0.04 : 0);
   head.rotation.x = a === "sleep" ? 0.35 : a === "watch_sky" && !moving ? -0.5 : a === "research" || a === "sort_racks" ? 0.15 : 0;
-  head.rotation.y = a === "ponder" && !moving ? Math.sin(t * 0.7) * 0.4 : 0;
+  head.rotation.y = glitch === "spin" ? t * 6 : a === "ponder" && !moving ? Math.sin(t * 0.7) * 0.4 : 0;
+  eyes.forEach((e) => (e.visible = glitch === "eyes" || glitch === "static" ? Math.sin(t * 25) > 0 : true));
   arms[1].rotation.x = !moving && (a === "draw" || a === "tinker") ? -1.1 + Math.sin(t * 6) * 0.3 :
     !moving && a === "sort_racks" ? -1.4 + Math.sin(t * 2) * 0.2 : 0;
   arms[0].rotation.z = st && st.mood === "lonely" && !moving ? -2.4 + Math.sin(t * 5) * 0.3 : 0;
@@ -466,13 +482,14 @@ function frame() {
 
   // day and night
   const night = st && st.night;
-  const target_sky = night ? NIGHT_SKY : DAY_SKY;
+  const target_sky = (night ? NIGHT_SKY : DAY_SKY).clone().lerp(DUST, night ? storm * 0.3 : storm * 0.8);
   scene.background.lerp(target_sky, dt); scene.fog.color.copy(scene.background);
+  scene.fog.far += ((160 - storm * 130) - scene.fog.far) * dt; scene.fog.near = Math.min(40, scene.fog.far * 0.25);
   const k = night ? 0 : 1;
-  sun.intensity += (1.4 * k + 0.05 - sun.intensity) * dt;
+  sun.intensity += (1.4 * k * (1 - storm * 0.75) + 0.05 - sun.intensity) * dt;
   hemi.intensity += ((night ? 0.25 : 0.9) - hemi.intensity) * dt;
   stars.material.opacity = 1 - k; stars.material.transparent = true; stars.visible = !!night;
-  earth.visible = !!night; sunDisc.visible = !night;
+  earth.visible = !!night && storm < 0.6; sunDisc.visible = !night && storm < 0.6; stars.visible = !!night && storm < 0.6;
 
   // thought bubble above his head
   tmp.set(bozo.position.x, bozo.position.y + 3.1, bozo.position.z).project(camera);

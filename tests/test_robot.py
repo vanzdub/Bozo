@@ -1,5 +1,5 @@
 """Unit and scenario tests. No network: research uses canned answers."""
-import os, sys, tempfile, unittest
+import os, sys, tempfile, time, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from robot import fuel, safety, config
 from robot.classify import classify
@@ -216,6 +216,91 @@ class Tours(unittest.TestCase):
         st, r, t = make()
         t.teach("I think cats are the best", "", "a", T0)
         self.assertTrue(public_memory(st.memories()[0], T0)["tour"])
+
+
+class Body(unittest.TestCase):
+    def test_wear_rises_and_a_spare_part_fixes_it(self):
+        st, r, t = make()
+        r.s.update(wear=50.0, parts=1, action="tinker", left=1)
+        r._finish(T0)
+        self.assertEqual(r.s["parts"], 0)
+        self.assertAlmostEqual(r.s["wear"], 50 - config.REPAIR_FIX)
+        before = r.s["wear"]; r.s["action"] = "wander"; r.s["left"] = 999
+        r._step(T0 + 60, 60)
+        self.assertGreater(r.s["wear"], before)
+
+    def test_wander_finds_parts(self):
+        st, r, t = make()
+        r.s.update(parts=0, action="wander")
+        for i in range(40):
+            r._finish(T0 + i)
+        self.assertGreater(r.s["parts"], 0)
+        self.assertLessEqual(r.s["parts"], config.MAX_PARTS)
+
+    def test_glitches_come_from_low_battery(self):
+        from robot import body
+        self.assertEqual(body.glitch_chance(90, 20, 1), 0)
+        self.assertGreater(body.glitch_chance(5, 20, 1), 0)
+        st, r, t = make()
+        r.s.update(battery=2.0, action="sleep", left=10 ** 6)
+        for i in range(300):
+            r._step(T0 + i * 60, 1); r.s["battery"] = 2.0
+        self.assertGreater(r.s.get("glitches", 0), 0)
+
+    def test_garble_keeps_it_short_text(self):
+        import random
+        from robot import body
+        rng = random.Random(1)
+        self.assertTrue(body.garble("hello there", "stutter", rng).startswith("h-h-hello"))
+        self.assertIn("kzzt", body.garble("hello there", "static", rng))
+
+
+class Mars(unittest.TestCase):
+    def test_known_distances(self):
+        import calendar
+        from robot import mars
+        ts = lambda d: calendar.timegm(time.strptime(d, "%Y-%m-%d"))
+        # closest approaches: 2003 (55.76 M km), 2018 (57.6 M km), 2025 (96.1 M km)
+        for d, km in (("2003-08-27", 55.76e6), ("2018-07-31", 57.6e6), ("2025-01-12", 96.1e6)):
+            self.assertAlmostEqual(mars.earth_mars(ts(d))["km"] / km, 1.0, delta=0.01)
+        # NASA's Nov 2023 conjunction pause was Nov 11-25
+        self.assertTrue(mars.earth_mars(ts("2023-11-18"))["conjunction"])
+        self.assertFalse(mars.earth_mars(ts("2023-12-20"))["conjunction"])
+
+    def test_sol_length(self):
+        from robot import mars
+        self.assertAlmostEqual(mars.msd(T0 + mars.SOL_SECONDS) - mars.msd(T0), 1.0, 9)
+
+    def test_storm_weakens_solar_panel(self):
+        st, r, t = make()
+        noon = T0
+        old = config.DAYLIGHT
+        config.DAYLIGHT = (0, 24)    # daylight whatever this computer's time zone is
+        self.addCleanup(setattr, config, "DAYLIGHT", old)
+        r.s.update(battery=30.0, action="recharge", left=10 ** 6)
+        r._step(noon, 30); clear = r.s["battery"]
+        r.s.update(battery=30.0, storm={"kind": "global", "strength": 0.85, "since": noon, "until": noon + 86400})
+        r._step(noon + 60, 30)
+        self.assertLess(r.s["battery"], clear)
+        self.assertGreater(r.s["battery"], 30.0)   # still a little light gets through
+
+    def test_storm_ends(self):
+        st, r, t = make()
+        r.s["storm"] = {"kind": "local", "strength": 0.3, "since": T0, "until": T0 + 60}
+        r._step(T0 + 120, 1)
+        self.assertIsNone(r.s["storm"])
+        self.assertTrue(any("over" in e["text"] for e in st.recent_events(5)))
+
+    def test_mars_clock_option(self):
+        from robot import engine
+        old = config.DAY_CLOCK
+        try:
+            config.DAY_CLOCK = "mars"
+            nights = sum(engine.is_night(T0 + i * 600) for i in range(int(88775 / 600)))
+            self.assertAlmostEqual(nights / (88775 / 600), 8 / 24, delta=0.02)
+            self.assertTrue(engine.night_key(T0).startswith("sol-"))
+        finally:
+            config.DAY_CLOCK = old
 
 
 if __name__ == "__main__":

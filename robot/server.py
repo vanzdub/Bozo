@@ -14,7 +14,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import config, engine, fuel
+from . import body, config, engine, fuel, mars
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
 from .llm import LLM
@@ -100,11 +100,24 @@ class App:
                 "world": fuel.world_effects(s["stocks"]), "structures": structures,
                 "skill": round(r.skill(), 3),
                 "question": (s.get("question") or {}).get("text", ""),
+                "mars": self.mars_view(now),
+                "body": {"condition": body.condition(s["wear"]), "parts": s["parts"],
+                         "glitch": r.glitching(now) or ""},
                 "events": [{"t": e["ts"], "text": e["text"]} for e in ev],
                 "brain": "rules + AI" if self.llm.enabled else "rules",
                 "honesty": HONESTY % (" and, when enabled, a language model for some sentences" if self.llm.enabled else ""),
                 "now": now,
             }
+
+    def mars_view(self, now):
+        s = self.robot.s
+        sig = mars.earth_mars(now)
+        st = s.get("storm") if self.robot.storm_strength(now) else None
+        h = mars.mars_hour(now)
+        return {"sol": mars.sols_between(s.get("born_at", now), now) + 1, "clock": config.DAY_CLOCK,
+                "time": "%02d:%02d" % (int(h), int((h % 1) * 60)),
+                "signal_minutes": round(sig["minutes"]), "conjunction": sig["conjunction"],
+                "storm": st["kind"] if st else "", "storm_strength": st["strength"] if st else 0}
 
     def wall(self, before=None, limit=20):
         where = "hidden=0 AND status NOT IN ('rejected')"

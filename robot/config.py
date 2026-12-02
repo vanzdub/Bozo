@@ -54,6 +54,23 @@ QUESTION_HOURS = 10        # after this long unanswered he may wonder about some
 QUESTION_PAUSE_MIN = 30   # after an answer he thinks about it this long before asking again
 ANSWER_FX = {"curiosity": -12, "loneliness": -6}   # how good an answer feels (no extra fuel)
 
+# body: wear, spare parts, self-repair, glitches (robot/body.py)
+WEAR_PER_MIN = 0.004       # about 6 points a day just from age
+WEAR_SAND_PER_MIN = 0.012  # extra while wandering the dunes
+WEAR_STORM_PER_MIN = 0.01  # extra in a dust storm (x storm strength)
+REPAIRS_SLOW_WEAR = 0.15   # hidden repairs level slows wear: rate / (1 + 0.15 x level)
+WEAR_BATTERY_COST = 0.03   # extra battery per minute at wear 100
+PART_FIND_CHANCE = 0.3     # chance a finished wander turns up a spare part
+MAX_PARTS = 6
+REPAIR_FIX = 22            # wear removed by fixing something with one part
+REPAIR_FROM = 35           # he only spends a part when wear is above this
+GLITCH_BATTERY = 35        # glitches start below this battery
+GLITCH_LOW_BATTERY = 0.025 # chance per minute at battery 0
+GLITCH_WEAR = 60           # ... and above this wear
+GLITCH_WORN = 0.008        # chance per minute at wear 100
+GLITCH_MINUTES = (1, 3)
+GLITCH_EVENT_HOURS = 3     # log a glitch in the event list at most this often
+
 # what a visit does to his needs
 VISIT_FX = {"loneliness": -7, "curiosity": -5}
 VERDICT_FX = {
@@ -135,3 +152,17 @@ STRUCTURES = [            # (active racks needed, name). Very high on purpose.
     (100000, "data center"),
 ]
 RACKS_PAGE = 12
+
+# ------------------------------------------------------------------ Mars (robot/mars.py)
+# "earth": day and night follow your computer's clock (the default the owner chose).
+# "mars": day and night follow a real Mars sol (24 h 39 min 35 s) at his spot.
+DAY_CLOCK = os.environ.get("BOZO_DAY", "earth")
+MARS_LONGITUDE_EAST = float(os.environ.get("BOZO_MARS_LONGITUDE", "0"))  # where on Mars he is stranded
+CONJUNCTION_DEG = 2.0      # approx: Mars this close to the Sun (seen from Earth) = no signal
+STORM_MIN_SOLAR = 0.25     # even the worst storm lets a little light through
+# kind: (on average every N days, lasts days (min, max), strength (min, max)); tuned for story
+STORMS = {
+    "global": (1500, (30, 70), (0.8, 0.9)),
+    "regional": (120, (6, 18), (0.5, 0.7)),
+    "local": (18, (1, 3), (0.25, 0.45)),
+}

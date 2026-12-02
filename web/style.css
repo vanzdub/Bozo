@@ -130,3 +130,11 @@ canvas.tourable:focus-visible { outline: 3px solid var(--accent); outline-offset
 .tour-x { position: absolute; top: 8px; right: 8px; padding: 2px 12px; font-size: 1.4rem; line-height: 1.2;
   background: var(--card); color: var(--ink); border: 1px solid var(--line); z-index: 1; }
 body.touring { overflow: hidden; }
+
+/* body and Mars */
+.pill-storm { border-color: var(--warn); color: var(--warn); }
+.pill-glitch { border-color: var(--bad); color: var(--bad); animation: blink 0.4s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .pill-glitch { animation: none; } }
+.mars-strip { margin-top: 4px; }
+.mars-strip .pill { font-size: 0.8rem; color: var(--muted); }
