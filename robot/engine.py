@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import config, drawing, fuel
+from . import config, drawing, fuel, questions
 
 THOUGHTS = {
     "recharge": ["sun on the panel. mmm, volts.", "charging... slowly. very slowly.",
@@ -100,6 +100,7 @@ def new_state(now):
         "stocks": {s: 0.0 for s in config.STOCKS}, "drain_pending": 0.0,
         "last_night": "", "last_proud_at": 0, "last_visit_at": 0, "last_llm_thought": 0,
         "action_counts": {}, "needs_backup": False,
+        "question": None, "asked": [],
     }
 
 
@@ -176,6 +177,8 @@ class Robot:
         s["topic"] = self._pick_topic()
         s["thought"] = self._thought(pick, now)
         s["action_counts"][pick] = s["action_counts"].get(pick, 0) + 1
+        if pick in ("ponder", "watch_sky", "wander", "research"):
+            self.maybe_ask(now)
 
     def _pick_topic(self):
         rows = self.store.memories("forgotten_at IS NULL AND hidden=0 AND kind != 'puzzle' AND superseded_by IS NULL",
@@ -345,6 +348,35 @@ class Robot:
         self.store.event(t, "night", "night: " + (", ".join(parts) if parts else "a quiet night"))
         self.store.prune_events()
         s["needs_backup"] = True
+
+    # ------------------------------------------------------------ questions for visitors
+    def maybe_ask(self, t, force=False):
+        """Think of something to ask visitors, if he has no fresh question."""
+        s = self.s
+        q = s.get("question")
+        if q and not force and t - q.get("at", t) < config.QUESTION_HOURS * 3600:
+            return None
+        new = questions.pick(self.store, self.rng, s.get("asked") or [])
+        if not new:
+            return None
+        if q:   # unanswered: he may come back to it later
+            s["asked"] = (s.get("asked") or [])[-30:] + [q["topic"]]
+        new["at"] = t
+        s["question"] = new
+        self.store.event(t, "wonder", "wondered: " + new["text"])
+        return new
+
+    def question_answered(self, t, name):
+        s = self.s
+        q = s.get("question")
+        if not q:
+            return None
+        s["asked"] = (s.get("asked") or [])[-30:] + [q["topic"]]
+        s["question"] = None
+        for k, v in config.ANSWER_FX.items():
+            s[k] = clamp(s[k] + v)
+        self.store.event(t, "answered", "%s answered my question: %s" % (name or "a visitor", q["text"]))
+        return q
 
     # ------------------------------------------------------------ visits
     def visited(self, t, verdict=None):

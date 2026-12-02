@@ -49,6 +49,10 @@ ACTIONS = {
     "tinker":     {"dur": (15, 40),  "fx": {"curiosity": -0.12, "battery": -0.03, "confusion": -0.04}},
 }
 
+# questions he asks visitors (robot/questions.py)
+QUESTION_HOURS = 10        # after this long unanswered he may wonder about something else
+ANSWER_FX = {"curiosity": -12, "loneliness": -6}   # how good an answer feels (no extra fuel)
+
 # what a visit does to his needs
 VISIT_FX = {"loneliness": -7, "curiosity": -5}
 VERDICT_FX = {

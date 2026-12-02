@@ -38,6 +38,11 @@
 
   <section class="teach">
     <h2>Teach Bozo something</h2>
+    <div id="ask" class="ask" hidden>
+      <span class="ask-label">Bozo is wondering:</span>
+      <q id="ask-text"></q>
+      <button id="ask-answer" type="button" class="ghost">answer him</button>
+    </div>
     <form id="teach">
       <label for="lesson" class="visually-hidden">Your lesson</label>
       <textarea id="lesson" maxlength="280" rows="2" placeholder="e.g. A dog is a mammal that barks." required></textarea>

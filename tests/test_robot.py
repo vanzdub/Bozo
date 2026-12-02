@@ -127,5 +127,69 @@ class Units(unittest.TestCase):
         self.assertNotEqual(r.s["last_night"], "")
 
 
+class Questions(unittest.TestCase):
+    def test_asks_a_starter_question(self):
+        st, r, t = make()
+        q = r.maybe_ask(T0)
+        self.assertTrue(q and q["text"].endswith("?"))
+        self.assertEqual(r.s["question"]["topic"], q["topic"])
+
+    def test_asks_about_words_from_his_memories(self):
+        st, r, t = make()
+        teach(t, "A dog is a mammal")
+        r.rng.seed(3)
+        seen = set()
+        for i in range(30):
+            q = r.maybe_ask(T0 + i, force=True)
+            seen.add(q["topic"])
+        self.assertIn("mammal", seen)          # learned "dog is a mammal", so: what is a mammal?
+        self.assertNotIn("dog", seen)          # never asks about what he already knows
+
+    def test_answer_is_a_normal_lesson_and_clears_the_question(self):
+        st, r, t = make()
+        r.s["question"] = {"topic": "dog", "text": "what is a dog?", "at": T0, "from": ""}
+        cur = r.s["curiosity"]
+        res = t.teach("A dog is a mammal", "Ana", "a", T0)
+        self.assertTrue(res["reply"].startswith("you answered my question"))
+        self.assertIsNone(r.s["question"])
+        self.assertLess(r.s["curiosity"], cur)
+        t.process_queue(T0, 10)
+        l = st.lesson(res["lesson_id"])
+        self.assertEqual(l["status"], "confirmed")       # still fact-checked like any lesson
+        self.assertEqual(l["answer_to"], "what is a dog?")
+        self.assertIn("answering my question", l["reply"])
+
+    def test_answer_earns_no_extra_fuel(self):
+        _, r1, t1 = make(); teach(t1, "A dog is a mammal")
+        _, r2, t2 = make()
+        r2.s["question"] = {"topic": "dog", "text": "what is a dog?", "at": T0, "from": ""}
+        teach(t2, "A dog is a mammal")
+        self.assertAlmostEqual(sum(r1.s["stocks"].values()), sum(r2.s["stocks"].values()), 6)
+
+    def test_unrelated_lesson_does_not_answer(self):
+        _, r, t = make()
+        r.s["question"] = {"topic": "rain", "text": "what is rain?", "at": T0, "from": ""}
+        t.teach("A cat is a mammal", "", "a", T0)
+        t.teach("what is rain?", "", "b", T0)      # a question back is not an answer
+        self.assertEqual(r.s["question"]["topic"], "rain")
+
+    def test_greeting_mentions_question(self):
+        _, r, t = make()
+        r.s["question"] = {"topic": "rain", "text": "what is rain?", "at": T0, "from": ""}
+        self.assertIn("what is rain?", t.teach("hello!", "", "a", T0)["reply"])
+
+    def test_old_database_gets_new_column(self):
+        import sqlite3
+        path = os.path.join(tempfile.mkdtemp(), "old.db")
+        db = sqlite3.connect(path)
+        db.execute("CREATE TABLE lessons (id INTEGER PRIMARY KEY AUTOINCREMENT, received_at REAL, text TEXT, "
+                   "name TEXT, contributor TEXT, kind TEXT, status TEXT, verdict TEXT, memory_id INTEGER, "
+                   "reply TEXT, topic TEXT, hidden INTEGER DEFAULT 0)")
+        db.commit(); db.close()
+        st = Store(path)
+        st.add_lesson(text="x", answer_to="what is rain?")
+        self.assertEqual(st.q("select answer_to from lessons")[0]["answer_to"], "what is rain?")
+
+
 if __name__ == "__main__":
     unittest.main()

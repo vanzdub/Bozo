@@ -13,7 +13,7 @@ an instruction; it is only cleaned, compared, stored and shown escaped.
 import time
 
 from . import classify as C
-from . import config, drawing, factcheck, fuel, novelty, safety
+from . import config, drawing, factcheck, fuel, novelty, questions, safety
 from .engine import day_key, rack_state, strength
 from .research import ResearchUnavailable
 from .textutil import content_words, normalize
@@ -107,6 +107,9 @@ class Teacher:
             r.visited(now)
             if cls["kind"] == "greeting":
                 reply = "hello! I'm Bozo. I'm lost, and I know almost nothing. will you teach me something?"
+                q = r.s.get("question")
+                if q:
+                    reply += " I've been wondering: " + q["text"]
             else:
                 known = self._known_about(cls["topic"])
                 reply = ("I know a little: %s" % known["text"]) if known else \
@@ -119,9 +122,20 @@ class Teacher:
         norm = normalize(clean)
         cands = self.store.candidates_for(topic_key, norm)
         dup, sim = novelty.find_duplicate(clean, cands)
+        answered = r.question_answered(now, name) if questions.answers(r.s.get("question"), cls, clean) else None
         lid = self.store.add_lesson(received_at=now, text=clean, name=name, contributor=who,
-                                    kind=cls["kind"], status="checking", verdict="", topic=topic)
+                                    kind=cls["kind"], status="checking", verdict="", topic=topic,
+                                    answer_to=answered["text"] if answered else None)
         self.store.contributor_add(who, day, lessons=1)
+        res = self._teach_body(cls, dup, lid, clean, topic, topic_key, norm, name, who, now)
+        if answered:
+            res["reply"] = "you answered my question! " + res["reply"]
+            self.store.update_lesson(lid, reply=res["reply"])
+            res["answered"] = answered["text"]
+        return res
+
+    def _teach_body(self, cls, dup, lid, clean, topic, topic_key, norm, name, who, now):
+        r = self.robot
 
         if dup and dup.get("kind") != "puzzle":
             if cls["kind"] == "correction" and dup["verdict"] in ("confirmed", "partly"):
@@ -344,6 +358,8 @@ class Teacher:
             reply = "I couldn't find anything about %s. I'll remember that someone told me." % topic
         if correction_target:
             reply = "oh! so I had it wrong. thank you for fixing me. " + reply
+        if lesson.get("answer_to"):
+            reply = "thank you for answering my question! " + reply
         belief = None
         if verdict in ("confirmed", "partly") and cls.get("claim") and cls["claim"]["relation"] == "is" \
                 and not cls["claim"]["negated"] and kind == "fact":

@@ -67,7 +67,17 @@ class Store:
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        self._migrate()
         self.db.commit()
+
+    # columns added after the first release: (table, column, type)
+    LATER_COLUMNS = [("lessons", "answer_to", "TEXT")]
+
+    def _migrate(self):
+        for table, col, typ in self.LATER_COLUMNS:
+            have = [r[1] for r in self.db.execute("PRAGMA table_info(%s)" % table)]
+            if col not in have:
+                self.db.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, col, typ))
 
     # ------------------------------------------------------------ low level
     def q(self, sql, args=()):

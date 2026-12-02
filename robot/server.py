@@ -98,6 +98,7 @@ class App:
                 "night": engine.is_night(now), "daylight": engine.is_daylight(now),
                 "world": fuel.world_effects(s["stocks"]), "structures": structures,
                 "skill": round(r.skill(), 3),
+                "question": (s.get("question") or {}).get("text", ""),
                 "events": [{"t": e["ts"], "text": e["text"]} for e in ev],
                 "brain": "rules + AI" if self.llm.enabled else "rules",
                 "honesty": HONESTY % (" and, when enabled, a language model for some sentences" if self.llm.enabled else ""),
@@ -120,7 +121,8 @@ class App:
                     src = m["sources"][0]
             out.append({"id": l["id"], "text": l["text"], "name": l["name"] or "a visitor",
                         "status": l["status"], "badge": STATUS_TEXT.get(l["status"], l["status"]),
-                        "reply": l.get("reply") or "", "at": l["received_at"], "source": src})
+                        "reply": l.get("reply") or "", "at": l["received_at"], "source": src,
+                        "answer_to": l.get("answer_to") or ""})
         return out
 
     def racks(self, before=None, limit=config.RACKS_PAGE, now=None):

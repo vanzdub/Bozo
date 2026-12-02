@@ -59,6 +59,8 @@ async function loadState() {
   const ev = $("events"); ev.textContent = "";
   state.events.forEach((e) => ev.appendChild(el("li", null, ago(e.t) + " · " + e.text)));
   $("honesty").textContent = state.honesty;
+  $("ask").hidden = !state.question;
+  $("ask-text").textContent = state.question || "";
   window.dispatchEvent(new CustomEvent("bozo-state", { detail: state }));
 }
 
@@ -75,6 +77,7 @@ function wallItem(l) {
   const link = safeLink(l.source);
   if (link) { who.appendChild(document.createTextNode(" · ")); who.appendChild(link); }
   li.appendChild(who);
+  if (l.answer_to) li.appendChild(el("div", "who", "answered Bozo's question: " + l.answer_to));
   if (l.reply) li.appendChild(el("div", "bozo", "Bozo: " + l.reply));
   return li;
 }
@@ -146,6 +149,18 @@ $("teach").addEventListener("submit", async (e) => {
   } finally { btn.disabled = false; }
 });
 $("more-wall").addEventListener("click", () => loadWall(true));
+// "what is a dog?" -> start the answer for them: "A dog is "
+$("ask-answer").addEventListener("click", () => {
+  const q = (state && state.question) || "";
+  const m = /what (?:is|are) (.+?)\?$/i.exec(q);
+  const box = $("lesson");
+  if (m && !box.value.trim()) {
+    const subj = m[1].charAt(0).toUpperCase() + m[1].slice(1);
+    box.value = subj + " is ";
+  }
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+});
 
 new IntersectionObserver((ents) => { if (ents.some((x) => x.isIntersecting)) loadRacks(); })
   .observe($("rack-sentinel"));
