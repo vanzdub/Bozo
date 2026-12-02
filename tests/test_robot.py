@@ -598,3 +598,61 @@ class Workbench(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Drawings(unittest.TestCase):
+    def test_animals_and_plurals(self):
+        from robot import drawing
+        s = drawing.spec(1, "Whales live in the ocean", ["mammal"], "confirmed", 0.6)
+        self.assertEqual(s["objects"][0]["s"], "fish")
+        self.assertTrue(s["scene"]["water"])
+        e = drawing.spec(2, "An elephant has a long trunk", [], "confirmed", 0.6)
+        self.assertTrue(e["objects"][0]["f"]["trunk"])
+
+    def test_count_colour_and_year(self):
+        from robot import drawing
+        s = drawing.spec(3, "Three red apples grow on a tree", [], "unverified", 0.6)
+        fruit = [o for o in s["objects"] if o["s"] == "fruit"]
+        self.assertEqual(len(fruit), 3)
+        y = drawing.spec(4, "Albert Einstein was born in 1879", ["physicist", "human"], "confirmed", 0.6)
+        self.assertIn("1879", [o.get("txt") for o in y["objects"]])
+        self.assertEqual(y["label"], "albert einstein")
+
+    def test_people_are_stick_figures_with_props(self):
+        from robot import drawing
+        s = drawing.spec(5, "Michael Jackson was the King of Pop",
+                         ["American singer, songwriter and dancer (1958-2009)", "human"], "confirmed", 0.6)
+        shapes = [o["s"] for o in s["objects"]]
+        self.assertEqual(shapes[0], "person")
+        self.assertIn("crown", shapes)
+        self.assertIn("note", shapes)
+        self.assertTrue(s["scene"]["stage"])
+        self.assertTrue(s["objects"][0]["f"]["mic"])
+        # nothing that could be a likeness: only pose and mic on the figure
+        self.assertLessEqual(set(s["objects"][0]["f"]), {"pose", "mic"})
+        plain = drawing.spec(6, "A dog is a mammal", ["mammal"], "confirmed", 0.6)
+        self.assertNotIn("person", [o["s"] for o in plain["objects"]])
+
+    def test_deterministic(self):
+        from robot import drawing
+        a = drawing.spec(7, "The sun is a star", ["star"], "confirmed", 0.5)
+        self.assertEqual(a, drawing.spec(7, "The sun is a star", ["star"], "confirmed", 0.5))
+
+    def test_old_pictures_redrawn_once_dreams_kept(self):
+        from robot import drawing
+        store = Store(os.path.join(tempfile.mkdtemp(), "t.db"))
+        r = Robot(store, now=1_000_000)
+        now = 1_000_000
+        mid = store.add_memory({"text": "A cat has whiskers", "normalized": "cat whisker", "topic": "cat",
+                                "kind": "fact", "verdict": "confirmed", "created_at": now, "last_recalled_at": now})
+        dream = store.add_memory({"text": "cat moon", "kind": "dream", "created_at": now,
+                                  "drawing": {"seed": 2, "style": "dream", "objects": []}})
+        store.update_memory(mid, drawing={"seed": 1, "style": "bright", "objects": []})
+        r.s["draw_version"] = 1
+        self.assertEqual(r.redraw_old(), 1)
+        m = store.memory(mid)
+        d = m["drawing"] if isinstance(m["drawing"], dict) else __import__("json").loads(m["drawing"])
+        self.assertEqual(d["v"], drawing.VERSION)
+        self.assertEqual(r.redraw_old(), 0)
+        dd = store.memory(dream)["drawing"]
+        self.assertNotIn('"v"', dd if isinstance(dd, str) else __import__("json").dumps(dd))

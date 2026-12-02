@@ -560,3 +560,17 @@ order. Below `WORK_MIN_BATTERY` he charges first. The page shows a live work bar
 ("working on: dog · 2 more on his workbench · 3 in line"), the sorting table
 labels each lesson's place, and the page polls every 3 seconds while he works.
 Working changes no fuel, verdicts or limits.
+
+## 22. Better drawings (spec v2)
+- `robot/drawing.py` now reads the lesson more carefully: the lesson's own words come first, plurals match
+  ("whales" -> whale), colour words paint the next thing, number words repeat it (up to 4), big/small scale it.
+  Fact-check words only help when the lesson names nothing drawable; group words ("mammal", "food") come last.
+- Animals share one body but get their own features (trunk, mane, stripes, long neck, ears, tails...).
+- Pictures sit in a small scene: soft sky and ground, water for sea things, stars at night, a shadow under
+  things on the ground. A year in the lesson is written in the picture. He writes a short label at the bottom.
+- People: still only a crude stick figure, never a likeness. What they are known for (from the lesson and the
+  fact-check, e.g. "singer, dancer") sets a pose (singing with a mic, dancing, running, waving) and the props
+  around them (notes, crown, brush, ball, atom...). Performers get a little stage with curtains and a spotlight.
+- Confusion scribbles moved to a small corner so they no longer cover the picture.
+- `drawing.VERSION` (now 2). On start, memories drawn by older code are redrawn once with the skill they had
+  (dreams keep their look). Bump VERSION when the drawing code improves again.

@@ -96,6 +96,21 @@ class Robot:
         self.s = store.get("state") or new_state(now)
         for k, v in new_state(now).items():   # add fields from newer versions
             self.s.setdefault(k, v)
+        self.redraw_old()
+
+    def redraw_old(self):
+        """Redraw pictures made by older drawing code, once (dreams keep their old look)."""
+        if self.s.get("draw_version", 1) >= drawing.VERSION:
+            return 0
+        n = 0
+        for m in self.store.memories("kind != 'dream'"):
+            new = drawing.redraw(m)
+            if new:
+                self.store.update_memory(m["id"], drawing=new)
+                n += 1
+        self.s["draw_version"] = drawing.VERSION
+        self.store.put("state", self.s)
+        return n
 
     # ------------------------------------------------------------ derived
     def mood(self, now):
