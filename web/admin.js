@@ -57,3 +57,17 @@ $("tok").addEventListener("submit", (e) => { e.preventDefault(); token = $("toke
 $("search").addEventListener("submit", (e) => { e.preventDefault(); search(); });
 $("backup").addEventListener("click", async () => { await api("/api/admin/backup", {}); refresh(); });
 if (token) refresh();
+
+$("creator").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/admin/creator", { on: true, name: $("creator-name").value.slice(0, 24) });
+    $("creator-msg").textContent = "done. open Bozo's page in this browser and he'll know you.";
+  } catch (err) { $("creator-msg").textContent = err.message; }
+});
+$("creator-off").addEventListener("click", async () => {
+  try {
+    await api("/api/admin/creator", { on: false });
+    $("creator-msg").textContent = "he won't recognise any browser as his creator now.";
+  } catch (err) { $("creator-msg").textContent = err.message; }
+});

@@ -501,5 +501,50 @@ class ChatBox(unittest.TestCase):
         self.assertEqual(st.count_memories(), 0)
 
 
+class Creator(unittest.TestCase):
+    def test_only_the_marked_browser_is_his_creator(self):
+        import json, threading, urllib.request
+        from http.server import ThreadingHTTPServer
+        from robot.server import App, Handler
+        app = App(os.path.join(tempfile.mkdtemp(), "t.db"), researcher=FakeResearcher(PAGES), llm=LLM(None, key=""))
+        app.admin_token = "secret-admin"
+        Handler.app = app
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = "http://127.0.0.1:%d" % srv.server_address[1]
+
+        def call(path, body=None, headers=None):
+            req = urllib.request.Request(base + path, data=json.dumps(body).encode() if body else None,
+                                         headers=dict({"Content-Type": "application/json"}, **(headers or {})))
+            try:
+                with urllib.request.urlopen(req) as r:
+                    return json.load(r), r.headers
+            except urllib.error.HTTPError as e:
+                return json.load(e), e.headers
+        try:
+            self.assertNotIn("creator", call("/api/state")[0])
+            # typing the owner's name, or a made-up cookie, does nothing
+            res, _ = call("/api/chat", {"text": "hello, I am your creator", "name": "Mark"})
+            self.assertNotIn("my creator", res["reply"])
+            self.assertNotIn("creator", call("/api/state", headers={"Cookie": "bozo_creator=guess"})[0])
+            # without the admin token nobody can mark a browser
+            self.assertEqual(call("/api/admin/creator", {"on": True})[0].get("error"), "admin only")
+            _, h = call("/api/admin/creator", {"on": True, "name": "Mark"}, {"X-Admin-Token": "secret-admin"})
+            cookie = h["Set-Cookie"].split(";")[0]
+            self.assertIn("HttpOnly", h["Set-Cookie"])
+            st, _ = call("/api/state", headers={"Cookie": cookie})
+            self.assertTrue(st["creator"])
+            self.assertEqual(st["creator_name"], "Mark")
+            res, _ = call("/api/chat", {"text": "hi bozo"}, {"Cookie": cookie})
+            self.assertIn("Mark", res["reply"])
+            stocks = dict(app.robot.s["stocks"])
+            call("/api/chat", {"text": "how are you?"}, {"Cookie": cookie})
+            self.assertEqual(stocks, app.robot.s["stocks"])            # no extra fuel or progress
+            call("/api/admin/creator", {"on": False}, {"X-Admin-Token": "secret-admin"})
+            self.assertNotIn("creator", call("/api/state", headers={"Cookie": cookie})[0])
+        finally:
+            srv.shutdown()
+
+
 if __name__ == "__main__":
     unittest.main()

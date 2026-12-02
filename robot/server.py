@@ -14,7 +14,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import body, config, engine, fuel, mars
+from . import body, config, engine, fuel, mars, safety
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
 from .chat import Chat
@@ -160,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def _send(self, code, body, ctype="application/json"):
+    def _send(self, code, body, ctype="application/json", headers=()):
         data = body if isinstance(body, bytes) else (json.dumps(body) if ctype == "application/json" else body).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype + "; charset=utf-8")
@@ -171,6 +171,8 @@ class Handler(BaseHTTPRequestHandler):
                          "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
                          "connect-src 'self'; frame-ancestors 'none'")
         self.send_header("Cache-Control", "no-store")
+        for k, v in headers:
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
 
@@ -185,6 +187,19 @@ class Handler(BaseHTTPRequestHandler):
         local = self.client_address[0] in ("127.0.0.1", "::1")
         token = self.headers.get("X-Admin-Token", "")
         return local and secrets.compare_digest(token, self.app.admin_token)
+
+    def _is_creator(self):
+        """The owner's browser, marked from the admin page. A typed name never counts."""
+        from http.cookies import SimpleCookie
+        tok = self.app.store.get("creator_token", "")
+        if not tok:
+            return False
+        try:
+            c = SimpleCookie(self.headers.get("Cookie", ""))
+        except Exception:
+            return False
+        got = c["bozo_creator"].value if "bozo_creator" in c else ""
+        return bool(got) and secrets.compare_digest(got, tok)
 
     def _json_body(self, max_bytes=4096):
         n = int(self.headers.get("Content-Length") or 0)
@@ -216,7 +231,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, f.read(), ctype)
             q = self._query()
             if path == "/api/state":
-                return self._send(200, app.state())
+                st = app.state()
+                if self._is_creator():
+                    st["creator"] = True
+                    st["creator_name"] = app.store.get("creator_name", "")
+                return self._send(200, st)
             if path == "/api/wall":
                 return self._send(200, app.wall(q.get("before") if (q.get("before") or "").isdigit() else None))
             if path == "/api/diary":
@@ -267,7 +286,7 @@ class Handler(BaseHTTPRequestHandler):
                 text = body.get("text") if isinstance(body.get("text"), str) else ""
                 name = body.get("name") if isinstance(body.get("name"), str) else ""
                 with app.lock:
-                    res, job = app.chat.prepare(text, name, who)
+                    res, job = app.chat.prepare(text, name, who, creator=self._is_creator())
                     if job:
                         res["reply"] = app.chat.run_ai(job)
                     if res.get("lesson_id"):
@@ -342,6 +361,19 @@ class Handler(BaseHTTPRequestHandler):
                 app.store.x("UPDATE lessons SET hidden=1 WHERE contributor=?", (l["contributor"],))
                 app.store.admin_log(now, "ban_from_lesson", mid)
                 return self._send(200, {"ok": True})
+            if path == "/api/admin/creator":
+                # mark (or forget) this browser as Bozo's creator: a random secret in a cookie
+                if body.get("on", True):
+                    tok = app.store.get("creator_token", "") or secrets.token_urlsafe(32)
+                    app.store.put("creator_token", tok)
+                    app.store.put("creator_name", safety.check_name(body.get("name") or "")[:24])
+                    app.store.admin_log(now, "creator_on", 0)
+                    return self._send(200, {"ok": True}, headers=[(
+                        "Set-Cookie", "bozo_creator=%s; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict" % tok)])
+                app.store.put("creator_token", "")
+                app.store.admin_log(now, "creator_off", 0)
+                return self._send(200, {"ok": True}, headers=[(
+                    "Set-Cookie", "bozo_creator=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict")])
             if path == "/api/admin/backup":
                 return self._send(200, {"ok": True, "name": make_backup(app.store, config.BACKUP_DIR, now)})
             if path == "/api/admin/restore":

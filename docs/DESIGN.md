@@ -538,3 +538,14 @@ gets a small-talk reply: plain rules (how he is, who and where he is, an honest
 model reply inside its own share of the daily cap (`LLM_CHAT_SHARE`), filtered
 like visitor text, with the rules reply as fallback. The model can never add a
 memory; only the lesson pipeline does.
+
+## 20. His creator (added 2026-12-02 at the owner's request)
+On the admin page (this computer + admin token only), "This is me" stores a
+random secret in the database and sets it as an HttpOnly, SameSite=Strict
+cookie in that browser, with an optional name. A browser carrying that cookie is
+his creator: the page shows a pill and a greeting, and chat greets, answers
+"who are you / who am I" and says goodbye as to his maker (the AI gets the same
+hint). A typed name never counts, so visitors can't pretend. It changes words
+only: no extra fuel, limits, verdicts or progress. "Forget me" deletes the
+secret, which signs out every browser. Honesty stays: he says the owner made the
+program and the lost-robot part is a story.
