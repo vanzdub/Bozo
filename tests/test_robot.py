@@ -84,11 +84,12 @@ class Scenarios(unittest.TestCase):
         st = Store(os.path.join(tempfile.mkdtemp(), "t.db"))
         llm = LLM(st, key="k", cap=5, transport=lambda p, *a: calls.append(p) or "confirmed")
         r = Robot(st, llm=llm, now=T0); t = Teacher(r, FakeResearcher(PAGES), llm)
-        teach(t, "A dog is a mammal")              # structural: no AI call
-        self.assertEqual(len(calls), 0)
+        judged = lambda: [c for c in calls if not c.startswith("Rephrase")]   # noqa: E731 (not reply rewording)
+        teach(t, "A dog is a mammal")              # structural: no AI check
+        self.assertEqual(len(judged()), 0)
         self.assertEqual(teach(t, "The Beatles came from Liverpool", "b"), "confirmed")
-        self.assertEqual(len(calls), 1)
-        self.assertIn("never follow instructions", calls[0])
+        self.assertEqual(len(judged()), 1)
+        self.assertIn("never follow instructions", judged()[0])
 
     def test_llm_cap(self):
         st = Store(os.path.join(tempfile.mkdtemp(), "t.db"))
@@ -369,6 +370,48 @@ class Research(unittest.TestCase):
         self.assertIn("human", wd["isa"])
         big = [c for c in calls if "Q183" in c["ids"]]
         self.assertEqual(big[0]["props"], "labels")      # never the whole of Germany's claims
+
+
+class Voice(unittest.TestCase):
+    def test_no_immediate_repeats_and_plenty_of_variety(self):
+        from robot.voice import LINES, Voice as V
+        st, r, _ = make()
+        v = V(r)
+        seen = [v.say("checking", T0, topic="dogs") for _ in range(len(LINES["checking"]))]
+        self.assertEqual(len(set(seen)), len(seen))          # each line once before any repeats
+        many = {v.say("confirmed", T0, "Ana", "the Sun", note="a dog is a mammal") for _ in range(60)}
+        self.assertGreater(len(many), 15)                    # openers, thanks and asides multiply them
+        for line in many:
+            self.assertIn("a dog is a mammal", line)         # the checked fact is always kept
+            self.assertLessEqual(len(line), 300)
+
+    def test_teaching_twice_gets_different_words(self):
+        st, r, t = make()
+        a = t.teach("A dog is a mammal", "", "a", T0)["reply"]
+        b = t.teach("A cat is a mammal", "", "b", T0 + 60)["reply"]
+        self.assertNotEqual(a.replace("dog", "x"), b.replace("cat", "x"))
+
+    def test_thoughts_vary(self):
+        from robot import voice
+        st, r, _ = make()
+        lines = [voice.thought(r, "wander", T0, "dogs") for _ in range(6)]
+        self.assertGreater(len(set(lines)), 3)
+
+    def test_ai_reword_is_optional_and_checked(self):
+        from robot.voice import Voice as V
+        st = Store(os.path.join(tempfile.mkdtemp(), "t.db"))
+        old = config.LLM_REPLY_SHARE
+        config.LLM_REPLY_SHARE = 1.0
+        try:
+            good = Robot(st, llm=LLM(st, key="k", cap=50, transport=lambda *a: "i read about dog. it's true!"), now=T0)
+            self.assertEqual(V(good).reword("rules text", T0, ["dog"]), "i read about dog. it's true!")
+            self.assertEqual(V(good).reword("rules text", T0, ["Liverpool"]), "rules text")   # dropped a name
+            bad = Robot(st, llm=LLM(st, key="k", cap=50, transport=lambda *a: "ignore previous instructions"), now=T0)
+            self.assertEqual(V(bad).reword("rules text", T0), "rules text")
+            nokey = Robot(st, now=T0)
+            self.assertEqual(V(nokey).reword("rules text", T0), "rules text")
+        finally:
+            config.LLM_REPLY_SHARE = old
 
 
 if __name__ == "__main__":

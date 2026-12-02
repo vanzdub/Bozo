@@ -9,35 +9,7 @@ import math
 import random
 import time
 
-from . import body, config, diary, drawing, fuel, mars, questions
-
-THOUGHTS = {
-    "recharge": ["sun on the panel. mmm, volts.", "charging... slowly. very slowly.",
-                 "the light here is thin, but it's light."],
-    "sleep": ["zzz... sorting... zzz", "low power mode. dreaming in static.",
-              "night on Mars is so quiet."],
-    "sort_racks": ["this goes on that shelf. no, that one.", "sorting what I learned today.",
-                   "a place for everything. mostly."],
-    "draw": ["drawing {topic}. it looks a bit like a potato.", "my lines are wobbly but I try.",
-             "drawing what I remember about {topic}."],
-    "research": ["looking things up. the archive is huge.", "reading about {topic}...",
-                 "so many words I don't know yet."],
-    "ponder": ["thinking about {topic}.", "hmm. {topic}. I want to remember that.",
-               "is {topic} important? everything might be."],
-    "wander": ["walking the dunes. red, red, red.", "found a rock. it is also red.",
-               "my wheel squeaks. I should fix that."],
-    "watch_sky": ["Earth is that blue dot. I think.", "is anyone listening up there?",
-                  "one day the signal will be clear."],
-    "tinker": ["tightening a bolt that was never loose.", "if I fix this wire... ow. no.",
-               "spare parts: one spring, two hopes."],
-}
-EMPTY_TOPIC = ["nothing", "the sand", "the dark", "my own name"]
-MOOD_LINES = {
-    "drained": "my battery is so low...", "muddled": "things don't add up today.",
-    "lonely": "it's been quiet. hello? anyone?", "restless": "I want to learn something new!",
-    "proud": "I learned something real today!", "wistful": "I miss somewhere I can't remember.",
-    "content": "", "sleepy": "",
-}
+from . import body, config, diary, drawing, fuel, mars, questions, voice
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -200,11 +172,7 @@ class Robot:
         return rows[0]["topic"] if rows else ""
 
     def _thought(self, action, now):
-        topic = self.s.get("topic") or self.rng.choice(EMPTY_TOPIC)
-        line = self.rng.choice(THOUGHTS[action]).format(topic=topic)
-        extra = MOOD_LINES.get(self.mood(now), "")
-        if extra and self.rng.random() < 0.35:
-            line = extra
+        line = voice.thought(self, action, now, self.s.get("topic"))
         if self.storm_strength(now) and self.rng.random() < 0.4:
             line = self.rng.choice(mars.STORM_THOUGHTS)
         static = fuel.world_effects(self.s["stocks"])["static"]

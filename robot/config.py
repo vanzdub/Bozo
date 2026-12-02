@@ -123,6 +123,7 @@ GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
 LLM_DAILY_CAP = int(os.environ.get("BOZO_LLM_DAILY_CAP", 200))
 LLM_SPEECH_SHARE = 0.25    # at most this share of the cap goes to speech
 LLM_THOUGHT_EVERY_MIN = 45
+LLM_REPLY_SHARE = 0.5     # chance a finished fact-check reply is reworded by the AI (still capped)
 
 # ------------------------------------------------------------------ fuel (hidden progress)
 VERDICT_WEIGHT = {
