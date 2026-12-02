@@ -414,5 +414,34 @@ class Voice(unittest.TestCase):
             config.LLM_REPLY_SHARE = old
 
 
+class Gemini(unittest.TestCase):
+    def test_retired_model_switches_to_one_the_key_can_use(self):
+        from robot.llm import LLMError
+        st = Store(os.path.join(tempfile.mkdtemp(), "t.db"))
+        llm = LLM(st, key="AQ.test", model="gemini-old")
+        seen = []
+
+        def call(url, body=None):
+            seen.append(url)
+            if url.endswith("/models?pageSize=200"):
+                return {"models": [
+                    {"name": "models/gemini-9-pro", "supportedGenerationMethods": ["generateContent"]},
+                    {"name": "models/gemini-9-flash-lite", "supportedGenerationMethods": ["generateContent"]},
+                    {"name": "models/gemini-10-flash-lite-preview", "supportedGenerationMethods": ["generateContent"]},
+                    {"name": "models/text-embedding-9", "supportedGenerationMethods": ["embedContent"]}]}
+            if "gemini-old" in url:
+                raise LLMError(404, "no longer available to new users")
+            return {"candidates": [{"content": {"parts": [{"text": "hello"}]}}]}
+        llm._call = call
+        old = config.GEMINI_MODEL_SET
+        config.GEMINI_MODEL_SET = False
+        try:
+            self.assertEqual(llm.ask("hi", "speech", "d"), "hello")
+        finally:
+            config.GEMINI_MODEL_SET = old
+        self.assertEqual(llm.model, "gemini-9-flash-lite")
+        self.assertTrue(all("AQ.test" not in u for u in seen))    # the key goes in a header, never the URL
+
+
 if __name__ == "__main__":
     unittest.main()
