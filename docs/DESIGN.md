@@ -508,3 +508,19 @@ conjunction), shown under "Transmissions to Earth". With an AI key the model
 may reword it (hard daily cap, same filter as visitor text, rules fallback).
 **Replies from Earth are not built**: they depend on the lore outline the
 owner approves first.
+
+## 18. His voice (added 2026-12-02 at the owner's request)
+Replies and idle thoughts come from `robot/voice.py`: several hand-written lines
+for every situation (greeting, checking, confirmed, partly, joke, duplicate,
+rate limits and so on), put together at random with a mood opener, a thank-you
+by the teacher's name, a "that reminds me of..." pointing at another confirmed
+memory, or a closer. The last 40 lines he used are kept in state and skipped, so
+he does not repeat himself to the same visitor. Low battery crackles and a
+glitch garbles the reply. Randomness comes from the robot's own seeded `rng`.
+Facts in a reply (the fact-check note, the article title) are only ever filled
+in, never written by the templates.
+
+With an AI key, a finished fact-check reply is reworded by the model half the
+time (`LLM_REPLY_SHARE`), inside the speech share of the daily cap. The rules
+version is kept if the call fails, the output fails the visitor-text safety
+filter, or it drops the article title. Nothing needs a key.

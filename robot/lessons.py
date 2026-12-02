@@ -14,6 +14,7 @@ import time
 
 from . import classify as C
 from . import config, drawing, factcheck, fuel, novelty, questions, safety, tour
+from .voice import Voice
 from .engine import day_key, rack_state, strength
 from .research import ResearchUnavailable
 from .textutil import content_words, normalize
@@ -85,19 +86,17 @@ class Teacher:
         now = now or time.time()
         day = day_key(now)
         if self.store.is_banned(who):
-            return {"ok": False, "reply": "the antenna crackles. I couldn't hear that.", "status": "rejected"}
+            return {"ok": False, "reply": self.say("banned"), "status": "rejected"}
         ok, why = self.limiter.allow(who, now, day)
         if not ok:
             self.store.counter_add("rejected_" + why, day, 1)
             return {"ok": False, "status": "rejected", "reason": why,
-                    "reply": {"slow_down": "whoa, slow down! my memory banks need a minute.",
-                              "daily_limit": "you taught me so much today. let me think about it until tomorrow.",
-                              "global_limit": "so many visitors today! my racks are full until tomorrow."}[why]}
+                    "reply": self.say(why)}
         clean, why = safety.check_text(text)
         if clean is None:
             self.store.counter_add("rejected_" + why, day, 1)
             return {"ok": False, "status": "rejected", "reason": why,
-                    "reply": "hmm. my filters say I shouldn't learn that one. try teaching me something else?"}
+                    "reply": self.say("rejected")}
         name = safety.check_name(name)
         cls = C.classify(clean)
         topic = cls["topic"] or "something"
@@ -106,14 +105,14 @@ class Teacher:
         if cls["kind"] in ("greeting", "question"):
             r.visited(now)
             if cls["kind"] == "greeting":
-                reply = "hello! I'm Bozo. I'm lost, and I know almost nothing. will you teach me something?"
+                reply = self.say("greeting", now, name)
                 q = r.s.get("question")
                 if q:
-                    reply += " I've been wondering: " + q["text"]
+                    reply += " " + self.say("wondering", question=q["text"])
             else:
                 known = self._known_about(cls["topic"])
-                reply = ("I know a little: %s" % known["text"]) if known else \
-                    "I don't know! I'm a lost robot. maybe you can teach me about %s?" % (cls["topic"] or "it")
+                reply = self.say("question_known", now, known=known["text"]) if known else \
+                    self.say("question_unknown", now, topic=cls["topic"] or "it")
             lid = self.store.add_lesson(received_at=now, text=clean, name=name, contributor=who,
                                         kind=cls["kind"], status=cls["kind"], verdict="", reply=reply, topic=topic)
             return {"ok": True, "status": cls["kind"], "reply": reply, "lesson_id": lid}
@@ -129,7 +128,7 @@ class Teacher:
         self.store.contributor_add(who, day, lessons=1)
         res = self._teach_body(cls, dup, lid, clean, topic, topic_key, norm, name, who, now)
         if answered:
-            res["reply"] = "you answered my question! " + res["reply"]
+            res["reply"] = self.say("answered_now") + res["reply"]
             self.store.update_lesson(lid, reply=res["reply"])
             res["answered"] = answered["text"]
         return res
@@ -163,12 +162,27 @@ class Teacher:
         self.store.update_lesson(lid, memory_id=mid)
         self.store.queue_add(lid, now)
         r.visited(now)
-        reply = "ooh, %s? I don't know that yet. let me look it up..." % topic
         if kind == "correction":
-            reply = "oh! did I get %s wrong? let me check again..." % topic
+            reply = self.say("checking_correction", now, name, topic=topic)
+        else:
+            reply = self.say("checking", now, name, self._other(topic_key), topic=topic)
         self.store.update_lesson(lid, reply=reply)
         self.store.event(now, "lesson", "%s taught me about %s" % (name or "a visitor", topic))
         return {"ok": True, "status": "checking", "reply": reply, "lesson_id": lid}
+
+    def say(self, key, now=None, name="", other="", **kw):
+        return Voice(self.robot).say(key, now, name, other, **kw)
+
+    def say_more(self, reply, now, keep):
+        """Let the capped AI reword a finished reply now and then; the rules text otherwise."""
+        return Voice(self.robot).reword(reply, now, keep=[keep] if keep else [])
+
+    def _other(self, topic):
+        """Something else he remembers, so a reply can say 'that reminds me of...'."""
+        rows = self.store.memories("topic != ? AND forgotten_at IS NULL AND hidden=0 AND verdict='confirmed' "
+                                   "AND kind IN ('fact','correction')", (topic or "",),
+                                   limit=30)
+        return self.robot.rng.choice(rows)["topic"] if rows else ""
 
     def _known_about(self, topic):
         if not topic:
@@ -189,7 +203,7 @@ class Teacher:
                                      times_taught=(m.get("times_taught") or 1) + 1, teachers=teachers,
                                      racked_at=m.get("racked_at") or None)
             credit = fuel.lesson_credit(m["verdict"], 0.3, C.substance(text)) if new_teacher else 0.0
-            status, reply = "remembered", "oh! %s! I remember now! thank you." % m["topic"]
+            status, reply = "remembered", self.say("remembered", now, topic=m["topic"])
         else:
             r.reinforce(m, now, taught=new_teacher)
             times = (m.get("times_taught") or 1) + 1
@@ -197,8 +211,8 @@ class Teacher:
             credit = fuel.lesson_credit(m["verdict"], novelty.repeat_factor(times - 1),
                                         C.substance(text)) if new_teacher else 0.0
             status = "duplicate"
-            reply = "I know that one! %s. now I'll remember it even better." % m["topic"] if new_teacher \
-                else "you told me that already. I remember!"
+            reply = self.say("duplicate_new", now, topic=m["topic"]) if new_teacher \
+                else self.say("duplicate_same", now)
         gained = self._credit(who, now, credit, m["text"])
         if gained:
             self.store.update_memory(m["id"], fuel=(m.get("fuel") or 0) + gained)
@@ -216,7 +230,7 @@ class Teacher:
         self.store.update_memory(right["id"], fuel=(right.get("fuel") or 0) + gained)
         self.robot.visited(now, "confirmed")
         self.robot.s["confusion"] = max(0.0, self.robot.s["confusion"] - 10)
-        reply = "oh! so I had it wrong. %s. thank you for fixing me!" % right["text"]
+        reply = self.say("fixed", now, text=right["text"])
         self.store.update_lesson(lid, status="correction", verdict=right["verdict"],
                                  memory_id=right["id"], reply=reply)
         self.store.event(now, "corrected", "someone corrected me about %s" % right["topic"])
@@ -237,10 +251,7 @@ class Teacher:
         gained = self._credit(who, now, credit, text)
         self.store.update_memory(mid, drawing=spec, fuel=gained)
         r.visited(now, "uncheckable")
-        reply = {"opinion": "that's what you think? I'll remember that someone thinks so.",
-                 "joke": "ha. ha? I think that was a joke. I'm saving it anyway.",
-                 "story": "a story about you! I'll keep it on a little shelf of things people told me."
-                 }.get(cls["kind"], "I'll remember that someone told me.")
+        reply = self.say(cls["kind"] if cls["kind"] in ("opinion", "joke", "story") else "story", now, name)
         self.store.update_lesson(lid, status="uncheckable", verdict="uncheckable", memory_id=mid, reply=reply)
         return {"ok": True, "status": "uncheckable", "reply": reply, "lesson_id": lid}
 
@@ -297,7 +308,7 @@ class Teacher:
             self.store.update_memory(m["id"], verdict="unverified", fuel=gained, drawing=spec,
                                      note="I couldn't look this up yet. I'll try again later.")
             self.store.update_lesson(lesson["id"], status="unverified", verdict="unverified",
-                                     reply="my antenna can't reach the archive right now. I'll remember it as unverified and check later.")
+                                     reply=self.say("unverified", now))
 
     def _conclude(self, lesson, m, cls, res, now):
         r = self.robot
@@ -316,7 +327,7 @@ class Teacher:
             if m.get("fuel"):
                 fuel.remove(r.s["stocks"], m["fuel"])
                 self.store.update_memory(m["id"], fuel=0)
-            reply = "I looked it up and I'm confused... %s. did I get that wrong?" % v["note"]
+            reply = self.say("contradicted", now, note=v["note"])
             r.visited(now, "contradicted")
             self.store.update_lesson(lesson["id"], status="contradicted", verdict="contradicted", reply=reply)
             self.store.event(now, "confused", "confused about %s" % title)
@@ -348,24 +359,23 @@ class Teacher:
             self.store.update_memory(correction_target["id"], superseded_by=m["id"])
         r.visited(now, verdict)
 
-        if verdict == "confirmed":
-            reply = "I looked it up: %s. it's true! I'm putting it on a rack." % (v["note"] or title)
-        elif verdict == "partly":
-            reply = "I read about %s. part of it matches. I'll keep it, with a question mark." % title
-        elif verdict == "unclear":
-            reply = "I found %s, but I can't tell if that part is right. I'll keep it as unsure." % title
+        name = lesson.get("name") or ""
+        other = self._other(topic) if connects is None else connects["topic"]
+        if verdict in ("confirmed", "partly", "unclear"):
+            reply = self.say(verdict, now, name, other, note=v["note"] or title, title=title)
         else:
-            reply = "I couldn't find anything about %s. I'll remember that someone told me." % topic
+            reply = self.say("unfound", now, name, topic=topic)
+        reply = self.say_more(reply, now, title if verdict != "uncheckable" else "")
         if correction_target:
-            reply = "oh! so I had it wrong. thank you for fixing me. " + reply
+            reply = self.say("fixed_prefix") + reply
         if lesson.get("answer_to"):
-            reply = "thank you for answering my question! " + reply
+            reply = self.say("answered_later") + reply
         belief = None
         if verdict in ("confirmed", "partly") and cls.get("claim") and cls["claim"]["relation"] == "is" \
                 and not cls["claim"]["negated"] and kind == "fact":
             belief = self._misunderstand(m, cls["claim"], res, now)
         if belief:
-            reply += " ...wait. so %s?" % belief
+            reply += self.say("belief", belief=belief)
         self.store.update_lesson(lesson["id"], status=verdict, verdict=verdict, reply=reply)
         self.store.event(now, "learned", "%s: %s (%s)" % (
             "checked" if verdict == "confirmed" else "noted", title, STATUS_TEXT.get(verdict, verdict)))
