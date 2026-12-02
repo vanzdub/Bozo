@@ -1,0 +1,6 @@
+bozo.db
+bozo.db-journal
+__pycache__/
+*.pyc
+.env
+.DS_Store
