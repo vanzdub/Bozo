@@ -18,7 +18,13 @@
       <div id="bubble3d" class="bubble3d" hidden></div>
       <div id="rack-label" class="rack-label" hidden></div>
       <div id="stick" class="stick" aria-hidden="true"><span></span></div>
-      <button id="find-bozo" class="find" type="button">find Bozo</button>
+      <div class="view-tools">
+        <button id="find-bozo" type="button">find Bozo</button>
+        <button id="view-smaller" type="button" aria-label="Make the view smaller">−</button>
+        <button id="view-bigger" type="button" aria-label="Make the view bigger">+</button>
+        <button id="view-full" type="button">full screen</button>
+      </div>
+      <div id="view-grip" class="view-grip" title="Drag to resize" aria-hidden="true"></div>
       <p class="keys">WASD / arrows to walk · drag to look · shift to run</p>
     </div>
     <div class="bubble" id="thought" aria-live="polite">...</div>

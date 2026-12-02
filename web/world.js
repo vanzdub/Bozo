@@ -301,6 +301,34 @@ function resize() {
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize); resize();
+new ResizeObserver(resize).observe(box);
+
+// ---------------------------------------------------------------- adjustable view size
+// The viewer picks how tall the 3D view is (buttons or drag the bottom edge);
+// the choice is remembered in this browser only.
+const SIZE_KEY = "bozo_view_height";
+function setHeight(px, save) {
+  const max = Math.round(window.innerHeight * 0.95), min = 220;
+  px = Math.max(min, Math.min(max, Math.round(px)));
+  box.style.height = px + "px"; box.style.aspectRatio = "auto";
+  if (save) { try { localStorage.setItem(SIZE_KEY, String(px)); } catch (e) { /* private mode */ } }
+}
+try { const saved = Number(localStorage.getItem(SIZE_KEY)); if (saved) setHeight(saved, false); } catch (e) { /* ignore */ }
+document.getElementById("view-bigger").addEventListener("click", () => setHeight(box.clientHeight * 1.2, true));
+document.getElementById("view-smaller").addEventListener("click", () => setHeight(box.clientHeight / 1.2, true));
+document.getElementById("view-full").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (box.requestFullscreen) box.requestFullscreen().catch(() => setHeight(window.innerHeight * 0.95, true));
+  else setHeight(window.innerHeight * 0.95, true);
+});
+document.addEventListener("fullscreenchange", () => {
+  document.getElementById("view-full").textContent = document.fullscreenElement ? "exit full screen" : "full screen";
+});
+const grip = document.getElementById("view-grip");
+let drag = null;
+grip.addEventListener("pointerdown", (e) => { drag = { y: e.clientY, h: box.clientHeight }; grip.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation(); });
+grip.addEventListener("pointermove", (e) => { if (drag) setHeight(drag.h + e.clientY - drag.y, false); });
+grip.addEventListener("pointerup", () => { if (drag) setHeight(box.clientHeight, true); drag = null; });
 
 const clock = new THREE.Clock();
 const tmp = new THREE.Vector3();
