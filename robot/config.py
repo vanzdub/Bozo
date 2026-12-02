@@ -51,6 +51,7 @@ ACTIONS = {
 
 # questions he asks visitors (robot/questions.py)
 QUESTION_HOURS = 10        # after this long unanswered he may wonder about something else
+QUESTION_PAUSE_MIN = 30   # after an answer he thinks about it this long before asking again
 ANSWER_FX = {"curiosity": -12, "loneliness": -6}   # how good an answer feels (no extra fuel)
 
 # what a visit does to his needs

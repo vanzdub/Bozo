@@ -93,11 +93,16 @@ async function loadWall(older) {
 
 // ---------------------------------------------------------------- racks
 let rackOldest = null, rackDone = false, rackBusy = false;
+const rackList = [];
 function rackCard(m) {
   const d = el("div", "rack " + m.state);
   const c = document.createElement("canvas");
   c.width = 240; c.height = 200;
-  c.setAttribute("aria-label", "Bozo's drawing of: " + m.text);
+  c.setAttribute("aria-label", "Bozo's drawing of: " + m.text + ". Click for the story.");
+  c.tabIndex = 0; c.className = "tourable";
+  const open = () => window.BozoTour.open(rackList, rackList.indexOf(m));
+  c.addEventListener("click", open);
+  c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
   d.appendChild(c);
   if (m.drawing) window.BozoDraw.drawSpec(c, m.drawing);
   const t = el("div", "t", m.text);
@@ -124,7 +129,7 @@ async function loadRacks() {
   rackBusy = true;
   try {
     const rows = await (await fetch("/api/racks" + (rackOldest ? "?before=" + rackOldest : ""))).json();
-    rows.forEach((m) => $("racks").appendChild(rackCard(m)));
+    rows.forEach((m) => { rackList.push(m); $("racks").appendChild(rackCard(m)); });
     if (rows.length) rackOldest = rows[rows.length - 1].id;
     if (rows.length < 12) {
       rackDone = true;
@@ -132,6 +137,62 @@ async function loadRacks() {
     }
   } finally { rackBusy = false; }
 }
+
+// ---------------------------------------------------------------- warehouse tours
+// Click a drawing: Bozo tells you what it is, who taught him and how well he
+// remembers it (the words come from /api/racks "tour", made by plain rules).
+// "read it aloud" uses the browser's own speech, only when you press it.
+window.BozoTour = (() => {
+  let list = [], i = 0, lastFocus = null;
+  const speech = "speechSynthesis" in window;
+  if (!speech) $("tour-speak").hidden = true;
+  function say(text) {
+    if (!speech) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.pitch = 0.6; u.rate = 0.92;   // an old robot voice
+    speechSynthesis.speak(u);
+  }
+  function show() {
+    const m = list[i];
+    if (!m) return;
+    const c = $("tour-pic");
+    c.getContext("2d").clearRect(0, 0, c.width, c.height);
+    if (m.drawing && m.state !== "dusty") window.BozoDraw.drawSpec(c, m.drawing);
+    c.style.opacity = m.state === "dusty" ? 0.15 : m.state === "fading" ? 0.55 : 1;
+    $("tour-title").textContent = m.state === "dusty" ? "an empty shelf" : m.text;
+    const say_ = $("tour-say"); say_.textContent = "";
+    (m.tour || []).forEach((line) => say_.appendChild(el("p", null, line)));
+    const src = $("tour-src"); src.textContent = "";
+    (m.sources || []).forEach((s) => { const a = safeLink(s); if (a) { src.appendChild(a); src.appendChild(document.createTextNode(" ")); } });
+    $("tour-prev").disabled = i <= 0;
+    $("tour-next").disabled = i >= list.length - 1;
+    if (speech) speechSynthesis.cancel();
+  }
+  function open(items, index) {
+    list = items || []; i = Math.max(0, index || 0);
+    lastFocus = document.activeElement;
+    $("tour").hidden = false; document.body.classList.add("touring");
+    show(); $("tour-close").focus();
+  }
+  function close() {
+    $("tour").hidden = true; document.body.classList.remove("touring");
+    if (speech) speechSynthesis.cancel();
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  $("tour-close").addEventListener("click", close);
+  $("tour").addEventListener("click", (e) => { if (e.target === $("tour")) close(); });
+  $("tour-prev").addEventListener("click", () => { if (i > 0) { i--; show(); } });
+  $("tour-next").addEventListener("click", () => { if (i < list.length - 1) { i++; show(); } });
+  $("tour-speak").addEventListener("click", () => { const m = list[i]; if (m) say((m.tour || []).join(" ")); });
+  document.addEventListener("keydown", (e) => {
+    if ($("tour").hidden) return;
+    if (e.key === "Escape") close();
+    else if (e.key === "ArrowRight") $("tour-next").click();
+    else if (e.key === "ArrowLeft") $("tour-prev").click();
+  });
+  return { open, close };
+})();
 
 // ---------------------------------------------------------------- teaching
 $("teach").addEventListener("submit", async (e) => {

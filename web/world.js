@@ -237,14 +237,15 @@ const keys = {};
 const bob = { phase: 0, amp: 0 };   // camera head bob while walking/running
 window.bozoWorld = { you };   // handy for testing in the browser console
 addEventListener("keydown", (e) => { if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (!document.getElementById("tour").hidden) return;
   keys[e.key.toLowerCase()] = true; if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(e.key.toLowerCase()) && box.matches(":hover")) e.preventDefault(); });
 addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
 
 // drag to look (mouse or one finger on the right side), joystick on touch
 let look = null;
 renderer.domElement.addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "touch" && e.offsetX < box.clientWidth * 0.4) return;
-  look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  if (e.pointerType === "touch" && e.offsetX < box.clientWidth * 0.4 && e.offsetY > box.clientHeight * 0.55) return;
+  look = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() };
   renderer.domElement.setPointerCapture(e.pointerId);
 });
 renderer.domElement.addEventListener("pointermove", (e) => {
@@ -253,7 +254,15 @@ renderer.domElement.addEventListener("pointermove", (e) => {
   you.pitch = Math.max(-1.1, Math.min(1.1, you.pitch - (e.clientY - look.y) * 0.005));
   look.x = e.clientX; look.y = e.clientY;
 });
-renderer.domElement.addEventListener("pointerup", () => { look = null; });
+renderer.domElement.addEventListener("pointerup", (e) => {
+  // a click or tap (not a drag) on a drawing starts a warehouse tour
+  if (look && look.id === e.pointerId && Math.hypot(e.clientX - look.x0, e.clientY - look.y0) < 8 &&
+      performance.now() - look.t0 < 500) {
+    const r = renderer.domElement.getBoundingClientRect();
+    tourAt({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 });
+  }
+  look = null;
+});
 
 const stick = document.getElementById("stick"), knob = stick.firstElementChild;
 let joy = { x: 0, y: 0, id: null, cx: 0, cy: 0 };
@@ -322,17 +331,34 @@ async function loadRacks() {
 }
 loadRacks(); setInterval(loadRacks, 60000);
 
-// look at a picture to read what it is
+// look at a picture to read what it is; click it (or press Enter) for the tour
 const ray = new THREE.Raycaster(), label = document.getElementById("rack-label");
+let lookedAt = null;
 function showLabel() {
   ray.setFromCamera({ x: 0, y: 0 }, camera);
   const hit = ray.intersectObjects(loader)[0];
   if (hit && hit.distance < 6) {
     const m = hit.object.userData;
-    label.textContent = m.text + "  [" + m.badge + "]  taught by " + m.by;
+    lookedAt = hit.object;
+    label.textContent = m.text + "  [" + m.badge + "]  taught by " + m.by + "  · click for the story";
     label.hidden = false;
-  } else label.hidden = true;
+  } else { label.hidden = true; lookedAt = null; }
 }
+function openTour(obj) {
+  if (!window.BozoTour) return;
+  const list = loader.map((o) => o.userData);
+  window.BozoTour.open(list, loader.indexOf(obj));
+  Object.keys(keys).forEach((k) => (keys[k] = false));   // don't keep walking behind the card
+}
+function tourAt(ndc) {
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(loader)[0];
+  if (hit && hit.distance < 12) openTour(hit.object);
+}
+addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && lookedAt && !(document.activeElement && /INPUT|TEXTAREA|BUTTON|CANVAS/.test(document.activeElement.tagName)) &&
+      document.getElementById("tour").hidden) openTour(lookedAt);
+});
 
 // ---------------------------------------------------------------- loop
 function resize() {

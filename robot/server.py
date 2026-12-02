@@ -63,6 +63,7 @@ class App:
         now = now or time.time()
         with self.lock:
             self.robot.advance(now)
+            self.robot.maybe_ask_idle(now)
             self.teacher.process_queue(now)
             self.robot.maybe_llm_thought(now)
             if self.robot.s.get("needs_backup") or now - self.last_backup > 6 * 3600:

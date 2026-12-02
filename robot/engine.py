@@ -100,7 +100,7 @@ def new_state(now):
         "stocks": {s: 0.0 for s in config.STOCKS}, "drain_pending": 0.0,
         "last_night": "", "last_proud_at": 0, "last_visit_at": 0, "last_llm_thought": 0,
         "action_counts": {}, "needs_backup": False,
-        "question": None, "asked": [],
+        "question": None, "asked": [], "question_cleared_at": 0,
     }
 
 
@@ -366,6 +366,13 @@ class Robot:
         self.store.event(t, "wonder", "wondered: " + new["text"])
         return new
 
+    def maybe_ask_idle(self, t):
+        """With no open question for a while (or ever), he thinks of one."""
+        s = self.s
+        if not s.get("question") and t - s.get("question_cleared_at", 0) > config.QUESTION_PAUSE_MIN * 60:
+            return self.maybe_ask(t)
+        return None
+
     def question_answered(self, t, name):
         s = self.s
         q = s.get("question")
@@ -373,6 +380,7 @@ class Robot:
             return None
         s["asked"] = (s.get("asked") or [])[-30:] + [q["topic"]]
         s["question"] = None
+        s["question_cleared_at"] = t
         for k, v in config.ANSWER_FX.items():
             s[k] = clamp(s[k] + v)
         self.store.event(t, "answered", "%s answered my question: %s" % (name or "a visitor", q["text"]))

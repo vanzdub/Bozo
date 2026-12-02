@@ -191,5 +191,32 @@ class Questions(unittest.TestCase):
         self.assertEqual(st.q("select answer_to from lessons")[0]["answer_to"], "what is rain?")
 
 
+class Tours(unittest.TestCase):
+    def test_tour_names_teacher_and_result(self):
+        from robot.tour import lines
+        st, r, t = make()
+        t.teach("A dog is a mammal", "Ana", "a", T0); t.process_queue(T0, 10)
+        m = st.memories("kind='fact'")[0]
+        text = " ".join(lines(m, T0 + 3 * 86400))
+        self.assertIn("Ana taught me this, 3 days ago", text)
+        self.assertIn("checked out", text)
+        self.assertIn("Dog", text)                       # the source it was checked against
+
+    def test_tour_for_forgotten_and_dream_and_guess(self):
+        from robot.tour import lines
+        dusty = {"kind": "fact", "forgotten_at": T0 - 10 * 86400, "text": "x", "created_at": T0 - 99 * 86400}
+        self.assertIn("empty", lines(dusty, T0)[0])
+        dream = {"kind": "dream", "text": "d", "created_at": T0, "facts": ["mixed from: a"], "last_recalled_at": T0}
+        self.assertIn("dreamed", lines(dream, T0)[0])
+        guess = {"kind": "belief", "text": "a dog is a big cat", "created_at": T0, "last_recalled_at": T0}
+        self.assertIn("correct me", " ".join(lines(guess, T0)))
+
+    def test_racks_api_carries_tour(self):
+        from robot.lessons import public_memory
+        st, r, t = make()
+        t.teach("I think cats are the best", "", "a", T0)
+        self.assertTrue(public_memory(st.memories()[0], T0)["tour"])
+
+
 if __name__ == "__main__":
     unittest.main()

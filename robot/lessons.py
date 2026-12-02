@@ -13,7 +13,7 @@ an instruction; it is only cleaned, compared, stored and shown escaped.
 import time
 
 from . import classify as C
-from . import config, drawing, factcheck, fuel, novelty, questions, safety
+from . import config, drawing, factcheck, fuel, novelty, questions, safety, tour
 from .engine import day_key, rack_state, strength
 from .research import ResearchUnavailable
 from .textutil import content_words, normalize
@@ -472,4 +472,5 @@ def public_memory(m, now):
         "core": (m.get("hl_mult") or 1) >= config.CORE_MEMORY_AT,
         "corrected": bool(m.get("superseded_by")),
         "at": m.get("racked_at") or m.get("created_at"),
+        "tour": tour.lines(m, now),
     }
