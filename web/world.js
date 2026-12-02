@@ -196,6 +196,7 @@ let wanderSeed = 0;
 // ---------------------------------------------------------------- you (first person)
 const you = { x: 0, z: 16, yaw: 0, pitch: -0.05 };
 const keys = {};
+const bob = { phase: 0, amp: 0 };   // camera head bob while walking/running
 window.bozoWorld = { you };   // handy for testing in the browser console
 addEventListener("keydown", (e) => { if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   keys[e.key.toLowerCase()] = true; if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(e.key.toLowerCase()) && box.matches(":hover")) e.preventDefault(); });
@@ -301,6 +302,34 @@ function resize() {
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize); resize();
+new ResizeObserver(resize).observe(box);
+
+// ---------------------------------------------------------------- adjustable view size
+// The viewer picks how tall the 3D view is (buttons or drag the bottom edge);
+// the choice is remembered in this browser only.
+const SIZE_KEY = "bozo_view_height";
+function setHeight(px, save) {
+  const max = Math.round(window.innerHeight * 0.95), min = 220;
+  px = Math.max(min, Math.min(max, Math.round(px)));
+  box.style.height = px + "px"; box.style.aspectRatio = "auto";
+  if (save) { try { localStorage.setItem(SIZE_KEY, String(px)); } catch (e) { /* private mode */ } }
+}
+try { const saved = Number(localStorage.getItem(SIZE_KEY)); if (saved) setHeight(saved, false); } catch (e) { /* ignore */ }
+document.getElementById("view-bigger").addEventListener("click", () => setHeight(box.clientHeight * 1.2, true));
+document.getElementById("view-smaller").addEventListener("click", () => setHeight(box.clientHeight / 1.2, true));
+document.getElementById("view-full").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (box.requestFullscreen) box.requestFullscreen().catch(() => setHeight(window.innerHeight * 0.95, true));
+  else setHeight(window.innerHeight * 0.95, true);
+});
+document.addEventListener("fullscreenchange", () => {
+  document.getElementById("view-full").textContent = document.fullscreenElement ? "exit full screen" : "full screen";
+});
+const grip = document.getElementById("view-grip");
+let drag = null;
+grip.addEventListener("pointerdown", (e) => { drag = { y: e.clientY, h: box.clientHeight }; grip.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation(); });
+grip.addEventListener("pointermove", (e) => { if (drag) setHeight(drag.h + e.clientY - drag.y, false); });
+grip.addEventListener("pointerup", () => { if (drag) setHeight(box.clientHeight, true); drag = null; });
 
 const clock = new THREE.Clock();
 const tmp = new THREE.Vector3();
@@ -315,12 +344,25 @@ function frame() {
   const speed = (keys.shift ? 9 : 5) * dt;
   const nx = you.x + (-Math.sin(you.yaw) * f + Math.cos(you.yaw) * s) * speed;
   const nz = you.z + (-Math.cos(you.yaw) * f - Math.sin(you.yaw) * s) * speed;
+  const ox = you.x, oz = you.z;
   if (!blocked(nx, you.z)) you.x = nx;
   if (!blocked(you.x, nz)) you.z = nz;
+  // head bob: only while actually moving; faster and bigger when running
+  const moved = Math.hypot(you.x - ox, you.z - oz);
+  const running = !!keys.shift;
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (moved > 0.0005 && !reduce) {
+    bob.phase += moved * (running ? 2.6 : 2.2);
+    bob.amp += ((running ? 0.085 : 0.04) - bob.amp) * Math.min(1, dt * 8);
+  } else {
+    bob.amp += (0 - bob.amp) * Math.min(1, dt * 6);   // settle smoothly when you stop
+  }
   const inside = you.x > W.x0 && you.x < W.x1 && you.z > W.z0 && you.z < W.z1;
   const gy = inside ? 0.1 : duneHeight(you.x, you.z);
-  camera.position.set(you.x, gy + 1.65, you.z);
-  camera.rotation.set(you.pitch, you.yaw, 0, "YXZ");
+  const bobY = Math.abs(Math.sin(bob.phase)) * bob.amp * 1.6 - bob.amp * 0.8;
+  const bobX = Math.cos(bob.phase) * bob.amp * 0.5;
+  camera.position.set(you.x + Math.cos(you.yaw) * bobX, gy + 1.65 + bobY, you.z - Math.sin(you.yaw) * bobX);
+  camera.rotation.set(you.pitch, you.yaw, Math.cos(bob.phase) * bob.amp * 0.12, "YXZ");
 
   // Bozo rolls toward his spot, slowly (he is old)
   tmp.copy(target).sub(bozo.position); tmp.y = 0;
