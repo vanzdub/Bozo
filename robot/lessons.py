@@ -24,7 +24,8 @@ STATUS_TEXT = {
     "unclear": "unclear", "contradicted": "doesn't check out", "uncheckable": "opinion / hearsay",
     "unverified": "unverified", "duplicate": "already knew", "remembered": "remembered",
     "question": "question", "greeting": "hello", "correction": "correction", "belief": "my guess",
-    "dream": "dream", "pending": "checking...",
+    "dream": "dream", "pending": "checking...", "looking": "opinion · looking it up",
+    "lookedup": "opinion · looked it up",
 }
 ADJ = ["small", "big", "strange", "fluffy", "loud", "quiet"]
 
@@ -253,8 +254,38 @@ class Teacher:
         r.visited(now, "uncheckable")
         r.got_lesson(mid, topic_key, now)
         reply = self.say(cls["kind"] if cls["kind"] in ("opinion", "joke", "story") else "story", now, name)
-        self.store.update_lesson(lid, status="uncheckable", verdict="uncheckable", memory_id=mid, reply=reply)
-        return {"ok": True, "status": "uncheckable", "reply": reply, "lesson_id": lid}
+        status = "uncheckable"
+        if cls["kind"] == "opinion" and topic_key and len(topic.split()) <= 4:
+            # he can't check a feeling, but he can still find out what it's about
+            self.store.queue_add(lid, now)
+            reply = self.say("looking_up", now, name, topic=topic)
+            status = "looking"
+        self.store.update_lesson(lid, status=status, verdict="uncheckable", memory_id=mid, reply=reply)
+        return {"ok": True, "status": status, "reply": reply, "lesson_id": lid}
+
+    def _looked_into(self, lesson, m, now):
+        """An opinion's subject was looked up: keep the opinion as hearsay, add what he read.
+
+        The verdict stays 'uncheckable' and no fuel is added: the feeling isn't verified.
+        """
+        try:
+            res = self.research(lesson["topic"], now)
+        except ResearchUnavailable:
+            return False
+        r = self.robot
+        title = (res or {}).get("title") or lesson["topic"]
+        if res and res.get("found"):
+            v = factcheck.check(res.get("title", ""), {"kind": "fact", "claim": None}, res)
+            fact = (res.get("description") or (v["facts"] or [""])[0])[:110].rstrip(".") + "."
+            note = "someone's opinion. I can't check that part, but I read about %s." % title
+            spec = drawing.spec(m["id"], m["text"], v["facts"], "uncheckable", r.skill(), r.mood(now), "hearsay")
+            self.store.update_memory(m["id"], facts=v["facts"], sources=v["sources"], note=note, drawing=spec)
+            reply = self.say("looked_up", now, lesson.get("name") or "", topic=title, fact=fact)
+            self.store.event(now, "learned", "looked up %s" % title)
+        else:
+            reply = self.say("looked_up_nothing", now, lesson.get("name") or "", topic=title)
+        self.store.update_lesson(lesson["id"], status="lookedup", reply=reply)
+        return True
 
     def _credit(self, who, now, credit, text):
         """Apply the per-person soft cap and diversity bonus; route into stocks."""
@@ -281,6 +312,14 @@ class Teacher:
             m = self.store.memory(lesson["memory_id"])
             if not m:
                 self.store.queue_done(item["lesson_id"])
+                continue
+            if m["kind"] == "hearsay":
+                if self._looked_into(lesson, m, now):
+                    self.store.queue_done(item["lesson_id"])
+                    done += 1
+                else:
+                    self.store.queue_retry(item["lesson_id"], item["attempts"] + 1,
+                                           now + config.RETRY_MINUTES[min(item["attempts"], len(config.RETRY_MINUTES) - 1)] * 60)
                 continue
             cls = C.classify(lesson["text"])
             try:

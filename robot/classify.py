@@ -69,6 +69,34 @@ def parse_claim(text):
     return None
 
 
+# words that say how someone feels or that they're talking to him, never what about
+_CHATTER = set("""
+hey hi hello yo bozo robot buddy friend dude u ur want wanna tell telling told say saying know
+let show think feel believe love like hate prefer opinion imo best worst favorite favourite
+beautiful ugly awesome amazing boring cool stupid cute lovely nice good great greatest terrible
+horrible delicious yummy gross overrated underrated should deserve better worse ever exist existed
+existing time all ok okay lol haha guess honestly totally literally pretty super sooo soo so
+""".split())
+_ABOUT = re.compile(r"\babout\s+(?:the\s+|a\s+|an\s+)?([a-z][a-z' -]{1,40}?)(?=[,.;!?]|\s+(?:and|its|it's|that|which|because|is|are)\b|$)", re.I)
+_NAME = re.compile(r"\b([A-Z][a-z'\-]+(?:\s+(?:of\s+|de\s+|van\s+)?[A-Z][a-z'\-]+){1,3})\b")
+
+
+def subject(text):
+    """What an opinion or story is about, for looking it up: a name, an 'about X', or plain words."""
+    for m in _NAME.finditer(text):
+        name = m.group(1)
+        first = name.split()[0].lower()
+        if first not in _CHATTER and first not in ("i", "the", "my", "a", "an"):
+            return name
+    m = _ABOUT.search(text)
+    if m:
+        ws = [w for w in content_words(m.group(1)) if w not in _CHATTER]
+        if ws:
+            return " ".join(ws[:2])
+    ws = [w for w in content_words(text) if w not in _CHATTER]
+    return " ".join(ws[:2])
+
+
 def _split_clauses(text):
     return [c for c in re.split(r"[.;!]\s+|,\s+(?:it|they|he|she)\b|,\s+(?=(?:a|an|the)?\s*\w+\s+(?:is|are|was|were)\b)|\s+but\s+", text) if c.strip()]
 
@@ -108,6 +136,8 @@ def classify(text):
         out["claim"] = c
     if out["claim"]:
         out["topic"] = out["claim"]["subject"]
+    elif out["kind"] in ("opinion", "story", "joke"):
+        out["topic"] = subject(t)
     else:
         out["topic"] = " ".join(content_words(t)[:3])
     return out

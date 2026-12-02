@@ -45,7 +45,9 @@ class Scenarios(unittest.TestCase):
     def test_joke_and_opinion(self):
         _, _, t = make()
         self.assertEqual(teach(t, "why did the chicken cross the road lol"), "uncheckable")
-        self.assertEqual(teach(t, "I think cats are the best", "b"), "uncheckable")
+        # an opinion stays unchecked, but he looks up what it's about
+        self.assertEqual(teach(t, "I think cats are the best", "b"), "lookedup")
+        self.assertEqual(t.store.q("SELECT verdict FROM lessons ORDER BY id DESC LIMIT 1")[0]["verdict"], "uncheckable")
 
     def test_duplicate(self):
         st, _, t = make()
@@ -656,3 +658,31 @@ class Drawings(unittest.TestCase):
         self.assertEqual(r.redraw_old(), 0)
         dd = store.memory(dream)["drawing"]
         self.assertNotIn('"v"', dd if isinstance(dd, str) else __import__("json").dumps(dd))
+
+
+class Opinions(unittest.TestCase):
+    def test_topic_is_the_subject_not_the_feeling(self):
+        self.assertEqual(classify("Michael Jackson, one of the best musician to exist")["topic"], "Michael Jackson")
+        self.assertEqual(classify("hey bozo! i want to tell u about music, its beautiful sounds")["topic"], "music")
+        self.assertEqual(classify("I love pizza")["topic"], "pizza")
+
+    def test_opinion_subject_is_looked_up_but_stays_hearsay(self):
+        st, r, t = make()
+        res = t.teach("Michael Jackson, one of the best musician to exist", "", "a", T0)
+        self.assertEqual(res["status"], "looking")
+        t.process_queue(T0 + 5, 10)
+        lesson = st.lesson(res["lesson_id"])
+        self.assertEqual(lesson["status"], "lookedup")
+        self.assertIn("singer", lesson["reply"])
+        m = st.memory(lesson["memory_id"])
+        self.assertEqual(m["kind"], "hearsay")
+        self.assertEqual(m["verdict"], "uncheckable")   # the opinion itself is never verified
+        facts = m["facts"] if isinstance(m["facts"], list) else __import__("json").loads(m["facts"])
+        self.assertTrue(any("singer" in f for f in facts))
+        self.assertLess(m["fuel"], 0.1)                  # no extra fuel for opinions
+
+    def test_lookup_retries_when_offline(self):
+        st, r, t = make(fail=True)
+        res = t.teach("I love pizza", "", "a", T0)
+        t.process_queue(T0 + 5, 10)
+        self.assertEqual(st.lesson(res["lesson_id"])["status"], "looking")

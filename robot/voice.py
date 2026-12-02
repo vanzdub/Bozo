@@ -115,6 +115,20 @@ LINES = {
         "interesting. I don't know if that's true for everyone, but I'll remember you think so.",
         "noted! not a fact, but a thought. I collect those too.",
     ],
+    "looking_up": [
+        "I can't check how people feel, but I can look up {topic}. one moment...",
+        "that part is your opinion, and I'll keep it. I'm looking up {topic} too.",
+        "I'll remember you think so. meanwhile, my antenna is pointing at {topic}...",
+    ],
+    "looked_up": [
+        "I can't check if that's true for everyone, but I looked up {topic}: {fact}",
+        "your opinion is on my shelf. and I read about {topic}: {fact}",
+        "I looked it up! {topic}: {fact} the rest is what you feel, and I kept that too.",
+    ],
+    "looked_up_nothing": [
+        "I tried to look up {topic}, but I couldn't find anything. I kept your opinion anyway.",
+        "my archive has nothing on {topic}. I'll keep what you told me.",
+    ],
     "joke": [
         "ha. ha? I think that was a joke. I'm saving it anyway.",
         "beep beep! that's my laugh. I think. I'm keeping that joke.",
