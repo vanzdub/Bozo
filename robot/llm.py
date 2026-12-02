@@ -11,6 +11,11 @@ import urllib.request
 from . import config
 
 
+_HINTS = {400: "(the key looks wrong: AI Studio keys start with AIza)",
+          403: "(the key isn't allowed to use Gemini)", 404: "(model name not found: set GEMINI_MODEL)",
+          429: "(free-tier quota used up for now)"}
+
+
 class LLM:
     def __init__(self, store, key=None, model=None, cap=None, transport=None):
         self.store = store
@@ -41,7 +46,8 @@ class LLM:
         try:
             text = self.transport(prompt, max_tokens, temperature)
         except Exception as e:  # network, quota, bad key, model renamed...
-            print("[llm] failed:", type(e).__name__)
+            code = getattr(e, "code", "")   # e.g. 400 bad key, 404 model renamed, 429 quota
+            print("[llm] failed:", type(e).__name__, code, _HINTS.get(code, ""))
             return None
         if not text:
             return None
