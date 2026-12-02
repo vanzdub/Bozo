@@ -53,6 +53,9 @@ python3 sim.py --days 60 --visitors 15
 python3 sim.py --days 30 --scenario bots
 ```
 
+`python3 livecheck.py` checks that live Wikipedia/Wikidata lookups work on your
+computer (a throw-away database; about 20 small requests).
+
 `devserver.py` runs the page with fake research (no network), for trying the UI.
 
 The 3D world uses three.js (MIT licence), saved in `web/vendor/` so nothing needs installing.
