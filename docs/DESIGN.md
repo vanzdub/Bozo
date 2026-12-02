@@ -106,15 +106,15 @@ when recalled (pondering, dreaming, being taught again, used in speech).
 
 | Kind | Half-life (start) | Notes |
 |---|---|---|
-| fact, confirmed | 60 days | solid, with sources |
-| fact, partly confirmed | 20 days | lower confidence |
-| hearsay / opinion / joke / story | 5 days | "something someone told me" |
-| correction | 90 days | corrections are sticky |
-| dream | 10 days | |
+| fact, confirmed | 180 days | solid, with sources |
+| fact, partly confirmed | 60 days | lower confidence |
+| hearsay / opinion / joke / story | 14 days | "something someone told me" |
+| correction | 270 days | corrections are sticky |
+| dream | 21 days | |
 | contradicted claim | not stored as a fact; a short "puzzle" note lasts 2 days |
 
 **Consolidation (owner asked 2026-12-02 for ways to remember).** Each
-refresh also lengthens the memory's half-life: x1.15 when he recalls it
+refresh also lengthens the memory's half-life: x1.25 when he recalls it
 himself, x1.6 when a visitor teaches it again, up to 25x the start. A memory at
 8x or more is a *core memory* that almost never fades. One-off things still
 fade if nobody brings them up.

@@ -62,15 +62,16 @@ VERDICT_FX = {
 
 # ------------------------------------------------------------------ memory
 HALF_LIFE_DAYS = {
-    "fact": 60, "partly": 20, "unclear": 12, "unverified": 10, "hearsay": 5,
-    "correction": 90, "belief": 7, "dream": 10, "puzzle": 2,
+    # slowed down 2026-12-02 at the owner's request (was 60/20/12/10/5/90/7/10)
+    "fact": 180, "partly": 60, "unclear": 30, "unverified": 20, "hearsay": 14,
+    "correction": 270, "belief": 14, "dream": 21, "puzzle": 2,
 }
-FORGET_BELOW = 0.12        # strength under this = forgotten
+FORGET_BELOW = 0.08        # strength under this = forgotten
 FADE_DAYS = 3              # a forgotten rack fades out over this many days
 RECALL_BOOST = 0.35        # strength added when he recalls a memory (max 1.0)
 # Consolidation: each time a memory is refreshed its half-life grows, so things
 # he keeps coming back to (or many people confirm) become core memories.
-CONSOLIDATE_SELF = 1.15    # half-life x this when he recalls it himself
+CONSOLIDATE_SELF = 1.25    # half-life x this when he recalls it himself
 CONSOLIDATE_TAUGHT = 1.6   # half-life x this when a visitor teaches it again
 CONSOLIDATE_MAX = 25.0     # never more than 25 x the starting half-life
 CORE_MEMORY_AT = 8.0       # at this multiple a memory counts as a core memory

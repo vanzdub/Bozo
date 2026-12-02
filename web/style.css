@@ -59,3 +59,18 @@ footer { color: var(--muted); font-size: 0.85rem; padding-bottom: 40px; margin-t
 a { color: var(--accent); overflow-wrap: anywhere; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 420px) { .racks { grid-template-columns: repeat(2, 1fr); gap: 8px; } h1 { font-size: 1.35rem; } }
+
+/* computer-size layout: wide page, Bozo and teaching side by side */
+@media (min-width: 1000px) {
+  header, main, footer { max-width: 1280px; padding: 0 32px; }
+  h1 { font-size: 2.1rem; }
+  main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 32px; align-items: start; }
+  main > .stage { grid-column: 1; grid-row: 1 / span 2; }
+  main > .teach { grid-column: 2; grid-row: 1; }
+  main > section:nth-of-type(3) { grid-column: 2; grid-row: 2; max-height: 70vh; overflow-y: auto; padding-right: 6px; }
+  main > section:nth-of-type(4) { grid-column: 1 / -1; }
+  main > .log { grid-column: 1 / -1; }
+  .racks { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+  .needs { grid-template-columns: repeat(4, 1fr); }
+  .bubble { font-size: 1.1rem; }
+}

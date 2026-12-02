@@ -48,73 +48,73 @@ Fuel earned: bot-repeat 0.6, bot-varied 27.3, people 137.3
 Rejected: daily_limit 10124, slow_down 75
 ```
 
-## 3 years, about 5 visitors a day
+## 3 years, about 5 visitors a day (after slowing fading, 2026-12-02)
 ```
 Simulation: 1095 days, ~5 visitors/day, scenario=normal
 
 Action mix:
-  sleep        38.5 %
-  recharge     22.4 %
-  watch_sky    12.8 %
-  tinker        7.5 %
-  draw          4.5 %
+  sleep        38.7 %
+  recharge     22.2 %
+  watch_sky    12.9 %
+  tinker        7.6 %
   wander        4.4 %
-  sort_racks    4.2 %
+  draw          4.3 %
+  sort_racks    4.1 %
   research      3.0 %
   ponder        2.7 %
 
 Mood mix:
-  content    47.7 %
+  content    47.6 %
   sleepy     32.5 %
-  wistful     9.0 %
-  lonely      6.7 %
+  wistful     9.2 %
+  lonely      6.6 %
   proud       4.1 %
   restless    0.0 %
 
-Need ranges: battery 28-100, curiosity 0-82, confusion 0-46, loneliness 0-100
+Need ranges: battery 28-100, curiosity 0-82, confusion 0-52, loneliness 0-100
 
 Day   active racks  memories  forgotten  hidden levels (log scale)
-30             159       194         28  {'power': 0.35, 'antenna': 0.55, 'signal': 0.45, 'repairs': 0.24, 'navigation': 0.63}
-60             265       386        115  {'power': 0.62, 'antenna': 0.94, 'signal': 0.77, 'repairs': 0.43, 'navigation': 1.09}
-90             349       551        198  {'power': 0.83, 'antenna': 1.24, 'signal': 1.04, 'repairs': 0.59, 'navigation': 1.4}
-120            454       734        272  {'power': 1.06, 'antenna': 1.52, 'signal': 1.29, 'repairs': 0.75, 'navigation': 1.71}
-150            541       888        341  {'power': 1.2, 'antenna': 1.69, 'signal': 1.46, 'repairs': 0.87, 'navigation': 1.9}
-180            658      1077        416  {'power': 1.38, 'antenna': 1.91, 'signal': 1.68, 'repairs': 1.02, 'navigation': 2.13}
-210            730      1217        479  {'power': 1.49, 'antenna': 2.05, 'signal': 1.8, 'repairs': 1.11, 'navigation': 2.27}
-240            821      1381        555  {'power': 1.61, 'antenna': 2.2, 'signal': 1.94, 'repairs': 1.22, 'navigation': 2.42}
-270            904      1532        625  {'power': 1.71, 'antenna': 2.3, 'signal': 2.04, 'repairs': 1.29, 'navigation': 2.53}
-300            996      1720        717  {'power': 1.82, 'antenna': 2.41, 'signal': 2.15, 'repairs': 1.38, 'navigation': 2.65}
-330           1068      1857        785  {'power': 1.88, 'antenna': 2.49, 'signal': 2.22, 'repairs': 1.44, 'navigation': 2.73}
-360           1133      2033        894  {'power': 1.96, 'antenna': 2.57, 'signal': 2.3, 'repairs': 1.51, 'navigation': 2.81}
-390           1158      2152        991  {'power': 1.99, 'antenna': 2.61, 'signal': 2.34, 'repairs': 1.54, 'navigation': 2.85}
-420           1243      2316       1066  {'power': 2.06, 'antenna': 2.69, 'signal': 2.41, 'repairs': 1.6, 'navigation': 2.93}
-450           1268      2449       1175  {'power': 2.08, 'antenna': 2.71, 'signal': 2.43, 'repairs': 1.62, 'navigation': 2.96}
-480           1329      2615       1282  {'power': 2.12, 'antenna': 2.76, 'signal': 2.48, 'repairs': 1.66, 'navigation': 3.0}
-510           1348      2757       1399  {'power': 2.14, 'antenna': 2.78, 'signal': 2.49, 'repairs': 1.67, 'navigation': 3.02}
-540           1368      2928       1555  {'power': 2.15, 'antenna': 2.79, 'signal': 2.51, 'repairs': 1.69, 'navigation': 3.04}
-570           1409      3079       1664  {'power': 2.18, 'antenna': 2.82, 'signal': 2.54, 'repairs': 1.71, 'navigation': 3.06}
-600           1467      3254       1775  {'power': 2.22, 'antenna': 2.86, 'signal': 2.57, 'repairs': 1.74, 'navigation': 3.11}
-630           1479      3394       1915  {'power': 2.22, 'antenna': 2.86, 'signal': 2.58, 'repairs': 1.75, 'navigation': 3.11}
-660           1500      3553       2046  {'power': 2.23, 'antenna': 2.87, 'signal': 2.59, 'repairs': 1.75, 'navigation': 3.12}
-690           1513      3704       2190  {'power': 2.23, 'antenna': 2.88, 'signal': 2.6, 'repairs': 1.76, 'navigation': 3.13}
-720           1534      3858       2321  {'power': 2.23, 'antenna': 2.88, 'signal': 2.6, 'repairs': 1.76, 'navigation': 3.13}
-750           1554      4024       2467  {'power': 2.23, 'antenna': 2.88, 'signal': 2.6, 'repairs': 1.76, 'navigation': 3.13}
-780           1539      4162       2617  {'power': 2.2, 'antenna': 2.85, 'signal': 2.57, 'repairs': 1.73, 'navigation': 3.1}
-810           1553      4340       2776  {'power': 2.2, 'antenna': 2.84, 'signal': 2.57, 'repairs': 1.73, 'navigation': 3.09}
-840           1552      4484       2920  {'power': 2.19, 'antenna': 2.83, 'signal': 2.56, 'repairs': 1.72, 'navigation': 3.08}
-870           1568      4639       3067  {'power': 2.19, 'antenna': 2.82, 'signal': 2.56, 'repairs': 1.72, 'navigation': 3.07}
-900           1581      4784       3196  {'power': 2.18, 'antenna': 2.82, 'signal': 2.54, 'repairs': 1.71, 'navigation': 3.06}
-930           1600      4943       3341  {'power': 2.17, 'antenna': 2.8, 'signal': 2.53, 'repairs': 1.7, 'navigation': 3.05}
-960           1594      5081       3477  {'power': 2.15, 'antenna': 2.77, 'signal': 2.5, 'repairs': 1.68, 'navigation': 3.01}
-990           1626      5258       3627  {'power': 2.14, 'antenna': 2.77, 'signal': 2.49, 'repairs': 1.67, 'navigation': 3.01}
-1020          1631      5405       3767  {'power': 2.12, 'antenna': 2.75, 'signal': 2.48, 'repairs': 1.66, 'navigation': 3.0}
-1050          1654      5569       3905  {'power': 2.11, 'antenna': 2.74, 'signal': 2.46, 'repairs': 1.65, 'navigation': 2.98}
-1080          1658      5710       4045  {'power': 2.1, 'antenna': 2.73, 'signal': 2.46, 'repairs': 1.64, 'navigation': 2.97}
-1095          1673      5808       4130  {'power': 2.09, 'antenna': 2.72, 'signal': 2.45, 'repairs': 1.64, 'navigation': 2.95}
+30             166       194         19  {'power': 0.35, 'antenna': 0.55, 'signal': 0.45, 'repairs': 0.24, 'navigation': 0.63}
+60             327       383         48  {'power': 0.62, 'antenna': 0.95, 'signal': 0.78, 'repairs': 0.43, 'navigation': 1.09}
+90             443       547         99  {'power': 0.84, 'antenna': 1.24, 'signal': 1.04, 'repairs': 0.59, 'navigation': 1.41}
+120            559       731        163  {'power': 1.06, 'antenna': 1.52, 'signal': 1.3, 'repairs': 0.76, 'navigation': 1.71}
+150            639       886        239  {'power': 1.2, 'antenna': 1.7, 'signal': 1.47, 'repairs': 0.87, 'navigation': 1.91}
+180            752      1073        318  {'power': 1.38, 'antenna': 1.92, 'signal': 1.68, 'repairs': 1.02, 'navigation': 2.13}
+210            823      1212        380  {'power': 1.5, 'antenna': 2.06, 'signal': 1.8, 'repairs': 1.12, 'navigation': 2.27}
+240            924      1379        449  {'power': 1.63, 'antenna': 2.21, 'signal': 1.96, 'repairs': 1.23, 'navigation': 2.44}
+270           1019      1529        506  {'power': 1.74, 'antenna': 2.33, 'signal': 2.07, 'repairs': 1.32, 'navigation': 2.57}
+300           1139      1715        569  {'power': 1.87, 'antenna': 2.48, 'signal': 2.22, 'repairs': 1.43, 'navigation': 2.72}
+330           1236      1855        615  {'power': 1.96, 'antenna': 2.58, 'signal': 2.31, 'repairs': 1.51, 'navigation': 2.82}
+360           1356      2031        668  {'power': 2.07, 'antenna': 2.7, 'signal': 2.42, 'repairs': 1.61, 'navigation': 2.95}
+390           1425      2151        723  {'power': 2.14, 'antenna': 2.77, 'signal': 2.49, 'repairs': 1.67, 'navigation': 3.02}
+420           1530      2314        776  {'power': 2.23, 'antenna': 2.88, 'signal': 2.59, 'repairs': 1.75, 'navigation': 3.12}
+450           1611      2448        831  {'power': 2.3, 'antenna': 2.95, 'signal': 2.66, 'repairs': 1.81, 'navigation': 3.2}
+480           1727      2612        880  {'power': 2.38, 'antenna': 3.04, 'signal': 2.75, 'repairs': 1.89, 'navigation': 3.29}
+510           1816      2754        928  {'power': 2.45, 'antenna': 3.12, 'signal': 2.82, 'repairs': 1.95, 'navigation': 3.37}
+540           1920      2925       1000  {'power': 2.52, 'antenna': 3.19, 'signal': 2.89, 'repairs': 2.02, 'navigation': 3.45}
+570           2015      3076       1055  {'power': 2.58, 'antenna': 3.26, 'signal': 2.96, 'repairs': 2.07, 'navigation': 3.51}
+600           2134      3252       1106  {'power': 2.65, 'antenna': 3.33, 'signal': 3.03, 'repairs': 2.14, 'navigation': 3.59}
+630           2223      3393       1170  {'power': 2.7, 'antenna': 3.39, 'signal': 3.09, 'repairs': 2.18, 'navigation': 3.65}
+660           2335      3553       1211  {'power': 2.77, 'antenna': 3.45, 'signal': 3.15, 'repairs': 2.24, 'navigation': 3.71}
+690           2431      3705       1271  {'power': 2.82, 'antenna': 3.51, 'signal': 3.21, 'repairs': 2.29, 'navigation': 3.77}
+720           2539      3857       1313  {'power': 2.87, 'antenna': 3.57, 'signal': 3.27, 'repairs': 2.34, 'navigation': 3.83}
+750           2638      4022       1380  {'power': 2.92, 'antenna': 3.62, 'signal': 3.32, 'repairs': 2.39, 'navigation': 3.88}
+780           2710      4159       1441  {'power': 2.96, 'antenna': 3.66, 'signal': 3.36, 'repairs': 2.42, 'navigation': 3.92}
+810           2815      4338       1511  {'power': 3.01, 'antenna': 3.71, 'signal': 3.41, 'repairs': 2.47, 'navigation': 3.98}
+840           2896      4483       1575  {'power': 3.05, 'antenna': 3.76, 'signal': 3.45, 'repairs': 2.51, 'navigation': 4.02}
+870           2982      4636       1649  {'power': 3.09, 'antenna': 3.8, 'signal': 3.5, 'repairs': 2.55, 'navigation': 4.06}
+900           3069      4781       1704  {'power': 3.13, 'antenna': 3.84, 'signal': 3.54, 'repairs': 2.58, 'navigation': 4.1}
+930           3169      4942       1770  {'power': 3.17, 'antenna': 3.88, 'signal': 3.58, 'repairs': 2.62, 'navigation': 4.14}
+960           3227      5078       1839  {'power': 3.2, 'antenna': 3.91, 'signal': 3.6, 'repairs': 2.65, 'navigation': 4.17}
+990           3334      5254       1914  {'power': 3.24, 'antenna': 3.95, 'signal': 3.64, 'repairs': 2.68, 'navigation': 4.21}
+1020          3410      5400       1982  {'power': 3.26, 'antenna': 3.98, 'signal': 3.67, 'repairs': 2.71, 'navigation': 4.24}
+1050          3486      5562       2065  {'power': 3.29, 'antenna': 4.01, 'signal': 3.7, 'repairs': 2.74, 'navigation': 4.27}
+1080          3552      5703       2142  {'power': 3.32, 'antenna': 4.04, 'signal': 3.73, 'repairs': 2.76, 'navigation': 4.3}
+1095          3611      5800       2183  {'power': 3.34, 'antenna': 4.06, 'signal': 3.75, 'repairs': 2.78, 'navigation': 4.32}
 
 Research calls/day: avg 13, max 42 (cap 3000). Cache hit rate 6 %. Cost: $0 (free APIs).
 
-Fuel earned: people 1356.4
+Fuel earned: people 1342.7
 Rejected: none
 ```
 
@@ -122,6 +122,6 @@ Rejected: none
 
 - **He varies.** Sleep fills the night (about 38 %), then recharging, sorting racks, tinkering, drawing, watching the sky, wandering, researching and pondering. Moods include content, sleepy, proud, lonely and wistful. "Drained" and "muddled" are rare with steady visitors; they appear with neglect or lots of false lessons.
 - **Bots barely help.** The repeating bot earns about nothing. A bot sending many *different, true* facts is capped to about one person's worth a day; that is why the launch plan adds Cloudflare Turnstile.
-- **Setbacks are real.** With only 5 visitors a day, forgetting catches up with learning after about two years: racks level off near 1,600 and the hidden levels drift down slightly. More visitors, or repeat teaching that turns memories into core memories, pushes it up again. This balance is a tuning choice for the owner.
+- **Setbacks are real but gentle.** After the owner asked for slower fading (half-lives about 3x longer), 5 visitors a day still grows him steadily: about 3,500 active racks after 3 years, with hidden levels still rising. Forgotten memories still happen (about a third), mostly hearsay and unsure lessons.
 - **Research is cheap.** 13 to 111 lookups a day in these runs, far below the caps and the Wikimedia limits, at no cost. The cache hit rate is low (6 to 30 %) because the simulated visitors mostly teach new topics; real visitors repeat popular topics more.
 - **Structures** (server room at 5,000 active racks) were not reached in 3 years at 5 visitors a day, as intended.
