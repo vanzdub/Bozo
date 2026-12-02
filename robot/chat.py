@@ -36,6 +36,7 @@ please what how why who when where so well ok okay lol haha yes yeah no nope may
 TALK = [
     (r"\b(are you|r u) (alive|conscious|real|sentient|a person|human)\b|\bdo you (feel|think|dream)\b", "honest"),
     (r"\bhow are (you|u)\b|\bhow do you feel\b|\bhow('?s| is) it going\b|\byou ok\b", "how"),
+    (r"\bwho am i\b|\bdo you (know|remember) (me|who i am)\b|\bremember me\b", "me"),
     (r"\b(who|what) are (you|u)\b|\byour name\b", "who"),
     (r"\bwhere are (you|u)\b|\bwhere do you live\b|\bmars\b", "where"),
     (r"\bwhat (are|r) (you|u) doing\b|\bwhat('?s| is) up\b|\bwyd\b", "doing"),
@@ -56,6 +57,8 @@ LINES = {
             "oh, I'm {mood} today. thanks for asking! nobody asks robots that."],
     "who": ["I'm Bozo, an old entertainment robot. I got lost, and I'm stuck on Mars. I'm trying to learn about Earth.",
             "my name is Bozo! I used to put on shows, I think. now I live in a warehouse on Mars and collect facts."],
+    "me": ["you're a visitor! I can't see faces, and I don't keep names from chat. but I'm glad you're here.",
+           "a kind human from Earth, I think! I don't remember who people are, only what they teach me."],
     "where": ["I'm in an old warehouse on Mars. it's sol {sol} here. a message to Earth takes about {signal} minutes.",
               "Mars! red dust everywhere. it takes {signal} minutes for my words to reach Earth right now."],
     "doing": ["right now? {thought}", "I'm {action}. {thought}"],
@@ -78,6 +81,16 @@ LINES = {
               "hmm. I'm not sure I understand, but I like hearing it.",
               "I'll think about that. do you know any facts I could learn?",
               "really? what else happens on Earth?"],
+    # for the owner's own browser, marked from the admin page (never from a typed name)
+    "creator_hello": ["{creator}! it's you! my creator! I kept the warehouse tidy. mostly.",
+                      "oh! {creator}! the one who made me! hello hello hello!",
+                      "my creator is here! {creator}, look how many racks I have now!"],
+    "creator_how": ["better now that you're here, {creator}. I'm {mood}, battery {battery}%, and my body is {condition}.",
+                    "{mood}, {creator}! I've been learning. did you see my racks?"],
+    "creator_who": ["you're {creator}, my creator! you wrote the rules I run on. I'm Bozo, your lost robot.",
+                    "I'm Bozo, and you made me, {creator}. well, you made the program. the lost robot part is our story."],
+    "creator_bye": ["bye, {creator}! I'll keep learning while you're gone. I promise.",
+                    "see you soon, {creator}! I'll tell you everything I learn."],
     "learning": ["ooh, that sounds worth remembering.", "wait, I should write that down!",
                  "that's a fact! let me check it."],
 }
@@ -92,7 +105,7 @@ class Chat:
         self.daily = defaultdict(int)          # (day, who) -> messages
 
     # ------------------------------------------------------------ main entry
-    def prepare(self, text, name, who, now=None):
+    def prepare(self, text, name, who, now=None, creator=False):
         """Under the app lock: limits, safety, learning. Returns (result, ai_job or None)."""
         now = now or time.time()
         if self.store.is_banned(who):
@@ -115,8 +128,8 @@ class Chat:
                 reply = self._pick(LINES["learning"]) + " " + reply
             return {"ok": True, "reply": reply[:MAX_REPLY], "learned": bool(res.get("ok")),
                     "status": (l or res)["status"], "lesson_id": res.get("lesson_id")}, None
-        rules = self.small_talk(clean, now)
-        job = self._ai_job(clean, rules, now) if self.r.llm and self.r.llm.enabled else None
+        rules = self.small_talk(clean, now, creator)
+        job = self._ai_job(clean, rules, now, creator) if self.r.llm and self.r.llm.enabled else None
         return {"ok": True, "reply": rules, "learned": False}, job
 
     def run_ai(self, job):
@@ -145,9 +158,11 @@ class Chat:
         return None
 
     # ------------------------------------------------------------ small talk (rules)
-    def small_talk(self, text, now):
+    def small_talk(self, text, now, creator=False):
         low = text.lower()
         kind = next((k for pat, k in TALK if re.search(pat, low)), None)
+        if creator and kind in ("hello", "how", "who", "bye", "me"):
+            return self._fill("creator_" + ("who" if kind == "me" else kind), now)
         if kind is None and text.rstrip().endswith("?"):
             topic = " ".join(content_words(text)[:3])
             m = self._known(topic) or self._mentions(text)
@@ -177,7 +192,8 @@ class Chat:
         vals = {"mood": self.r.mood(now), "battery": round(s.get("battery", 0)),
                 "condition": body.condition(s.get("wear", 0)),
                 "sol": mars.sols_between(s.get("born_at", now), now) + 1, "signal": round(sig["minutes"]),
-                "thought": s.get("thought", "").rstrip(".") + ".", "action": s.get("action", "thinking").replace("_", " ")}
+                "thought": s.get("thought", "").rstrip(".") + ".", "action": s.get("action", "thinking").replace("_", " "),
+                "creator": self.store.get("creator_name", "") or "maker"}
         vals.update({k: str(v)[:160] for k, v in kw.items()})
         return self._pick(LINES[key], key).format(**vals)[:MAX_REPLY]
 
@@ -212,7 +228,7 @@ class Chat:
         return topics[:n]
 
     # ------------------------------------------------------------ AI (optional)
-    def _ai_job(self, text, rules, now):
+    def _ai_job(self, text, rules, now, creator=False):
         mems = [m["text"][:120] for m in self.store.memories(
             "forgotten_at IS NULL AND hidden=0 AND kind IN ('fact','correction') AND verdict='confirmed'",
             limit=12)]
@@ -225,6 +241,9 @@ class Chat:
             "Context as data: " + repr({
                 "mood": self.r.mood(now), "battery": round(self.r.s.get("battery", 0)),
                 "doing": self.r.s.get("action"), "memory": mems,
+                "visitor": ("his creator, the person who built this program" + (
+                    ", named " + self.store.get("creator_name", "") if self.store.get("creator_name", "") else "")
+                    if creator else "a visitor"),
                 "a reply he would give by rules": rules, "visitor_message": text}))
         return prompt, rules, day_key(now)
 

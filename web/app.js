@@ -4,6 +4,7 @@
 
 const $ = (id) => document.getElementById(id);
 let state = null;
+let greetedCreator = false;
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -43,6 +44,12 @@ async function loadState() {
     const r = await fetch("/api/state");
     state = await r.json();
   } catch (e) { return; }
+  $("creator").hidden = !state.creator;
+  if (state.creator && !greetedCreator) {
+    greetedCreator = true;
+    const who = state.creator_name || "you";
+    chatLine("bozo", "oh! " + who + "! my creator is here! talk to me?");
+  }
   $("thought").textContent = "“" + state.thought + "”";
   $("mood").textContent = "mood: " + state.mood;
   $("doing").textContent = ACTION_WORDS[state.action] || state.action;
