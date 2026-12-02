@@ -53,7 +53,7 @@ const rockMat = mat("#7d3c22");
 for (let i = 0; i < 70; i++) {
   const a = i * 2.39, r = 14 + ((i * 37) % 80);
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
-  if (Math.abs(x) < 14 && z < 0 && z > -30) continue;
+  if (Math.abs(x) < 24 && z < 0 && z > -54) continue;
   const s = 0.3 + ((i * 13) % 10) / 8;
   const rock = mesh(new THREE.DodecahedronGeometry(s, 0), rockMat, x, duneHeight(x, z) + s * 0.4, z);
   rock.rotation.set(i, i * 2, 0);
@@ -77,64 +77,102 @@ sunDisc.position.set(120, 110, -220);
 scene.add(sunDisc);
 
 // ---------------------------------------------------------------- the warehouse (his mind)
-// 24 wide (x), 8 tall, 18 deep (z from -32 to -14). Door in the front wall.
-const W = { x0: -12, x1: 12, z0: -32, z1: -14, h: 8, doorHalf: 2.5 };
-const wallMat = mat("#8c8176"), roofMat = mat("#5e564f"), floorMat = mat("#6b625a");
+// A big steel shed: 40 wide (x), 11 tall, 36 deep (z from -50 to -14), roll-up door in front.
+const W = { x0: -20, x1: 20, z0: -50, z1: -14, h: 11, doorHalf: 4.5, doorH: 7 };
+const wallMat = mat("#8a8f93"), ribMat = mat("#6d7377"), roofMat = mat("#4c5054"), floorMat = mat("#7b7d7c");
+const steelMat = mat("#c27c2c"), beamMat = mat("#3d4146");
 const walls = [];   // for collisions: [xmin, xmax, zmin, zmax]
-function wall(x0, x1, z0, z1) {
+function wall(x0, x1, z0, z1, h = W.h, y = 0) {
   const w = x1 - x0, d = z1 - z0;
-  mesh(new THREE.BoxGeometry(w, W.h, d), wallMat, (x0 + x1) / 2, W.h / 2, (z0 + z1) / 2);
-  walls.push([x0, x1, z0, z1]);
+  mesh(new THREE.BoxGeometry(w, h, d), wallMat, (x0 + x1) / 2, y + h / 2, (z0 + z1) / 2);
+  if (y === 0) walls.push([x0, x1, z0, z1]);
 }
-wall(W.x0, W.x1, W.z0, W.z0 + 0.4);                     // back
-wall(W.x0, W.x0 + 0.4, W.z0, W.z1);                     // left
-wall(W.x1 - 0.4, W.x1, W.z0, W.z1);                     // right
-wall(W.x0, -W.doorHalf, W.z1 - 0.4, W.z1);              // front left
-wall(W.doorHalf, W.x1, W.z1 - 0.4, W.z1);               // front right
-mesh(new THREE.BoxGeometry(W.doorHalf * 2, W.h - 4.5, 0.4), wallMat, 0, 4.5 + (W.h - 4.5) / 2, W.z1 - 0.2);
+wall(W.x0, W.x1, W.z0, W.z0 + 0.4);
+wall(W.x0, W.x0 + 0.4, W.z0, W.z1);
+wall(W.x1 - 0.4, W.x1, W.z0, W.z1);
+wall(W.x0, -W.doorHalf, W.z1 - 0.4, W.z1);
+wall(W.doorHalf, W.x1, W.z1 - 0.4, W.z1);
+wall(-W.doorHalf, W.doorHalf, W.z1 - 0.4, W.z1, W.h - W.doorH, W.doorH);
+// corrugated ribs on the inside of the side and back walls
+for (let z = W.z0 + 1; z < W.z1; z += 1.2) {
+  mesh(new THREE.BoxGeometry(0.12, W.h, 0.25), ribMat, W.x0 + 0.45, W.h / 2, z);
+  mesh(new THREE.BoxGeometry(0.12, W.h, 0.25), ribMat, W.x1 - 0.45, W.h / 2, z);
+}
+for (let x = W.x0 + 1; x < W.x1; x += 1.2) mesh(new THREE.BoxGeometry(0.25, W.h, 0.12), ribMat, x, W.h / 2, W.z0 + 0.45);
+// rolled-up door drum and yellow-black door frame
+mesh(new THREE.CylinderGeometry(0.45, 0.45, W.doorHalf * 2 + 0.6, 12), beamMat, 0, W.doorH + 0.2, W.z1 - 0.8).rotation.z = Math.PI / 2;
+[-1, 1].forEach((s) => mesh(new THREE.BoxGeometry(0.3, W.doorH, 0.5), mat("#d9b02b"), s * (W.doorHalf + 0.15), W.doorH / 2, W.z1 - 0.2));
+// roof, steel columns and ceiling beams
 mesh(new THREE.BoxGeometry(W.x1 - W.x0 + 1, 0.4, W.z1 - W.z0 + 1), roofMat, 0, W.h + 0.2, (W.z0 + W.z1) / 2);
+for (let z = W.z0 + 3; z < W.z1; z += 6) {
+  mesh(new THREE.BoxGeometry(W.x1 - W.x0, 0.6, 0.3), beamMat, 0, W.h - 0.4, z);
+  [W.x0 + 0.8, W.x1 - 0.8].forEach((x) => mesh(new THREE.BoxGeometry(0.4, W.h, 0.4), beamMat, x, W.h / 2, z));
+}
+// skylights
+for (let z = W.z0 + 6; z < W.z1 - 2; z += 6)
+  mesh(new THREE.PlaneGeometry(3, 2.2), new THREE.MeshBasicMaterial({ color: "#e8c9a8" }), 0, W.h - 0.01, z).rotation.x = Math.PI / 2;
+// concrete floor with painted aisle lines
 const floor = mesh(new THREE.BoxGeometry(W.x1 - W.x0, 0.1, W.z1 - W.z0), floorMat, 0, 0.05, (W.z0 + W.z1) / 2);
 floor.castShadow = false;
-[[0, 7, -23], [-7, 6, -17], [7, 6, -17], [-7, 6, -26], [7, 6, -26]].forEach((p) => {
-  const l = new THREE.PointLight("#ffd9a0", 18, 16, 1.6); l.position.set(p[0], p[1], p[2]); scene.add(l);
-});
+const lineMat = new THREE.MeshBasicMaterial({ color: "#d9b02b" });
+[-12.6, -9.6, -4.4, 4.4, 9.6, 12.6].forEach((x) =>
+  mesh(new THREE.BoxGeometry(0.15, 0.02, 30), lineMat, x, 0.11, -33).castShadow = false);
+// hanging lamps
+[-13, 0, 13].forEach((x) => [-44, -34, -24].forEach((z) => {
+  mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.5), beamMat, x, W.h - 1.25, z);
+  mesh(new THREE.ConeGeometry(0.7, 0.5, 12, 1, true), mat("#2f3b33"), x, W.h - 2.6, z);
+  mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffe2b0" }), x, W.h - 2.8, z);
+  const l = new THREE.PointLight("#ffd9a0", 26, 20, 1.5); l.position.set(x, W.h - 3, z); scene.add(l);
+}));
 // rusty sign over the door
 const sign = document.createElement("canvas"); sign.width = 512; sign.height = 96;
 { const c = sign.getContext("2d"); c.fillStyle = "#3b3330"; c.fillRect(0, 0, 512, 96); c.fillStyle = "#f2c94c";
   c.font = "bold 46px sans-serif"; c.textAlign = "center"; c.fillText("WAREHOUSE  7", 256, 64); }
-mesh(new THREE.PlaneGeometry(6, 1.1), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(sign) }), 0, 6.6, W.z1 + 0.02);
+mesh(new THREE.PlaneGeometry(7, 1.3), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(sign) }), 0, 9.3, W.z1 + 0.02);
 
 // console lights on the front wall (navigation knowledge)
 const lights = [];
 for (let i = 0; i < 12; i++) {
   const l = mesh(new THREE.BoxGeometry(0.3, 0.3, 0.1), new THREE.MeshStandardMaterial({ color: "#222", emissive: "#000" }),
-    -10 + i * 0.6, 5.5, W.z1 + 0.05);
+    -16 + i * 0.6, 6, W.z1 + 0.05);
   lights.push(l);
 }
 
-// racks: 3 rows of shelves inside; each shelf slot gets a drawing
+// pallet racks: blue uprights, orange beams. Rows run front to back (z), aisles 5+ m wide.
+// Each row: [x, faces] where faces lists which sides (+1 = facing +x, -1 = facing -x) hold pictures.
 const rackSlots = [];
-const shelfMat = mat("#4b4038");
-[-8, -1.5, 5].forEach((rx) => {
-  for (let side = 0; side < 2; side++) {
-    const z = side ? -19 : -28;
-    const frame = new THREE.Group(); frame.position.set(rx + 2.5, 0, z); scene.add(frame);
-    for (let lvl = 0; lvl < 3; lvl++) mesh(new THREE.BoxGeometry(5.2, 0.12, 1), shelfMat, 0, 0.8 + lvl * 1.7, 0, frame);
-    [-2.55, 2.55].forEach((px) => mesh(new THREE.BoxGeometry(0.12, 5.2, 1), shelfMat, px, 2.6, 0, frame));
-    walls.push([rx, rx + 5, z - 0.5, z + 0.5]);
-    for (let lvl = 0; lvl < 3; lvl++) for (let k = 0; k < 3; k++)
-      rackSlots.push({ x: rx + 0.85 + k * 1.65, y: 1.55 + lvl * 1.7, z: z + 0.52, face: 1, near: side });
+const upMat = mat("#2e5aa8");
+const BAY = 3, BAYS = 7, RZ0 = -44;     // bays along z from -44 to -23
+[[-17.8, [1]], [-7, [-1, 1]], [7, [-1, 1]], [17.8, [-1]]].forEach(([rx, faces]) => {
+  const len = BAY * BAYS, zc = RZ0 + len / 2;
+  for (let b = 0; b <= BAYS; b++) [-0.6, 0.6].forEach((dx) =>
+    mesh(new THREE.BoxGeometry(0.12, 6, 0.12), upMat, rx + dx, 3, RZ0 + b * BAY));
+  for (let lvl = 0; lvl < 3; lvl++) {
+    const y = 0.4 + lvl * 1.9;
+    [-0.6, 0.6].forEach((dx) => mesh(new THREE.BoxGeometry(0.12, 0.18, len), steelMat, rx + dx, y, zc));
+    mesh(new THREE.BoxGeometry(1.2, 0.05, len), mat("#8a6b45"), rx, y + 0.1, zc);
   }
+  walls.push([rx - 0.8, rx + 0.8, RZ0 - 0.2, RZ0 + len + 0.2]);
+  for (let b = 0; b < BAYS; b++) for (let lvl = 0; lvl < 3; lvl++) faces.forEach((f) => {
+    rackSlots.push({ x: rx + f * 0.68, y: 1.35 + lvl * 1.9, z: RZ0 + b * BAY + 1.5, face: f, near: b });
+  });
+  // a few pallets and crates at the foot of the rack
+  for (let b = 0; b < BAYS; b += 2)
+    mesh(new THREE.BoxGeometry(1, 0.6, 1.2), mat(b % 4 ? "#7a5a3a" : "#5d6b4a"), rx, 0.42 + 0.3 + 0.05, RZ0 + b * BAY + 1.5);
+});
+// loose crates near the walls
+[[-16, -18, 1.2], [-15, -19.5, 0.9], [16, -46, 1.4], [15.8, -17.5, 1]].forEach(([x, z, s]) => {
+  mesh(new THREE.BoxGeometry(s, s, s), mat("#7a5a3a"), x, s / 2, z); walls.push([x - s / 2, x + s / 2, z - s / 2, z + s / 2]);
 });
 
 // work spots inside
-const easel = new THREE.Group(); easel.position.set(-9, 0, -16.5); scene.add(easel);
+const easel = new THREE.Group(); easel.position.set(-12, 0, -17.5); scene.add(easel);
 mesh(new THREE.BoxGeometry(1.6, 1.2, 0.08), mat("#f4ead6"), 0, 1.8, 0, easel).rotation.x = -0.15;
 [-0.6, 0.6].forEach((x) => mesh(new THREE.BoxGeometry(0.08, 2.4, 0.08), mat("#7a4f2e"), x, 1.2, 0.1, easel));
-const terminal = mesh(new THREE.BoxGeometry(1.8, 1.4, 0.8), mat("#3b4652"), 9, 0.7, -30.8);
-const screen = mesh(new THREE.PlaneGeometry(1.4, 0.8), new THREE.MeshStandardMaterial({ color: "#0a1a12", emissive: "#2bd67b", emissiveIntensity: 0.6 }), 9, 1.9, -30.55);
-mesh(new THREE.BoxGeometry(1.8, 1.0, 0.3), mat("#3b4652"), 9, 1.9, -30.75);
-const dock = mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.2, 20), mat("#3c3c44", { emissive: "#1a3550", emissiveIntensity: 0.5 }), -9, 0.1, -30);
+const terminal = mesh(new THREE.BoxGeometry(1.8, 1.4, 0.8), mat("#3b4652"), 13, 0.7, -48.8);
+const screen = mesh(new THREE.PlaneGeometry(1.4, 0.8), new THREE.MeshStandardMaterial({ color: "#0a1a12", emissive: "#2bd67b", emissiveIntensity: 0.6 }), 13, 1.9, -48.55);
+mesh(new THREE.BoxGeometry(1.8, 1.0, 0.3), mat("#3b4652"), 13, 1.9, -48.75);
+const dock = mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.2, 20), mat("#3c3c44", { emissive: "#1a3550", emissiveIntensity: 0.5 }), -13, 0.1, -47.5);
 
 // ---------------------------------------------------------------- outside: panel, antenna, bench
 const panel = new THREE.Group(); panel.position.set(16, 0, -6); scene.add(panel);
@@ -157,12 +195,12 @@ antenna.add(beacon);
 const dish = mesh(new THREE.SphereGeometry(1.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.6), mat("#d6cfc4", { side: THREE.DoubleSide }), 0, 0, 0, antenna);
 dish.rotation.x = Math.PI * 0.7;
 
-const bench = new THREE.Group(); bench.position.set(15, 0, -20); scene.add(bench);
+const bench = new THREE.Group(); bench.position.set(24, 0, -10); scene.add(bench);
 mesh(new THREE.BoxGeometry(3, 0.15, 1.4), mat("#6d5a48"), 0, 1.1, 0, bench);
 [-1.3, 1.3].forEach((x) => mesh(new THREE.BoxGeometry(0.15, 1.1, 1.2), mat("#4b4038"), x, 0.55, 0, bench));
 mesh(new THREE.TorusGeometry(0.3, 0.1, 6, 12), mat("#888"), -0.6, 1.3, 0, bench);
 mesh(new THREE.BoxGeometry(0.5, 0.3, 0.4), mat("#a33"), 0.7, 1.33, 0, bench);
-walls.push([13.5, 16.5, -20.7, -19.3]);
+walls.push([22.5, 25.5, -10.7, -9.3]);
 walls.push([13.5, 18.5, -7.5, -4.5]);
 
 // ---------------------------------------------------------------- Bozo
@@ -186,8 +224,8 @@ for (let i = 0; i < 5; i++) { const b = mesh(new THREE.SphereGeometry(0.05, 6, 6
 
 // where he goes for each action
 const SPOTS = {
-  recharge: [14, -3.5], sleep: [-9, -30], sort_racks: [0, -23.5], draw: [-9, -17.6], research: [9, -29.4],
-  ponder: [-4, -23.5], wander: [24, 16], watch_sky: [-8, 14], tinker: [15, -18.5],
+  recharge: [14, -3.5], sleep: [-13, -47.5], sort_racks: [0, -32], draw: [-12, -18.6], research: [13, -47.6],
+  ponder: [0, -40], wander: [24, 16], watch_sky: [-8, 14], tinker: [24, -8.5],
 };
 bozo.position.set(0, 0, -10);
 let target = new THREE.Vector3(0, 0, -10);
@@ -277,7 +315,7 @@ async function loadRacks() {
       const fade = m.state === "dusty" ? 0.15 : m.state === "fading" ? 0.5 : 1;
       const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.17),
         new THREE.MeshBasicMaterial({ map: tex, transparent: fade < 1, opacity: fade }));
-      pic.position.set(s.x, s.y, s.z); if (s.face < 0) pic.rotation.y = Math.PI;
+      pic.position.set(s.x, s.y, s.z); pic.rotation.y = s.face * Math.PI / 2;
       pic.userData = m; scene.add(pic); loader.push(pic);
     });
   } catch (e) { /* try again later */ }
@@ -373,7 +411,7 @@ function frame() {
     const insideB = bozo.position.z < W.z1 && bozo.position.z > W.z0;
     const targetInside = target.z < W.z1 && target.z > W.z0;
     let goal = target;
-    if (insideB !== targetInside && Math.abs(bozo.position.x) > 1.2) goal = new THREE.Vector3(0, 0, W.z1 + (insideB ? -1.5 : 1.5));
+    if (insideB !== targetInside && Math.abs(bozo.position.x) > 3.5) goal = new THREE.Vector3(0, 0, W.z1 + (insideB ? -1.5 : 1.5));
     tmp.copy(goal).sub(bozo.position); tmp.y = 0;
     const step = Math.min(tmp.length(), 2.2 * dt);
     tmp.normalize();
