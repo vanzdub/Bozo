@@ -1,0 +1,157 @@
+// The public page. All visitor and web text is inserted with textContent,
+// never innerHTML, so nothing anyone types can become markup or code.
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+let state = null;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function ago(ts) {
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " h ago";
+  return Math.floor(s / 86400) + " days ago";
+}
+
+function badge(status, label) {
+  return el("span", "badge b-" + String(status).replace(/[^a-z]/g, ""), label || status);
+}
+
+function safeLink(src) {
+  // only ever link to the two sources Bozo is configured to use
+  if (!src || typeof src.url !== "string") return null;
+  if (!/^https:\/\/(en\.wikipedia\.org|www\.wikidata\.org)\//.test(src.url)) return null;
+  const a = el("a", null, src.title || "source");
+  a.href = src.url; a.rel = "noopener noreferrer"; a.target = "_blank";
+  return a;
+}
+
+// ---------------------------------------------------------------- state
+const ACTION_WORDS = { recharge: "recharging", sleep: "sleeping", sort_racks: "sorting racks", draw: "drawing",
+  research: "researching", ponder: "pondering", wander: "wandering the dunes", watch_sky: "watching the sky", tinker: "tinkering" };
+const NEED_WORDS = { battery: "battery", curiosity: "curiosity", confusion: "confusion", loneliness: "loneliness" };
+
+async function loadState() {
+  try {
+    const r = await fetch("/api/state");
+    state = await r.json();
+  } catch (e) { return; }
+  $("thought").textContent = "“" + state.thought + "”";
+  $("mood").textContent = "mood: " + state.mood;
+  $("doing").textContent = ACTION_WORDS[state.action] || state.action;
+  $("daytime").textContent = state.night ? "night on Mars" : "day on Mars";
+  const needs = $("needs");
+  needs.textContent = "";
+  Object.keys(NEED_WORDS).forEach((k) => {
+    const d = el("div", "need");
+    d.appendChild(el("div", null, NEED_WORDS[k]));
+    const bar = el("div", "bar"); const fill = el("span");
+    fill.style.width = Math.max(2, state.needs[k]) + "%";
+    bar.appendChild(fill); d.appendChild(bar); needs.appendChild(d);
+  });
+  const ev = $("events"); ev.textContent = "";
+  state.events.forEach((e) => ev.appendChild(el("li", null, ago(e.t) + " · " + e.text)));
+  $("honesty").textContent = state.honesty;
+  window.dispatchEvent(new CustomEvent("bozo-state", { detail: state }));
+}
+
+
+// ---------------------------------------------------------------- wall
+let wallOldest = null;
+function wallItem(l) {
+  const li = el("li");
+  const top = el("div");
+  top.appendChild(el("span", null, l.text));
+  top.appendChild(badge(l.status, l.badge));
+  li.appendChild(top);
+  const who = el("div", "who", "taught by " + l.name + " · " + ago(l.at));
+  const link = safeLink(l.source);
+  if (link) { who.appendChild(document.createTextNode(" · ")); who.appendChild(link); }
+  li.appendChild(who);
+  if (l.reply) li.appendChild(el("div", "bozo", "Bozo: " + l.reply));
+  return li;
+}
+async function loadWall(older) {
+  const url = "/api/wall" + (older && wallOldest ? "?before=" + wallOldest : "");
+  const rows = await (await fetch(url)).json();
+  const ul = $("wall");
+  if (!older) ul.textContent = "";
+  rows.forEach((l) => ul.appendChild(wallItem(l)));
+  if (rows.length) wallOldest = rows[rows.length - 1].id;
+  $("more-wall").hidden = rows.length < 20;
+}
+
+// ---------------------------------------------------------------- racks
+let rackOldest = null, rackDone = false, rackBusy = false;
+function rackCard(m) {
+  const d = el("div", "rack " + m.state);
+  const c = document.createElement("canvas");
+  c.width = 240; c.height = 200;
+  c.setAttribute("aria-label", "Bozo's drawing of: " + m.text);
+  d.appendChild(c);
+  if (m.drawing) window.BozoDraw.drawSpec(c, m.drawing);
+  const t = el("div", "t", m.text);
+  t.appendChild(badge(m.verdict, m.badge));
+  d.appendChild(t);
+  const by = el("div", "by", (m.kind === "dream" ? "dreamed " : "taught by " + m.by + " · ") + ago(m.at));
+  if (m.core) by.appendChild(el("span", "core", " · core memory"));
+  if (m.taught > 1) by.appendChild(document.createTextNode(" · taught " + m.taught + "×"));
+  d.appendChild(by);
+  if ((m.facts && m.facts.length) || (m.sources && m.sources.length) || m.note) {
+    const det = el("details");
+    det.appendChild(el("summary", null, "reference card"));
+    if (m.note) det.appendChild(el("div", null, m.note));
+    const ul = el("ul");
+    (m.facts || []).forEach((f) => ul.appendChild(el("li", null, f)));
+    det.appendChild(ul);
+    (m.sources || []).forEach((s) => { const a = safeLink(s); if (a) { det.appendChild(a); det.appendChild(el("br")); } });
+    d.appendChild(det);
+  }
+  return d;
+}
+async function loadRacks() {
+  if (rackBusy || rackDone) return;
+  rackBusy = true;
+  try {
+    const rows = await (await fetch("/api/racks" + (rackOldest ? "?before=" + rackOldest : ""))).json();
+    rows.forEach((m) => $("racks").appendChild(rackCard(m)));
+    if (rows.length) rackOldest = rows[rows.length - 1].id;
+    if (rows.length < 12) {
+      rackDone = true;
+      $("rack-sentinel").textContent = rackOldest ? "that's every rack so far." : "the racks are empty. teach him something!";
+    }
+  } finally { rackBusy = false; }
+}
+
+// ---------------------------------------------------------------- teaching
+$("teach").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector("button");
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/teach", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: $("lesson").value.slice(0, 280), name: $("name").value.slice(0, 24) }) });
+    const res = await r.json();
+    $("reply").textContent = "Bozo: " + (res.reply || "...");
+    if (res.ok) { $("lesson").value = ""; loadWall(false); loadState(); }
+  } catch (err) {
+    $("reply").textContent = "Bozo: *static* ...I couldn't hear you. try again?";
+  } finally { btn.disabled = false; }
+});
+$("more-wall").addEventListener("click", () => loadWall(true));
+
+new IntersectionObserver((ents) => { if (ents.some((x) => x.isIntersecting)) loadRacks(); })
+  .observe($("rack-sentinel"));
+
+loadState(); loadWall(false);
+setInterval(loadState, 15000);
+// the 3D world loads after this script; send it the state once it is listening
+setTimeout(loadState, 1500);
+setInterval(() => loadWall(false), 30000);

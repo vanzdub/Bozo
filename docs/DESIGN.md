@@ -1,0 +1,444 @@
+# Bozo the Lost Robot: design
+
+Status: draft for the owner's review (2026-12-02). Nothing in Phase 1 is built yet.
+Open questions are collected at the end; items marked **[ASK]** need an answer
+before building.
+
+## 1. The concept in one paragraph
+
+Bozo is a lost, broken old entertainment robot stranded on Mars, far from his
+people on Earth. He starts knowing nothing. Visitors teach him; he researches
+what he is told, believes what checks out, is confused by what doesn't, and
+draws each new thing on a rack in his warehouse (his mind). He lives on the real
+clock with needs and moods whether or not anyone is watching. Verified, novel
+knowledge from many different people over real time is the only fuel that moves
+him toward home. There is no ending and no visible progress meter.
+
+**Honesty.** The site always says plainly that Bozo is a program (rules engine
+plus memory, optionally a language model for speech), that he is not conscious,
+and that the stranded-robot story is fiction.
+
+## 2. Architecture
+
+Phase 1 is local-first: one Python process on the owner's Mac, standard library
+only, SQLite for storage, a small HTTP server for the page. Everything is split
+so the same core can later run as a scheduled Cloud Function with Firestore.
+
+```
+                 +------------------- robot/ (pure logic, no I/O) -------------------+
+ clock tick ---> | engine.py   needs, moods, choose(), step(), catch_up(), sleep/dream |
+                 | fuel.py     credit per lesson, contributor caps, hidden progress    |
+ POST /teach --> | safety.py   rate limits, length limits, blocklist, injection guard   |
+                 | lessons.py  the lesson pipeline (filter > novelty > research > verdict)|
+                 | novelty.py  normalize, fingerprint, near-duplicate check            |
+                 | factcheck.py claim parsing + verdict rules (sources passed in)     |
+                 | drawing.py  memory -> deterministic drawing spec (seeded)           |
+                 +-----------------------------------^---------------------------------+
+                                                     | Store interface
+       research.py (the only module that talks to the web: fixed APIs, cache, queue)
+       store_sqlite.py (Phase 1)  |  store_firestore.py (later, not built)
+       server.py  (stdlib HTTP: public page, JSON API, admin on localhost only)
+       web/  index.html + app.js + draw.js (renders drawing specs on <canvas>)
+       sim.py  long-run simulation;  tests/  unittest suite (network mocked)
+```
+
+Design choices:
+
+- **Pure core, swappable edges.** `engine`, `fuel`, `safety`, `novelty`,
+  `factcheck` and `drawing` take plain data and a clock value and return plain
+  data. Storage goes through a small `Store` interface (get/put state, add/query
+  memories, counters, cache). Research goes through a `Researcher` interface so
+  tests and simulations use a fake. Moving to Firebase means writing
+  `store_firestore.py` and a function entry point, not rewriting the brain.
+- **Time is injected.** Every function takes `now`. The live server passes the
+  real clock; the simulator passes a fake clock. Nobody, including the owner, can
+  speed up the live robot: there is no "fast" switch in the server, only in
+  `sim.py` with a separate database.
+- **Drawings are specs, not images.** The server stores a small JSON drawing
+  spec per memory (seed, palette, shapes, style). The browser draws it on a
+  canvas with wobbly strokes. Tiny to store, free, deterministic, and easy to
+  re-render as his drawing skill improves.
+- **Python stays.** Cloud Functions for Firebase supports Python, so the core can
+  move unchanged. **[ASK]** (see Q1).
+
+## 3. The autonomous loop
+
+Runs every **60 s of real time** (one step). On start-up, `catch_up()` replays
+missed time coarsely (in 10-minute chunks, capped at 30 days of detail, beyond
+that a single summary jump) so he wakes up hungrier, lonelier and a bit more
+forgetful after downtime.
+
+**Needs** (0 to 100):
+
+| Need | Rises with | Falls with |
+|---|---|---|
+| battery (high = good) | recharging in daylight, sleeping | every action, faster in the cold night |
+| curiosity | time passing, a quiet warehouse | new lessons, researching, exploring |
+| confusion | contradicted or unclear lessons | sorting racks, re-researching, corrections |
+| loneliness | time without visitors | lessons, chat, being corrected (any visit) |
+
+**Moods** are derived from needs, not stored: e.g. *drained*, *muddled*,
+*lonely*, *restless*, *proud* (recent confirmed lesson), *content*, *wistful*
+(looking at the sky toward Earth). Low battery makes glitches more likely
+(later phase adds visible glitches; Phase 1 just colours his speech).
+
+**Actions** (utility scores + small random whims + boredom from repetition, the
+same approach as the legacy `bozo.py`): `recharge` (solar panel, daytime only),
+`sleep` (night), `sort_racks`, `draw`, `research` (works through the lookup
+queue), `ponder` (recall and reinforce a memory), `wander` (dunes outside the
+warehouse), `watch_sky` (toward Earth), `tinker` (fiddle with broken parts). Each
+has a duration and per-step need effects in a config table.
+
+**Day and night.** Phase 1 uses an Earth day in a configurable time zone
+(default: the Mac's). Night: he sleeps, sorts the day's lessons into racks, and
+dreams once: he picks two memories, mixes their drawing specs into one weird new
+drawing, and stores it as a `dream` memory (no fuel). Sols are a later option
+(see phases). **[ASK]** Q4.
+
+Tuning will be done by simulation and documented in the config file, with the
+targets: no single action above about 35 % of steps, every mood occurs over a
+simulated month, needs do not pin at 0 or 100 for long.
+
+## 4. Memory
+
+Every memory has a **strength** that decays with a half-life, and is reinforced
+when recalled (pondering, dreaming, being taught again, used in speech).
+
+| Kind | Half-life (start) | Notes |
+|---|---|---|
+| fact, confirmed | 180 days | solid, with sources |
+| fact, partly confirmed | 60 days | lower confidence |
+| hearsay / opinion / joke / story | 14 days | "something someone told me" |
+| correction | 270 days | corrections are sticky |
+| dream | 21 days | |
+| contradicted claim | not stored as a fact; a short "puzzle" note lasts 2 days |
+
+**Consolidation (owner asked 2026-12-02 for ways to remember).** Each
+refresh also lengthens the memory's half-life: x1.25 when he recalls it
+himself, x1.6 when a visitor teaches it again, up to 25x the start. A memory at
+8x or more is a *core memory* that almost never fades. One-off things still
+fade if nobody brings them up.
+
+Below a threshold a memory is **forgotten**: its rack picture fades over a few
+days, then the rack becomes an empty, dusty shelf. Forgotten memories are kept
+(hidden) for the admin and for history; if someone teaches the same thing
+again, he "remembers" it (strength restored, small fuel credit, the rack
+refills). Numbers live in config and get tuned by simulation.
+
+**Misunderstandings.** When a lesson is new and only partly understood he forms
+a naive link to his nearest existing memory ("a dog is a small horse") using
+simple word overlap and category guesses. These are stored as `belief` memories
+flagged *uncertain*, shown as such, and are the natural target of corrections.
+Corrections replace the belief, become memories themselves, and earn extra fuel.
+
+## 5. The lesson pipeline
+
+```
+visitor text
+  1. limits      length (<= 280 chars, name <= 24), per-visitor rate, global daily cap
+  2. safety      strip markup, blocklist, injection patterns, (optional moderation)  -> rejected: not stored
+  3. classify    fact claim? correction? opinion/feeling? joke? question? personal story?
+  4. novelty     normalize + fingerprint + near-duplicate check vs memories and recent lessons
+  5. research    only for new fact claims; cache by normalized topic; queue with retries
+  6. verdict     confirmed | partly | contradicted | uncheckable | pending
+  7. store       memory + reference card + drawing spec; fuel credit; mood reaction
+```
+
+- **Classify** is rule-based (patterns like "X is a Y", "X has Y", "X was born
+  in Y", "no, actually ...", "I think/feel/love ...", question marks, "lol",
+  first-person stories). Opinions, feelings and stories shape his mood and
+  personality (word associations, favourite topics) but never his journey.
+- **Novelty**: lowercase, strip punctuation and stopwords, light stemming, then
+  (a) an exact fingerprint and (b) word-shingle Jaccard similarity >= 0.6 against
+  memories on the same topic = near-duplicate. Duplicates are not stored again:
+  they reinforce the existing memory and earn zero or near-zero fuel.
+- **Contradicted** lessons: he is confused, gently asks the teacher about it
+  ("I looked it up and it said ... did I get that wrong?"), and does not store it
+  as a fact. A correction from anyone triggers a fresh lookup.
+- **Research unavailable**: the lesson is stored as *pending / unverified*
+  (little credit), and the queue retries with exponential backoff. When it is
+  verified later the credit is topped up.
+
+## 6. Fact-checking (Phase 1, rules + free APIs, no LLM)
+
+**Sources, in order** (only these fixed endpoints, never a visitor URL):
+
+1. Wikipedia search (`en.wikipedia.org/w/api.php?action=query&list=search`) to
+   find the topic page.
+2. Wikipedia page summary (`/api/rest_v1/page/summary/{title}`): short plain-text
+   extract, description, page URL.
+3. Wikidata (`wbsearchentities`, `wbgetentities`) for structured checks:
+   *instance of / subclass of* (P31/P279) for "X is a Y", plus a few common
+   properties (country, date of birth, occupation, colour, part of).
+
+**Verdict rules** (deliberately conservative):
+
+- *confirmed*: the subject resolves to a page/entity and the claim matches
+  structured data (e.g. Y is in X's P31/P279 chain within 4 hops), or the
+  claim's key terms appear together in the summary's first sentences.
+- *partly confirmed / unclear*: subject found, some but not all key terms match.
+- *contradicted*: only for claims we can test structurally, when the data gives
+  a different answer (e.g. "a dog is a horse": dog's chain reaches *mammal*,
+  not *horse*; or a stated birth year differs). Absence of evidence is **not**
+  contradiction; it is *unclear*.
+- *uncheckable*: opinions, jokes, feelings, personal stories, obscure topics with
+  no page. Stored as hearsay, labelled, little or no credit.
+
+Rules-only checking is honest but limited: it will mark many true-but-complex
+lessons as *unclear*. The admin can override any verdict.
+
+**Optional AI check (decided 2026-12-02: rules + capped AI).** When a free
+Gemini key is set (`GEMINI_API_KEY`, environment only), and the rules did not
+reach a structural verdict, Bozo sends the claim and the fetched source text to
+the model as clearly labelled JSON data and asks for one word: confirmed,
+partly, contradicted or unclear. The answer must parse exactly or it is
+ignored. It is only allowed to judge against the fetched source (no source, no
+AI call), is behind a hard daily cap shared with speech (fact-checks first), and
+falls back to the rules verdict on any failure. With no key, behaviour is
+identical to rules only. Web search stays out of scope.
+
+**Research safety.** Everything fetched is untrusted data. Only plain text
+fields are read (HTML stripped), lengths capped (summary <= 1,200 chars), the
+safety filter runs on extracted text too, and any text that later goes into an
+LLM prompt is wrapped and labelled as data. Instructions found in a page are
+never followed (there is nothing in the pipeline that could follow them: the
+extracted text is only matched, stored and displayed as escaped text).
+
+**Wikimedia terms (checked 2026-12-02).**
+
+- A descriptive User-Agent with contact info is required; generic or missing
+  agents get HTTP 403. Format: `<client>/<version> (<contact URL or email>)
+  <library>/<version>`; we will use something like
+  `BozoLostRobot/0.1 (https://github.com/vanzdub/Bozo)`. **[ASK]** Q5.
+- Rate limits are being reworked in 2026: unidentified clients about 500
+  requests/hour, compliant User-Agent clients "low" (no number published),
+  OAuth-authenticated bots 10,000/hour. Keep concurrency at 1 (sequential),
+  respect `Retry-After` on 429/503, otherwise back off at least 5 s.
+- Text is CC BY-SA: every reference card shows the article title and a link,
+  and the site footer credits Wikipedia/Wikidata. Wikidata data is CC0.
+- Sources: [Rate limits (mirror of mediawiki.org)](https://backiee.wasmer.app/https_www_mediawiki_org/wiki/Special:MyLanguage/Wikimedia_APIs/Rate_limits),
+  [User-Agent policy (mirror)](https://dcmpx.remotevs.com/org/wikimedia/foundation/SL/wiki/Policy:User-Agent_policy),
+  [Analytics API access policy](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/documentation/access-policy.html).
+  The official mediawiki.org pages could not be reached from the build
+  environment; re-check them on the Mac before the first live run.
+
+**Budget.** Phase 1 caps: 3 API calls per lesson on average (search, summary,
+Wikidata), a hard cap of 150 lookups/hour and 1,000/day, cached by normalized
+topic for 30 days (positive) and 1 day (failures). At 300 new fact lessons a
+day that is about 900 requests a day, far below the limits, and costs nothing.
+The simulation will report the cache hit rate.
+
+## 7. Fuel: how visitors move the journey
+
+Fuel is only ever earned by **genuinely new, verified knowledge from many
+different people over real time**.
+
+**Per lesson credit**
+
+```
+credit = verdict_weight x novelty x substance x kind_bonus
+verdict_weight: confirmed 1.0, partly 0.4, pending/unverified 0.1, uncheckable 0.0-0.05, contradicted 0
+novelty:        1.0 new topic, 0.5 new fact on a known topic, 0 duplicate
+                (a near-duplicate gets 1/(1+n)^2 for the n-th repeat, so it collapses fast)
+substance:      0.2-1.0 from length, distinct content words and specificity (numbers, names)
+kind_bonus:     correction x1.5, connects two existing memories x1.3
+```
+
+**Per contributor per day** (contributor = salted hash, see Safety)
+
+```
+raw_c   = sum of the contributor's credits today
+fuel_c  = CAP x (1 - exp(-raw_c / CAP))        soft cap, CAP = 5 lesson-equivalents
+day_fuel = sum_c fuel_c x (1 + 0.15 x log2(distinct contributors today))
+```
+
+Ten people teaching one confirmed fact each earn far more than one person
+teaching ten, and a single bot saturates at the cap. The simulation will compare
+a bot spamming repeats, a bot spamming varied junk, and real varied teaching.
+
+**Hidden progress.** Fuel feeds five internal stocks: `power`, `antenna`,
+`signal`, `repairs`, `navigation`. Each confirmed memory routes its fuel by topic
+(e.g. astronomy and geography to navigation, physics and electricity to power,
+language and music to signal), with a general share to all. Visible effects use
+log scaling so there is always a next step and no finish line:
+
+```
+level(stock) = log2(1 + stock / k)   (unbounded, ever slower)
+```
+
+Each whole level of a stock changes something in the world (a longer antenna, a
+patched panel, less static in his speech, a new light on the console). Levels
+are never shown as numbers or bars.
+
+**Setbacks.** Neglect (no fuel for days) lets memories fade; when a memory is
+forgotten, the fuel it contributed slowly drains back out (at most 1 % of a
+stock per day), so progress can slow or partly reverse. One visitor can never
+wipe progress: only time-based decay and admin removal of bad memories reduce
+stocks.
+
+## 8. The warehouse and drawings
+
+- **One rack per genuinely new memory** (confirmed, partly, belief, correction,
+  hearsay, dream). Duplicates never create racks. Forgotten memories become
+  dusty empty shelves.
+- Bigger structures appear only after very large numbers of active memories,
+  set in config: server room at 5,000, terminal at 20,000, data center at
+  100,000 (later the communications array). No levels, unlock moments or bars.
+- The page loads racks in batches of 12 as you scroll (newest first), each with
+  its picture, the lesson, who taught it (display name or "a visitor"), a
+  verification badge, and a reference card (facts used + source links).
+- **Drawing spec** (built server-side, deterministic from a seed = hash of the
+  memory id): palette and objects come from verified facts (keywords mapped to
+  shapes: animals, instruments, buildings, planets, plants, vehicles, weather,
+  people-as-symbols); mood decides shape language (happy = bright, round;
+  confusing = messy scribbles); unverified = uncertain, scribbly, faint.
+  Real people are drawn as crude symbolic sketches of associated things.
+- **Drawing skill** is a number that grows with log(memories): steadier lines,
+  more objects, better colour matching over months.
+- The browser renders specs with wobbly multi-pass strokes, crayon-like
+  texture and a rough paper background. No web images are fetched or traced.
+
+## 9. Safety
+
+- **Limits:** lesson <= 280 chars, display name <= 24 chars, 3 lessons per
+  visitor per minute and 30 per day, global cap 2,000 lessons/day (config).
+- **Filter:** a local blocklist (slurs, sexual content, threats, personal data
+  patterns: emails, phone numbers, street addresses) plus prompt-injection
+  patterns ("ignore previous", "you are now", "system:", code fences, URLs). A
+  rejected lesson is not stored; the visitor sees a gentle generic message. An
+  optional moderation API check can be added later behind the same daily cap.
+- **Untrusted text:** visitor text and web text are data only. Output is always
+  HTML-escaped (the page uses `textContent`, never `innerHTML`, for user text).
+- **Contributors:** identified only by `sha256(salt + ip + user-agent-family)`,
+  truncated; the salt is in an env var and never committed. Raw IPs are never
+  stored. Display names are optional and filtered.
+- **Anti-bot:** rate limits and the fuel soft cap do most of the work. For the
+  public launch, [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/plans)
+  is free (unlimited challenges, up to 20 widgets, works without moving DNS to
+  Cloudflare, test keys work on localhost); verified 2026-12-02. Phase 1 has a
+  config switch for it, off by default.
+- **Admin** (localhost only in Phase 1, token from env): list lessons and
+  memories, hide/unhide, wipe a memory (and remove its fuel), override a
+  verdict, view sources, ban a contributor hash, take/restore a backup. Every
+  admin action is logged.
+- **Backups:** an automatic SQLite backup every 6 hours and nightly, keeping 14
+  days, in `backups/` (git-ignored). Restore is an admin action.
+
+## 10. Data model (SQLite now, Firestore later)
+
+| Table / collection | Key fields |
+|---|---|
+| `state` (one row/doc) | needs, current action, last_step_at, stocks, drawing_skill, version |
+| `memories` | id, kind, text, topic, normalized, fingerprint, verdict, confidence, strength, half_life, created_at, last_recalled_at, forgotten_at, hidden, teacher_hash, teacher_name, sources[], facts[], drawing_spec, fuel_credit, links[] |
+| `lessons` | id, received_at, text (filtered), contributor_hash, name, status (rejected reasons are counted, not stored), memory_id |
+| `contributors` | hash, day, lessons_today, raw_credit_today, banned |
+| `research_cache` | normalized topic, fetched_at, result (titles, urls, extract, wikidata ids/claims), ok |
+| `research_queue` | lesson_id, attempts, next_try_at |
+| `events` | ts, type, text (the event log shown on the page) |
+| `admin_log` | ts, action, target |
+
+Firestore mapping: `state` is one document written about once a minute;
+memories are documents read in pages of 12; the page's first load reads
+`state` + 12 racks + a few recent lessons (about 15-20 reads).
+
+## 11. Web page (phone first)
+
+One page, readable on a phone in portrait: Bozo in his warehouse doorway on a
+canvas (Mars sky, day/night), his current thought, a small mood and needs strip
+(icons, not numbers), the teach-me box (lesson + optional name), the teach-me
+wall (recent lessons with badges: verified, unverified, opinion, plus source
+link), and the warehouse below with racks loading as you scroll. Footer: the
+honesty note and Wikipedia/Wikidata credit. Polling `/state` every 20 s.
+
+## 12. Cost plan
+
+- **Phase 1:** free. Runs on the Mac, no paid APIs, no key needed.
+- **Optional LLM** (speech, questions, diary only): a free-tier model with a hard
+  daily call cap and a rules fallback; the key lives in an env var.
+- **Launch target (later, needs your approval):** Firebase Hosting + Firestore +
+  a scheduled function about once a minute (Blaze plan, which you have). State
+  written once a minute, about 15-20 reads per visit. Before launch we will look
+  up the *current* Firebase free quotas and pricing, estimate visitors before a
+  bill, and set a budget alert of about $5 with exact steps. No figures are given
+  here because they change.
+
+## 13. Phases
+
+1. **Phase 1, local MVP (this build):** loop on the real clock; memory with
+   fading and catch-up; teaching with safety, rate limits, fuel and rules-based
+   fact-checking (Wikipedia + Wikidata); misunderstandings and corrections;
+   warehouse with code-drawn racks and reference cards; sleep, sorting and
+   dreams; admin tools and backups; phone-friendly page; tests and long-run
+   simulation report.
+2. **Phase 2, launch prep:** Firestore store, scheduled function, Turnstile,
+   quota and cost check, budget alert, privacy and honesty copy. Deploy only
+   with your approval.
+3. **Phase 3, Mars details:** optional sol-based day (about 24 h 40 min),
+   one-way signal delay of several minutes to Earth, a roughly two-week solar
+   conjunction blackout about every 26 months, dust storms lasting weeks that
+   cut solar power. Verify all figures against NASA sources before using them in
+   site text (e.g. [NASA on solar conjunction](https://science.nasa.gov/blog/hunkering-down-for-solar-conjunction/)).
+4. **Phase 4, voice and Earth:** nightly transmissions (a diary), faint message
+   fragments from his people that grow clearer with knowledge, questions he asks
+   visitors ("what is rain?"), LLM speech behind the cap. A lore outline
+   proposed to you for approval first.
+5. **Phase 5, body and tours:** self-repair with spare parts, glitches on low
+   battery, warehouse tours (click a picture to hear the memory and who taught it).
+6. **Later chapters:** the return home, the reunion, exploring the universe for
+   more data. Design only, someday.
+
+### Long-term arc (not built)
+
+Bozo's goal is to get home. What visitors teach him is the data he needs. If
+enough people feed him enough genuinely new knowledge over years, his antenna
+grows, his signal clears and he reaches Earth, reunites with his people, and
+they set off together to explore the universe, always searching for more data.
+There is no ending, no final screen, no game over and no completion percentage:
+getting home is just the next chapter.
+
+## 14. Testing plan
+
+- `unittest` suites per module (no network; research is a fake with canned
+  Wikipedia/Wikidata responses).
+- Scenario tests: a true fact, a false fact, a joke, an opinion, a duplicate, a
+  spam burst, a correction, and text with hidden instructions (must be rejected
+  or stored as inert text, never obeyed).
+- `sim.py`: simulate months and years on a fake clock with synthetic visitor
+  traffic (quiet weeks, busy days, a bot) and report the action mix, mood mix,
+  need ranges, memory and rack growth, forgotten memories, stock levels, lookups
+  per day and cache hit rate.
+
+## 15. Decisions and open questions
+
+Decided 2026-12-02: fact-checking is rules + Wikipedia/Wikidata with an
+optional capped AI check (Q2). The owner was told the defaults below would be
+used unless changed: Python stdlib (Q1), English only (Q3), Earth day in the
+local time zone (Q4), repo URL as User-Agent contact (Q5), lessons shown at once
+with a "checking..." badge (Q6), purpose.py not added (Q7).
+
+- **Q1 Stack.** Keep Python (stdlib only) for Phase 1 and the later Cloud
+  Functions, so the core moves unchanged? (Alternative: rewrite in
+  JavaScript/TypeScript, which is Firebase's most common path.) Recommended: Python.
+- **Q2 Scope.** Phase 1 fact-checking = Wikipedia + Wikidata with rules only,
+  no LLM and no web search. Many true-but-complex lessons will come out
+  *unclear*, and *contradicted* is only used for structural claims. OK?
+- **Q3 Language.** English only in Phase 1?
+- **Q4 Day.** Earth day in your time zone for Phase 1, sols later?
+- **Q5 Contact for the User-Agent.** Wikimedia wants contact info; is the repo
+  URL enough, or do you want a project email?
+- **Q6 Teach-me wall.** Show a lesson immediately with a "checking..." badge, or
+  only after it is researched?
+- **Q7 Legacy files.** `purpose.py` is not in the repository. Is it on your Mac
+  only, and should it be added as legacy?
+
+## 16. Walkable 3D world (added 2026-12-02 at the owner's request)
+
+The page's scene is a first-person 3D Mars base (`web/world.js`) built with
+three.js r160 (MIT licence), vendored at `web/vendor/` so it works offline with
+no installs. You walk with WASD/arrows (a thumb joystick on phones), drag to
+look, and "find Bozo" jumps you next to him. Bozo rolls to a spot for whatever
+he is really doing (solar panel, charging dock, racks, easel, terminal, tinker
+bench, dunes, sky-watching spot). Hidden progress shows only as world effects:
+antenna height, panel patches, bolts on his body, console lights. Inside the
+warehouse the racks hold his drawings; look at one to read it. The look is an
+original design.

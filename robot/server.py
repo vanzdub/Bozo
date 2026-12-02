@@ -1,0 +1,340 @@
+"""Local web server (standard library only).
+
+Public:  GET /  /api/state  /api/wall  /api/racks     POST /api/teach
+Admin:   GET /admin and /api/admin/*  (only from this computer + admin token)
+
+The life loop runs in a background thread on the real clock.
+"""
+import json
+import os
+import re
+import secrets
+import threading
+import time
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from . import config, engine, fuel
+from .engine import Robot, day_key
+from .lessons import STATUS_TEXT, Teacher, public_memory
+from .llm import LLM
+from .research import WikiResearcher
+from .store_sqlite import Store, make_backup
+
+WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
+STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+          "/draw.js": ("draw.js", "text/javascript"), "/style.css": ("style.css", "text/css"),
+          "/admin": ("admin.html", "text/html"), "/admin.js": ("admin.js", "text/javascript"),
+          "/world.js": ("world.js", "text/javascript"),
+          "/vendor/three.module.min.js": ("vendor/three.module.min.js", "text/javascript")}
+HONESTY = ("Bozo is a computer program: a rules engine plus memory%s. He is not conscious. "
+           "The stranded-robot story is fiction. Facts are checked against Wikipedia and Wikidata.")
+
+
+def load_salt():
+    s = os.environ.get("BOZO_SALT")
+    if s:
+        return s
+    path = ".bozo_salt"
+    if os.path.exists(path):
+        return open(path).read().strip()
+    s = secrets.token_hex(16)
+    with open(path, "w") as f:
+        f.write(s)
+    return s
+
+
+class App:
+    def __init__(self, db_path=config.DB_PATH, researcher=None, llm=None, now=None):
+        self.store = Store(db_path)
+        self.llm = llm if llm is not None else LLM(self.store)
+        self.robot = Robot(self.store, self.llm, now=now)
+        self.teacher = Teacher(self.robot, researcher or WikiResearcher(allow_call=self._allow), self.llm)
+        self.lock = threading.RLock()
+        self.salt = load_salt()
+        self.admin_token = os.environ.get("BOZO_ADMIN_TOKEN") or secrets.token_urlsafe(18)
+        self.last_backup = self.store.get("last_backup_at", 0)
+
+    def _allow(self):
+        return self.teacher.allow_call()
+
+    # ------------------------------------------------------------ the life loop
+    def tick(self, now=None):
+        now = now or time.time()
+        with self.lock:
+            self.robot.advance(now)
+            self.teacher.process_queue(now)
+            self.robot.maybe_llm_thought(now)
+            if self.robot.s.get("needs_backup") or now - self.last_backup > 6 * 3600:
+                try:
+                    make_backup(self.store, config.BACKUP_DIR, now)
+                    self.last_backup = now
+                    self.store.put("last_backup_at", now)
+                except OSError as e:
+                    print("[backup] failed:", e)
+                self.robot.s["needs_backup"] = False
+            self.robot.save()
+
+    def loop(self):
+        while True:
+            try:
+                self.tick()
+            except Exception:
+                traceback.print_exc()
+            time.sleep(config.LOOP_SECONDS)
+
+    # ------------------------------------------------------------ public views
+    def state(self, now=None):
+        now = now or time.time()
+        with self.lock:
+            r = self.robot
+            s = r.s
+            active = r.active_count()
+            structures = [name for need, name in config.STRUCTURES if active >= need]
+            ev = self.store.recent_events(10)
+            return {
+                "thought": s["thought"], "mood": r.mood(now), "action": s["action"],
+                "needs": {k: round(s[k]) for k in config.NEEDS},
+                "night": engine.is_night(now), "daylight": engine.is_daylight(now),
+                "world": fuel.world_effects(s["stocks"]), "structures": structures,
+                "skill": round(r.skill(), 3),
+                "events": [{"t": e["ts"], "text": e["text"]} for e in ev],
+                "brain": "rules + AI" if self.llm.enabled else "rules",
+                "honesty": HONESTY % (" and, when enabled, a language model for some sentences" if self.llm.enabled else ""),
+                "now": now,
+            }
+
+    def wall(self, before=None, limit=20):
+        where = "hidden=0 AND status NOT IN ('rejected')"
+        args = []
+        if before:
+            where += " AND id < ?"
+            args.append(int(before))
+        rows = self.store.q("SELECT * FROM lessons WHERE %s ORDER BY id DESC LIMIT ?" % where, tuple(args) + (limit,))
+        out = []
+        for l in rows:
+            src = None
+            if l.get("memory_id"):
+                m = self.store.memory(l["memory_id"])
+                if m and m.get("sources"):
+                    src = m["sources"][0]
+            out.append({"id": l["id"], "text": l["text"], "name": l["name"] or "a visitor",
+                        "status": l["status"], "badge": STATUS_TEXT.get(l["status"], l["status"]),
+                        "reply": l.get("reply") or "", "at": l["received_at"], "source": src})
+        return out
+
+    def racks(self, before=None, limit=config.RACKS_PAGE, now=None):
+        now = now or time.time()
+        where = "racked_at IS NOT NULL AND hidden=0 AND superseded_by IS NULL"
+        args = []
+        if before:
+            where += " AND id < ?"
+            args.append(int(before))
+        rows = self.store.memories(where, args, order="id DESC", limit=min(int(limit), 48))
+        return [public_memory(m, now) for m in rows]
+
+
+class Handler(BaseHTTPRequestHandler):
+    app = None
+    server_version = "Bozo"
+    sys_version = ""
+
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body, ctype="application/json"):
+        data = body if isinstance(body, bytes) else (json.dumps(body) if ctype == "application/json" else body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+                         "connect-src 'self'; frame-ancestors 'none'")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _client_ip(self):
+        if os.environ.get("BOZO_TRUST_PROXY") == "1":
+            fwd = self.headers.get("X-Forwarded-For", "")
+            if fwd:
+                return fwd.split(",")[0].strip()
+        return self.client_address[0]
+
+    def _is_admin(self):
+        local = self.client_address[0] in ("127.0.0.1", "::1")
+        token = self.headers.get("X-Admin-Token", "")
+        return local and secrets.compare_digest(token, self.app.admin_token)
+
+    def _json_body(self, max_bytes=4096):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > max_bytes:
+            return None
+        try:
+            return json.loads(self.rfile.read(n).decode("utf-8", "replace"))
+        except ValueError:
+            return None
+
+    def _query(self):
+        out = {}
+        if "?" in self.path:
+            from urllib.parse import parse_qs
+            for k, v in parse_qs(self.path.split("?", 1)[1]).items():
+                out[k] = v[0][:100]
+        return out
+
+    # ------------------------------------------------------------ GET
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        app = self.app
+        try:
+            if path in STATIC:
+                if path.startswith("/admin") and self.client_address[0] not in ("127.0.0.1", "::1"):
+                    return self._send(404, {"error": "not found"})
+                name, ctype = STATIC[path]
+                with open(os.path.join(WEB, name), "rb") as f:
+                    return self._send(200, f.read(), ctype)
+            q = self._query()
+            if path == "/api/state":
+                return self._send(200, app.state())
+            if path == "/api/wall":
+                return self._send(200, app.wall(q.get("before") if (q.get("before") or "").isdigit() else None))
+            if path == "/api/racks":
+                b, n = q.get("before"), q.get("limit") or ""
+                return self._send(200, app.racks(b if b and b.isdigit() else None,
+                                                 int(n) if n.isdigit() else config.RACKS_PAGE))
+            if path.startswith("/api/admin/"):
+                if not self._is_admin():
+                    return self._send(403, {"error": "admin only"})
+                return self._admin_get(path, q)
+            return self._send(404, {"error": "not found"})
+        except Exception:
+            traceback.print_exc()
+            return self._send(500, {"error": "something went wrong"})
+
+    # ------------------------------------------------------------ POST
+    def do_POST(self):
+        path = self.path.split("?", 1)[0]
+        app = self.app
+        try:
+            body = self._json_body()
+            if body is None or not isinstance(body, dict):
+                return self._send(400, {"error": "bad request"})
+            if path == "/api/teach":
+                from .safety import contributor_hash
+                who = contributor_hash(app.salt, self._client_ip(), self.headers.get("User-Agent", ""))
+                text = body.get("text") if isinstance(body.get("text"), str) else ""
+                name = body.get("name") if isinstance(body.get("name"), str) else ""
+                with app.lock:
+                    res = app.teacher.teach(text, name, who)
+                    app.teacher.process_queue()
+                    app.robot.save()
+                    if res.get("lesson_id"):
+                        l = app.store.lesson(res["lesson_id"])
+                        res["status"], res["reply"] = l["status"], l["reply"]
+                        res["badge"] = STATUS_TEXT.get(l["status"], l["status"])
+                return self._send(200, res)
+            if path.startswith("/api/admin/"):
+                if not self._is_admin():
+                    return self._send(403, {"error": "admin only"})
+                return self._admin_post(path, body)
+            return self._send(404, {"error": "not found"})
+        except Exception:
+            traceback.print_exc()
+            return self._send(500, {"error": "something went wrong"})
+
+    # ------------------------------------------------------------ admin
+    def _admin_get(self, path, q):
+        app, now = self.app, time.time()
+        if path == "/api/admin/memories":
+            where, args = "1=1", []
+            if q.get("q"):
+                where += " AND (text LIKE ? OR topic LIKE ?)"
+                args += ["%" + q["q"] + "%"] * 2
+            rows = app.store.memories(where, args, limit=200)
+            out = []
+            for m in rows:
+                d = public_memory(m, now)
+                d.update(hidden=m["hidden"], forgotten=bool(m.get("forgotten_at")), fuel=round(m.get("fuel") or 0, 3),
+                         racked=bool(m.get("racked_at")), lesson_id=m.get("lesson_id"), teachers=len(m.get("teachers") or []))
+                out.append(d)
+            return self._send(200, out)
+        if path == "/api/admin/stats":
+            day = day_key(now)
+            names = ["lookups", "cache_hits", "cache_misses", "llm_calls", "llm_speech", "fuel"] + \
+                ["rejected_" + r for r in ("too_long", "too_short", "blocked_word", "instructions", "link",
+                                           "personal_data", "gibberish", "slow_down", "daily_limit", "global_limit")]
+            with app.lock:
+                return self._send(200, {
+                    "day": day, "counters": {n: app.store.counter_get(n, day) for n in names},
+                    "levels": {k: round(v, 3) for k, v in fuel.levels(app.robot.s["stocks"]).items()},
+                    "queue": app.store.queue_len(), "active_racks": app.robot.active_count(),
+                    "memories": app.store.count_memories(), "teachers_today": app.store.distinct_contributors(day),
+                    "needs": {k: round(app.robot.s[k], 1) for k in config.NEEDS},
+                })
+        if path == "/api/admin/backups":
+            files = sorted(f for f in os.listdir(config.BACKUP_DIR) if f.endswith(".db")) \
+                if os.path.isdir(config.BACKUP_DIR) else []
+            return self._send(200, files[::-1])
+        return self._send(404, {"error": "not found"})
+
+    def _admin_post(self, path, body):
+        app, now = self.app, time.time()
+        mid = body.get("id")
+        with app.lock:
+            if path == "/api/admin/hide" and isinstance(mid, int):
+                app.store.update_memory(mid, hidden=1 if body.get("hidden", True) else 0)
+                app.store.admin_log(now, "hide" if body.get("hidden", True) else "unhide", mid)
+                return self._send(200, {"ok": True})
+            if path == "/api/admin/hide_lesson" and isinstance(mid, int):
+                app.store.update_lesson(mid, hidden=1)
+                app.store.admin_log(now, "hide_lesson", mid)
+                return self._send(200, {"ok": True})
+            if path == "/api/admin/wipe" and isinstance(mid, int):
+                return self._send(200, {"ok": app.teacher.wipe(mid, now)})
+            if path == "/api/admin/verdict" and isinstance(mid, int):
+                return self._send(200, {"ok": app.teacher.override(mid, str(body.get("verdict")), now)})
+            if path == "/api/admin/ban" and isinstance(mid, int):
+                l = app.store.lesson(mid)
+                if not l:
+                    return self._send(404, {"ok": False})
+                app.store.ban(l["contributor"], now)
+                app.store.x("UPDATE lessons SET hidden=1 WHERE contributor=?", (l["contributor"],))
+                app.store.admin_log(now, "ban_from_lesson", mid)
+                return self._send(200, {"ok": True})
+            if path == "/api/admin/backup":
+                return self._send(200, {"ok": True, "name": make_backup(app.store, config.BACKUP_DIR, now)})
+            if path == "/api/admin/restore":
+                name = str(body.get("name", ""))
+                if not re.fullmatch(r"robot-\d{8}-\d{4}\.db", name) or \
+                        not os.path.exists(os.path.join(config.BACKUP_DIR, name)):
+                    return self._send(400, {"ok": False, "error": "unknown backup"})
+                make_backup(app.store, config.BACKUP_DIR, now + 60)   # safety copy first
+                app.store.restore_from(os.path.join(config.BACKUP_DIR, name))
+                app.robot.s = app.store.get("state") or engine.new_state(now)
+                app.store.admin_log(now, "restore", name)
+                return self._send(200, {"ok": True})
+        return self._send(404, {"error": "not found"})
+
+
+def main():
+    app = App()
+    Handler.app = app
+    app.tick()  # catch up on time spent offline
+    threading.Thread(target=app.loop, daemon=True).start()
+    srv = ThreadingHTTPServer(("127.0.0.1" if os.environ.get("BOZO_PUBLIC") != "1" else "0.0.0.0",
+                               config.PORT), Handler)
+    print("Bozo the Lost Robot is awake on http://localhost:%d" % config.PORT)
+    print("Admin page: http://localhost:%d/admin   admin token: %s" % (config.PORT, app.admin_token))
+    print("Brain: %s. Stop with Ctrl+C (he keeps 'living' while off and catches up)." %
+          ("rules + AI (capped)" if app.llm.enabled else "rules only"))
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        with app.lock:
+            app.robot.save()
+        print("\nsaved. bye.")
