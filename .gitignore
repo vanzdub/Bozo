@@ -4,3 +4,9 @@ __pycache__/
 *.pyc
 .env
 .DS_Store
+robot.db
+robot.db-journal
+*.db
+backups/
+.bozo_salt
+sim_report*.txt

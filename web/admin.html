@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bozo admin</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><h1>Bozo admin</h1><p class="sub">Only works from this computer. Paste the admin token printed when the server started.</p></header>
+<main>
+  <section>
+    <form id="tok" class="row"><input id="token" type="password" placeholder="admin token" autocomplete="off"><button>Use</button></form>
+  </section>
+  <section><h2>Today</h2><pre id="stats"></pre></section>
+  <section>
+    <h2>Backups</h2>
+    <button id="backup">Back up now</button>
+    <ul id="backups" class="wall"></ul>
+  </section>
+  <section>
+    <h2>Memories</h2>
+    <form id="search" class="row"><input id="q" placeholder="search text or topic"><button>Search</button></form>
+    <ul id="mems" class="wall"></ul>
+  </section>
+  <section>
+    <h2>Recent lessons</h2>
+    <ul id="lessons" class="wall"></ul>
+  </section>
+</main>
+<script src="/admin.js"></script>
+</body>
+</html>

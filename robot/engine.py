@@ -1,0 +1,397 @@
+"""Bozo's life: needs, moods, choosing what to do, sleeping, dreaming, forgetting.
+
+Everything runs on the clock value passed in (`now`, epoch seconds). The live
+server passes the real time; sim.py passes a fake clock. advance(now) simply
+lives through every minute since the last call, so how often it is called does
+not change how fast he lives. Nobody can speed him up.
+"""
+import math
+import random
+import time
+
+from . import config, drawing, fuel
+
+THOUGHTS = {
+    "recharge": ["sun on the panel. mmm, volts.", "charging... slowly. very slowly.",
+                 "the light here is thin, but it's light."],
+    "sleep": ["zzz... sorting... zzz", "low power mode. dreaming in static.",
+              "night on Mars is so quiet."],
+    "sort_racks": ["this goes on that shelf. no, that one.", "sorting what I learned today.",
+                   "a place for everything. mostly."],
+    "draw": ["drawing {topic}. it looks a bit like a potato.", "my lines are wobbly but I try.",
+             "drawing what I remember about {topic}."],
+    "research": ["looking things up. the archive is huge.", "reading about {topic}...",
+                 "so many words I don't know yet."],
+    "ponder": ["thinking about {topic}.", "hmm. {topic}. I want to remember that.",
+               "is {topic} important? everything might be."],
+    "wander": ["walking the dunes. red, red, red.", "found a rock. it is also red.",
+               "my wheel squeaks. I should fix that."],
+    "watch_sky": ["Earth is that blue dot. I think.", "is anyone listening up there?",
+                  "one day the signal will be clear."],
+    "tinker": ["tightening a bolt that was never loose.", "if I fix this wire... ow. no.",
+               "spare parts: one spring, two hopes."],
+}
+EMPTY_TOPIC = ["nothing", "the sand", "the dark", "my own name"]
+MOOD_LINES = {
+    "drained": "my battery is so low...", "muddled": "things don't add up today.",
+    "lonely": "it's been quiet. hello? anyone?", "restless": "I want to learn something new!",
+    "proud": "I learned something real today!", "wistful": "I miss somewhere I can't remember.",
+    "content": "", "sleepy": "",
+}
+
+
+def clamp(v, lo=0.0, hi=100.0):
+    return max(lo, min(hi, v))
+
+
+def local(now):
+    return time.localtime(now)
+
+
+def day_key(now):
+    return time.strftime("%Y-%m-%d", local(now))
+
+
+def is_night(now):
+    h = local(now).tm_hour
+    return h >= config.NIGHT_START_HOUR or h < config.NIGHT_END_HOUR
+
+
+def is_daylight(now):
+    h = local(now).tm_hour
+    return config.DAYLIGHT[0] <= h < config.DAYLIGHT[1]
+
+
+def night_key(now):
+    """The night belongs to the evening it started on."""
+    t = local(now)
+    if t.tm_hour < config.NIGHT_END_HOUR:
+        return day_key(now - 86400)
+    return day_key(now)
+
+
+def strength(m, now):
+    """How well a memory is remembered right now, 0..1."""
+    hl = (m.get("half_life_days") or 5) * (m.get("hl_mult") or 1) * 86400
+    last = m.get("last_recalled_at")
+    if last is None:
+        last = m.get("created_at", now)
+    age = max(0.0, now - last)
+    return min(1.0, m.get("base_strength") or 1.0) * 0.5 ** (age / hl)
+
+
+def rack_state(m, now):
+    """How a rack looks: 'fresh', 'fading', 'dusty' (empty shelf) or 'hidden'."""
+    if m.get("hidden"):
+        return "hidden"
+    if m.get("forgotten_at"):
+        if now - m["forgotten_at"] > config.FADE_DAYS * 86400:
+            return "dusty"
+        return "fading"
+    return "fresh"
+
+
+def new_state(now):
+    return {
+        "battery": 70.0, "curiosity": 80.0, "confusion": 20.0, "loneliness": 60.0,
+        "action": "wander", "left": 5, "streak": 0, "topic": "",
+        "thought": "...where am I? who am I? everything is red.",
+        "last_ts": now, "born_at": now, "minutes": 0,
+        "stocks": {s: 0.0 for s in config.STOCKS}, "drain_pending": 0.0,
+        "last_night": "", "last_proud_at": 0, "last_visit_at": 0, "last_llm_thought": 0,
+        "action_counts": {}, "needs_backup": False,
+    }
+
+
+class Robot:
+    def __init__(self, store, llm=None, rng=None, now=None):
+        self.store = store
+        self.llm = llm
+        self.rng = rng or random.Random()
+        now = now if now is not None else time.time()
+        self.s = store.get("state") or new_state(now)
+        for k, v in new_state(now).items():   # add fields from newer versions
+            self.s.setdefault(k, v)
+
+    # ------------------------------------------------------------ derived
+    def mood(self, now):
+        s = self.s
+        if is_night(now) and s["action"] == "sleep":
+            return "sleepy"
+        if s["battery"] < 20:
+            return "drained"
+        if s["confusion"] > 65:
+            return "muddled"
+        if now - s.get("last_proud_at", 0) < 3600:
+            return "proud"
+        if s["loneliness"] > 75:
+            return "lonely"
+        if s["curiosity"] > 80:
+            return "restless"
+        if s["action"] == "watch_sky" or (s["loneliness"] > 55 and is_night(now)):
+            return "wistful"
+        return "content"
+
+    def active_count(self):
+        return self.store.count_memories(
+            "forgotten_at IS NULL AND hidden=0 AND superseded_by IS NULL AND racked_at IS NOT NULL")
+
+    def skill(self):
+        return drawing.skill_for(self.active_count())
+
+    # ------------------------------------------------------------ choosing
+    def choose(self, now):
+        s = self.s
+        b, cu, co, lo = s["battery"], s["curiosity"], s["confusion"], s["loneliness"]
+        night, day = is_night(now), is_daylight(now)
+        inbox = self.store.count_memories(
+            "racked_at IS NULL AND kind NOT IN ('puzzle') AND verdict != 'pending' AND hidden=0 AND superseded_by IS NULL")
+        queue = self.store.queue_len()
+        have_mem = self.store.count_memories("forgotten_at IS NULL AND hidden=0") > 0
+        scores = {
+            "recharge": ((100 - b) / 100 * 1.9 + (0.25 if b < 30 else 0)) if day else -9,
+            "sleep": (1.5 if night else -0.6) + (100 - b) / 100 * (0.5 if night else 0.2) + (0.6 if b < 8 and not day else 0),
+            "sort_racks": 0.1 + co / 100 * 0.9 + min(inbox, 10) * 0.05,
+            "draw": 0.25 + cu / 100 * 0.4 + (0.15 if have_mem else -0.2),
+            "research": 0.05 + cu / 100 * 0.7 + min(queue, 5) * 0.1,
+            "ponder": (0.15 + co / 100 * 0.5) if have_mem else -9,
+            "wander": 0.15 + cu / 100 * 0.6,
+            "watch_sky": 0.1 + lo / 100 * 0.9 + (0.15 if night else 0),
+            "tinker": 0.2 + (0.2 if 30 < b < 70 else 0),
+        }
+        if b < 10:  # nearly empty: only charge or rest
+            for k in scores:
+                if k not in ("recharge", "sleep"):
+                    scores[k] -= 1.5
+        for k in scores:
+            scores[k] += self.rng.uniform(-0.1, 0.3)            # passing whims
+        scores[s["action"]] -= 0.35 * (s["streak"] + 1)         # repetition bores him
+        if night and s["action"] == "sleep" and b > 15:
+            scores["sleep"] += 0.35 * (s["streak"] + 1)        # but sleep runs through the night
+        pick = max(scores, key=lambda a: scores[a])
+        s["streak"] = s["streak"] + 1 if pick == s["action"] else 0
+        s["action"] = pick
+        lo_, hi_ = config.ACTIONS[pick]["dur"]
+        s["left"] = self.rng.randint(lo_, hi_)
+        s["topic"] = self._pick_topic()
+        s["thought"] = self._thought(pick, now)
+        s["action_counts"][pick] = s["action_counts"].get(pick, 0) + 1
+
+    def _pick_topic(self):
+        rows = self.store.memories("forgotten_at IS NULL AND hidden=0 AND kind != 'puzzle' AND superseded_by IS NULL",
+                                   order="RANDOM()", limit=1)
+        return rows[0]["topic"] if rows else ""
+
+    def _thought(self, action, now):
+        topic = self.s.get("topic") or self.rng.choice(EMPTY_TOPIC)
+        line = self.rng.choice(THOUGHTS[action]).format(topic=topic)
+        extra = MOOD_LINES.get(self.mood(now), "")
+        if extra and self.rng.random() < 0.35:
+            line = extra
+        static = fuel.world_effects(self.s["stocks"])["static"]
+        if self.s["battery"] < 15 and self.rng.random() < static:
+            line = line.replace(" ", " ..", 1) + " *bzzt*"
+        return line[:160]
+
+    # ------------------------------------------------------------ living
+    def advance(self, now):
+        """Live through all the time since the last call."""
+        s = self.s
+        gap_min = (now - s["last_ts"]) / 60.0
+        if gap_min < config.STEP_MINUTES:
+            return 0
+        if gap_min > 30:
+            return self.catch_up(now)
+        steps = int(gap_min // config.STEP_MINUTES)
+        t = s["last_ts"]
+        for _ in range(steps):
+            t += config.STEP_MINUTES * 60
+            self._step(t, config.STEP_MINUTES)
+        s["last_ts"] = t
+        return steps
+
+    def catch_up(self, now):
+        """While nobody ran him (computer off), he kept living, coarsely."""
+        s = self.s
+        start = s["last_ts"]
+        gap = now - start
+        detail = min(gap, config.CATCHUP_DETAIL_DAYS * 86400)
+        chunk = config.CATCHUP_CHUNK_MIN
+        t = now - detail
+        if detail < gap:   # very long absence: one coarse jump for the oldest part
+            for k, v in config.PASSIVE.items():
+                s[k] = clamp(s[k] + v * (gap - detail) / 60.0)
+        steps = 0
+        while t + chunk * 60 <= now:
+            t += chunk * 60
+            self._step(t, chunk)
+            steps += 1
+        s["last_ts"] = t
+        hours = gap / 3600.0
+        if hours >= 1:
+            self.store.event(now, "away", "I was alone for about %s." % _human(gap))
+            s["thought"] = "the lights were off for %s. I kept going." % _human(gap)
+        return steps
+
+    def _step(self, t, minutes):
+        s = self.s
+        for k, v in config.PASSIVE.items():
+            s[k] += v * minutes
+        if s["action"] == "sleep":
+            s["battery"] += 0.05 * minutes   # sleeping saves most of the drain
+        fx = config.ACTIONS[s["action"]]["fx"]
+        if s["action"] == "recharge" and not is_daylight(t):
+            fx = {}
+        for k, v in fx.items():
+            s[k] += v * minutes
+        for k in config.NEEDS:
+            s[k] = clamp(s[k])
+        s["left"] -= minutes
+        s["minutes"] += minutes
+        if s["left"] <= 0:
+            self._finish(t)
+            self.choose(t)
+        if is_night(t) and s["last_night"] != night_key(t):
+            self.nightly(t)
+
+    def _finish(self, t):
+        a = self.s["action"]
+        if a == "sort_racks":
+            n = self.sort(t, limit=3)
+            if n:
+                self.store.event(t, "sort", "put %d new drawing%s on the racks" % (n, "s" if n > 1 else ""))
+        elif a == "ponder":
+            self.recall_one(t)
+        elif a == "draw" and self.s.get("topic"):
+            self.store.event(t, "draw", "doodled %s again" % self.s["topic"])
+
+    # ------------------------------------------------------------ memory work
+    def recall_one(self, t):
+        rows = self.store.memories("forgotten_at IS NULL AND hidden=0 AND kind NOT IN ('puzzle','dream') "
+                                   "AND superseded_by IS NULL AND racked_at IS NOT NULL",
+                                   order="RANDOM()", limit=1)
+        if not rows:
+            return None
+        m = rows[0]
+        self.reinforce(m, t, taught=False)
+        return m
+
+    def reinforce(self, m, t, taught):
+        new_strength = min(1.0, strength(m, t) + (1.0 if taught else config.RECALL_BOOST))
+        mult = (m.get("hl_mult") or 1) * (config.CONSOLIDATE_TAUGHT if taught else config.CONSOLIDATE_SELF)
+        self.store.update_memory(m["id"], base_strength=new_strength, last_recalled_at=t,
+                                 hl_mult=min(config.CONSOLIDATE_MAX, mult))
+
+    def sort(self, t, limit=1000):
+        """Put finished lessons on racks (one rack per genuinely new memory)."""
+        rows = self.store.memories(
+            "racked_at IS NULL AND verdict != 'pending' AND kind NOT IN ('puzzle') AND hidden=0 "
+            "AND superseded_by IS NULL", order="id ASC", limit=limit)
+        for m in rows:
+            self.store.update_memory(m["id"], racked_at=t)
+        return len(rows)
+
+    def forget_sweep(self, t):
+        """Memories that faded below the threshold are forgotten (kept, hidden)."""
+        rows = self.store.memories("forgotten_at IS NULL AND kind != 'puzzle'", limit=100000)
+        lost = 0
+        for m in rows:
+            if strength(m, t) < config.FORGET_BELOW:
+                self.store.update_memory(m["id"], forgotten_at=t)
+                self.s["drain_pending"] += m.get("fuel") or 0.0
+                lost += 1
+        # puzzles just quietly go away
+        for m in self.store.memories("kind='puzzle' AND forgotten_at IS NULL", limit=10000):
+            if strength(m, t) < config.FORGET_BELOW:
+                self.store.update_memory(m["id"], forgotten_at=t)
+        return lost
+
+    def dream(self, t):
+        rows = self.store.memories("forgotten_at IS NULL AND hidden=0 AND racked_at IS NOT NULL "
+                                   "AND kind NOT IN ('dream','puzzle') AND superseded_by IS NULL",
+                                   order="RANDOM()", limit=2)
+        if len(rows) < 2:
+            return None
+        a, b = rows
+        text = "a dream where %s and %s were the same thing" % (a["topic"], b["topic"])
+        mid = self.store.add_memory({
+            "kind": "dream", "verdict": "dream", "text": text, "topic": "dream",
+            "normalized": "", "fingerprint": "", "confidence": 0, "base_strength": 1.0,
+            "half_life_days": config.HALF_LIFE_DAYS["dream"], "hl_mult": 1, "created_at": t,
+            "last_recalled_at": t, "racked_at": t, "teacher_name": "", "teacher_hash": "",
+            "sources": [], "facts": ["mixed from: " + a["text"][:80], "and: " + b["text"][:80]],
+            "note": "a dream", "links": [a["id"], b["id"]], "teachers": [], "fuel": 0,
+        })
+        spec = drawing.dream(mid, a.get("drawing") or {}, b.get("drawing") or {}, self.skill())
+        self.store.update_memory(mid, drawing=spec)
+        self.reinforce(a, t, taught=False)
+        self.reinforce(b, t, taught=False)
+        return mid
+
+    def nightly(self, t):
+        s = self.s
+        s["last_night"] = night_key(t)
+        sorted_n = self.sort(t)
+        lost = self.forget_sweep(t)
+        s["stocks"], s["drain_pending"] = fuel.drain(s["stocks"], s["drain_pending"], 1)
+        d = self.dream(t)
+        parts = []
+        if sorted_n:
+            parts.append("sorted %d lesson%s onto the racks" % (sorted_n, "s" if sorted_n > 1 else ""))
+        if lost:
+            parts.append("forgot %d thing%s" % (lost, "s" if lost > 1 else ""))
+        if d:
+            parts.append("had a strange dream")
+        self.store.event(t, "night", "night: " + (", ".join(parts) if parts else "a quiet night"))
+        self.store.prune_events()
+        s["needs_backup"] = True
+
+    # ------------------------------------------------------------ visits
+    def visited(self, t, verdict=None):
+        s = self.s
+        for k, v in config.VISIT_FX.items():
+            s[k] = clamp(s[k] + v)
+        for k, v in config.VERDICT_FX.get(verdict or "", {}).items():
+            s[k] = clamp(s[k] + v)
+        s["last_visit_at"] = t
+        if verdict == "confirmed":
+            s["last_proud_at"] = t
+
+    def add_fuel(self, amount, text):
+        fuel.route(self.s["stocks"], amount, text)
+
+    # ------------------------------------------------------------ optional AI thought
+    def maybe_llm_thought(self, now):
+        if not self.llm or not self.llm.enabled:
+            return
+        if now - self.s.get("last_llm_thought", 0) < config.LLM_THOUGHT_EVERY_MIN * 60:
+            return
+        self.s["last_llm_thought"] = now
+        mems = [m["topic"] for m in self.store.memories(
+            "forgotten_at IS NULL AND hidden=0 AND kind IN ('fact','correction')", order="RANDOM()", limit=4)]
+        prompt = (
+            "You write one short line (max 18 words) of inner thought for Bozo, a fictional, "
+            "broken old entertainment robot stranded on Mars who is slowly learning about Earth "
+            "from visitors. Lowercase, gentle, a bit confused, no emojis, never claim to be "
+            "conscious. Context as data: " + repr({
+                "doing": self.s["action"], "mood": self.mood(now),
+                "battery": round(self.s["battery"]), "things_he_knows": mems}))
+        text = self.llm.ask(prompt, "speech", day_key(now), max_tokens=50, temperature=0.9)
+        if text:
+            from .safety import check_research_text
+            text = check_research_text(text)[:160]
+            if text:
+                self.s["thought"] = text
+
+    def save(self):
+        self.store.put("state", self.s)
+
+
+def _human(seconds):
+    m = int(seconds // 60)
+    if m < 90:
+        return "%d minutes" % m
+    h = m // 60
+    if h < 48:
+        return "%d hours" % h
+    return "%d days" % (h // 24)

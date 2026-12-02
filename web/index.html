@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bozo the Lost Robot</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>Bozo the Lost Robot</h1>
+  <p class="sub">A broken old robot, stranded on Mars, learning about Earth from you.</p>
+</header>
+
+<main>
+  <section class="stage">
+    <canvas id="scene" width="720" height="400" aria-label="Bozo outside his warehouse on Mars"></canvas>
+    <div class="bubble" id="thought" aria-live="polite">...</div>
+    <div class="status">
+      <span id="mood" class="pill">waking up</span>
+      <span id="doing" class="pill"></span>
+      <span id="daytime" class="pill"></span>
+    </div>
+    <div class="needs" id="needs" aria-label="How Bozo is doing"></div>
+  </section>
+
+  <section class="teach">
+    <h2>Teach Bozo something</h2>
+    <form id="teach">
+      <label for="lesson" class="visually-hidden">Your lesson</label>
+      <textarea id="lesson" maxlength="280" rows="2" placeholder="e.g. A dog is a mammal that barks." required></textarea>
+      <div class="row">
+        <label for="name" class="visually-hidden">Your name (optional)</label>
+        <input id="name" maxlength="24" placeholder="your name (optional)" autocomplete="nickname">
+        <button type="submit">Teach</button>
+      </div>
+      <p id="reply" class="reply" aria-live="polite"></p>
+      <p class="hint">He looks things up on Wikipedia and Wikidata. Facts that check out become solid memories; opinions and stories are kept as "something someone told me". Please don't share personal information.</p>
+    </form>
+  </section>
+
+  <section>
+    <h2>The teach-me wall</h2>
+    <ul id="wall" class="wall"></ul>
+    <button id="more-wall" class="ghost">older lessons</button>
+  </section>
+
+  <section>
+    <h2>The warehouse</h2>
+    <p class="hint">Every rack holds a picture Bozo drew of something he learned. New lessons are sorted onto racks while he works and at night.</p>
+    <div id="racks" class="racks"></div>
+    <div id="rack-sentinel" class="sentinel">...</div>
+  </section>
+
+  <section class="log">
+    <h2>Lately</h2>
+    <ul id="events"></ul>
+  </section>
+</main>
+
+<footer>
+  <p id="honesty"></p>
+  <p>Facts come from <a href="https://www.wikipedia.org/" rel="noopener noreferrer">Wikipedia</a> (CC BY-SA) and <a href="https://www.wikidata.org/" rel="noopener noreferrer">Wikidata</a> (CC0). Drawings are made by code, not copied.</p>
+</footer>
+<script src="/draw.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

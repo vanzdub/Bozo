@@ -113,6 +113,12 @@ when recalled (pondering, dreaming, being taught again, used in speech).
 | dream | 10 days | |
 | contradicted claim | not stored as a fact; a short "puzzle" note lasts 2 days |
 
+**Consolidation (owner asked 2026-12-02 for ways to remember).** Each
+refresh also lengthens the memory's half-life: x1.15 when he recalls it
+himself, x1.6 when a visitor teaches it again, up to 25x the start. A memory at
+8x or more is a *core memory* that almost never fades. One-off things still
+fade if nobody brings them up.
+
 Below a threshold a memory is **forgotten**: its rack picture fades over a few
 days, then the rack becomes an empty, dusty shelf. Forgotten memories are kept
 (hidden) for the admin and for history; if someone teaches the same thing
