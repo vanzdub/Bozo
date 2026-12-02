@@ -239,6 +239,36 @@ $("teach").addEventListener("submit", async (e) => {
     $("reply").textContent = "Bozo: *static* ...I couldn't hear you. try again?";
   } finally { btn.disabled = false; }
 });
+// ---------------------------------------------------------------- chat (kept only in this page)
+function chatLine(who, text, badge) {
+  const li = document.createElement("li");
+  li.className = who;
+  li.textContent = text;
+  if (badge) { const b = document.createElement("span"); b.className = "badge"; b.textContent = badge; li.appendChild(b); }
+  const log = $("chat-log");
+  log.appendChild(li);
+  while (log.children.length > 40) log.removeChild(log.firstChild);
+  log.scrollTop = log.scrollHeight;
+}
+$("chat").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const box = $("chat-text");
+  const text = box.value.trim().slice(0, 280);
+  if (!text) return;
+  const btn = e.target.querySelector("button");
+  btn.disabled = true;
+  chatLine("me", text);
+  box.value = "";
+  try {
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, name: $("name").value.slice(0, 24) }) });
+    const res = await r.json();
+    chatLine("bozo", res.reply || "...", res.learned ? "noted as a lesson: " + (res.badge || "checking...") : "");
+    if (res.learned) { loadWall(false); loadState(); }
+  } catch (err) {
+    chatLine("bozo", "*static* ...I couldn't hear you. try again?");
+  } finally { btn.disabled = false; box.focus(); }
+});
 $("more-wall").addEventListener("click", () => loadWall(true));
 // "what is a dog?" -> start the answer for them: "A dog is "
 $("ask-answer").addEventListener("click", () => {

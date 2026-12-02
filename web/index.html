@@ -61,6 +61,17 @@
       <p id="reply" class="reply" aria-live="polite"></p>
       <p class="hint">He looks things up on Wikipedia and Wikidata. Facts that check out become solid memories; opinions and stories are kept as "something someone told me". Please don't share personal information.</p>
     </form>
+
+    <h2 class="chat-title">Chat with Bozo</h2>
+    <ol id="chat-log" class="chat-log" aria-live="polite"></ol>
+    <form id="chat">
+      <div class="row">
+        <label for="chat-text" class="visually-hidden">Say something to Bozo</label>
+        <input id="chat-text" maxlength="280" placeholder="say anything..." autocomplete="off" required>
+        <button type="submit">Send</button>
+      </div>
+      <p class="hint">Chat isn't saved. If you mention a fact ("a cat is a mammal"), he checks it like a lesson and may remember it.</p>
+    </form>
   </section>
 
   <section>

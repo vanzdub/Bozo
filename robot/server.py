@@ -1,6 +1,6 @@
 """Local web server (standard library only).
 
-Public:  GET /  /api/state  /api/wall  /api/racks     POST /api/teach
+Public:  GET /  /api/state  /api/wall  /api/racks     POST /api/teach  /api/chat
 Admin:   GET /admin and /api/admin/*  (only from this computer + admin token)
 
 The life loop runs in a background thread on the real clock.
@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from . import body, config, engine, fuel, mars
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
+from .chat import Chat
 from .llm import LLM
 from .research import WikiResearcher
 from .store_sqlite import Store, make_backup
@@ -50,6 +51,7 @@ class App:
         self.llm = llm if llm is not None else LLM(self.store)
         self.robot = Robot(self.store, self.llm, now=now)
         self.teacher = Teacher(self.robot, researcher or WikiResearcher(allow_call=self._allow), self.llm)
+        self.chat = Chat(self.teacher)
         self.lock = threading.RLock()
         self.salt = load_salt()
         self.admin_token = os.environ.get("BOZO_ADMIN_TOKEN") or secrets.token_urlsafe(18)
@@ -259,6 +261,19 @@ class Handler(BaseHTTPRequestHandler):
                         res["status"], res["reply"] = l["status"], l["reply"]
                         res["badge"] = STATUS_TEXT.get(l["status"], l["status"])
                 return self._send(200, res)
+            if path == "/api/chat":
+                from .safety import contributor_hash
+                who = contributor_hash(app.salt, self._client_ip(), self.headers.get("User-Agent", ""))
+                text = body.get("text") if isinstance(body.get("text"), str) else ""
+                name = body.get("name") if isinstance(body.get("name"), str) else ""
+                with app.lock:
+                    res, job = app.chat.prepare(text, name, who)
+                    if job:
+                        res["reply"] = app.chat.run_ai(job)
+                    if res.get("lesson_id"):
+                        res["badge"] = STATUS_TEXT.get(res.get("status"), res.get("status"))
+                    app.robot.save()
+                return self._send(200, res)
             if path.startswith("/api/admin/"):
                 if not self._is_admin():
                     return self._send(403, {"error": "admin only"})
@@ -286,7 +301,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, out)
         if path == "/api/admin/stats":
             day = day_key(now)
-            names = ["lookups", "cache_hits", "cache_misses", "llm_calls", "llm_speech", "fuel"] + \
+            names = ["lookups", "cache_hits", "cache_misses", "llm_calls", "llm_speech", "llm_chat", "fuel"] + \
                 ["rejected_" + r for r in ("too_long", "too_short", "blocked_word", "instructions", "link",
                                            "personal_data", "gibberish", "slow_down", "daily_limit", "global_limit")]
             with app.lock:
