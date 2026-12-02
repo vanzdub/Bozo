@@ -29,6 +29,11 @@ class LLMError(Exception):
         self.code, self.message = code, message
 
 
+_HINTS = {400: "(the key looks wrong: AI Studio keys start with AIza)",
+          403: "(the key isn't allowed to use Gemini)", 404: "(model name not found: set GEMINI_MODEL)",
+          429: "(free-tier quota used up for now)"}
+
+
 class LLM:
     def __init__(self, store, key=None, model=None, cap=None, transport=None):
         self.store = store
