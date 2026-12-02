@@ -80,7 +80,7 @@ def new_state(now):
         "stocks": {s: 0.0 for s in config.STOCKS}, "drain_pending": 0.0,
         "last_night": "", "last_proud_at": 0, "last_visit_at": 0, "last_llm_thought": 0,
         "action_counts": {}, "needs_backup": False,
-        "question": None, "asked": [], "question_cleared_at": 0,
+        "question": None, "asked": [], "question_cleared_at": 0, "work": [],
         "wear": 15.0, "parts": 1, "glitch": None, "last_glitch_event": 0,
         "storm": None,
     }
@@ -123,9 +123,37 @@ class Robot:
     def skill(self):
         return drawing.skill_for(self.active_count())
 
+    # ------------------------------------------------------------ new lessons: work on them now
+    def got_lesson(self, mid, topic, now):
+        """A finished lesson: onto his workbench (or into line), and he starts at once."""
+        work = self.s.setdefault("work", [])
+        if mid in work or len(work) >= config.MAX_LINE:
+            return
+        work.append(mid)
+        if self.s["battery"] < config.WORK_MIN_BATTERY or (self.s["action"] == "sort_racks" and self.s.get("working")):
+            return        # too drained to start, or already working through the bench
+        self._start_work(now)
+
+    def _start_work(self, now):
+        s = self.s
+        m = self.store.memory(s["work"][0])
+        s["action"], s["streak"], s["working"] = "sort_racks", 0, True
+        s["left"] = self.rng.randint(*config.WORK_MINUTES)
+        s["topic"] = (m or {}).get("topic") or s.get("topic", "")
+        s["thought"] = self._thought("work", now)
+
+    def workbench(self):
+        """[(memory id, place)]: place 0..9 on the bench, 10+ waiting in line."""
+        return [(mid, i) for i, mid in enumerate(self.s.get("work") or [])]
+
     # ------------------------------------------------------------ choosing
     def choose(self, now):
         s = self.s
+        s["working"] = False
+        if s.get("work") and s["battery"] >= config.WORK_MIN_BATTERY:
+            self._start_work(now)
+            s["action_counts"]["sort_racks"] = s["action_counts"].get("sort_racks", 0) + 1
+            return
         b, cu, co, lo = s["battery"], s["curiosity"], s["confusion"], s["loneliness"]
         night, day = is_night(now), is_daylight(now)
         inbox = self.store.count_memories(
@@ -328,7 +356,14 @@ class Robot:
             self.store.event(t, "repair", "fixed %s with a spare part" % self.rng.choice(body.FIXES))
         if a == "watch_sky":
             self._call_earth(t)
-        if a == "sort_racks":
+        if a == "sort_racks" and s.get("working") and s.get("work"):
+            mid = s["work"].pop(0)
+            m = self.store.memory(mid)
+            if m and not m.get("racked_at") and not m.get("hidden") and not m.get("superseded_by") \
+                    and m["kind"] != "puzzle" and m["verdict"] != "pending":
+                self.store.update_memory(mid, racked_at=t)
+                self.store.event(t, "sort", "drew %s and put it on a rack" % m["topic"])
+        elif a == "sort_racks":
             n = self.sort(t, limit=3)
             if n:
                 self.store.event(t, "sort", "put %d new drawing%s on the racks" % (n, "s" if n > 1 else ""))

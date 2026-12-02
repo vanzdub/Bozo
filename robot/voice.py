@@ -265,6 +265,9 @@ THOUGHTS = {
     "sleep": ["zzz... sorting... zzz", "low power mode. dreaming in static.",
               "night on Mars is so quiet.", "zzz... {topic}... zzz", "resting my gears.",
               "the stars are out. I'm too tired to count them."],
+    "work": ["new lesson! drawing {topic} right now.", "ooh, {topic}. let me put that on a rack.",
+             "working on {topic}. pencil... rack... done soon!", "{topic} first. then the next one.",
+             "a fresh lesson about {topic}! I'll sort it now."],
     "sort_racks": ["this goes on that shelf. no, that one.", "sorting what I learned today.",
                    "a place for everything. mostly.", "dusting off the shelf for {topic}.",
                    "{topic} goes... here? yes. here.", "my racks creak when I touch them."],
@@ -307,7 +310,7 @@ def thought(robot, action, now, topic):
     rng = robot.rng
     said = robot.s.setdefault("said", [])
     mood_lines = MOOD_LINES.get(robot.mood(now), [])
-    if mood_lines and rng.random() < 0.35:
+    if mood_lines and action != "work" and rng.random() < 0.35:
         key, options = "mood", mood_lines
     else:
         key, options = action, THOUGHTS.get(action) or THOUGHTS["ponder"]

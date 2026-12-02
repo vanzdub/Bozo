@@ -154,3 +154,14 @@ body.touring { overflow: hidden; }
 .table-title { margin: 6px 0 0; font-size: 1rem; }
 #table-wrap { margin-bottom: 18px; }
 #table-wrap[hidden] { display: none; }
+
+/* ---------------- live work */
+.workbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; padding: 8px 12px;
+  border-radius: 12px; background: var(--card); border: 2px solid var(--accent); font-size: 0.92rem; }
+.workbar[hidden] { display: none; }
+.workbar .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: pulse 1s infinite; }
+.work-more { color: var(--muted); }
+@keyframes pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .workbar .dot { animation: none; } }
+.rack .place { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+.rack .place.now { color: var(--accent); font-weight: 600; }

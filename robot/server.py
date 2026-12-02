@@ -106,10 +106,25 @@ class App:
                 "body": {"condition": body.condition(s["wear"]), "parts": s["parts"],
                          "glitch": r.glitching(now) or ""},
                 "events": [{"t": e["ts"], "text": e["text"]} for e in ev],
+                "work": self.work_view(),
                 "brain": "rules + AI" if self.llm.enabled else "rules",
                 "honesty": HONESTY % (" and, when enabled, a language model for some sentences" if self.llm.enabled else ""),
                 "now": now,
             }
+
+    def work_view(self):
+        """His workbench: lessons arriving on his terminal, being drawn and racked."""
+        s = self.robot.s
+        work = s.get("work") or []
+        topics = []
+        for mid in work[:4]:
+            m = self.store.memory(mid)
+            if m:
+                topics.append(m["topic"][:40])
+        return {"working": bool(s.get("working") and s["action"] == "sort_racks" and work),
+                "count": len(work), "bench": min(len(work), config.WORKBENCH),
+                "line": max(0, len(work) - config.WORKBENCH), "topics": topics,
+                "id": work[0] if work else 0, "left": max(0, round(s.get("left", 0)))}
 
     def mars_view(self, now):
         s = self.robot.s
@@ -145,8 +160,19 @@ class App:
         """Lessons he has (or is still checking) but hasn't sorted onto a rack yet."""
         now = now or time.time()
         rows = self.store.memories("racked_at IS NULL AND hidden=0 AND superseded_by IS NULL AND "
-                                   "forgotten_at IS NULL AND kind NOT IN ('puzzle')", order="id DESC", limit=12)
-        return [public_memory(m, now) for m in rows]
+                                   "forgotten_at IS NULL AND kind NOT IN ('puzzle')", order="id DESC", limit=24)
+        place = {mid: i for i, mid in enumerate(self.robot.s.get("work") or [])}
+        rows.sort(key=lambda m: place.get(m["id"], 10 ** 6))
+        out = []
+        for m in rows[:12]:
+            d = public_memory(m, now)
+            i = place.get(m["id"])
+            d["place"] = ("checking it..." if m["verdict"] == "pending" else
+                          "waiting for him to sort" if i is None else
+                          "working on it now" if i == 0 else
+                          "on his workbench" if i < config.WORKBENCH else "in line, #%d" % (i - config.WORKBENCH + 1))
+            out.append(d)
+        return out
 
     def racks(self, before=None, limit=config.RACKS_PAGE, now=None):
         now = now or time.time()

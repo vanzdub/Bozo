@@ -170,7 +170,24 @@ const easel = new THREE.Group(); easel.position.set(-12, 0, -17.5); scene.add(ea
 mesh(new THREE.BoxGeometry(1.6, 1.2, 0.08), mat("#f4ead6"), 0, 1.8, 0, easel).rotation.x = -0.15;
 [-0.6, 0.6].forEach((x) => mesh(new THREE.BoxGeometry(0.08, 2.4, 0.08), mat("#7a4f2e"), x, 1.2, 0.1, easel));
 const terminal = mesh(new THREE.BoxGeometry(1.8, 1.4, 0.8), mat("#3b4652"), 13, 0.7, -48.8);
-const screen = mesh(new THREE.PlaneGeometry(1.4, 0.8), new THREE.MeshStandardMaterial({ color: "#0a1a12", emissive: "#2bd67b", emissiveIntensity: 0.6 }), 13, 1.9, -48.55);
+// his old terminal: visitors' lessons arrive here as messages
+const screenCanvas = document.createElement("canvas"); screenCanvas.width = 320; screenCanvas.height = 180;
+const screenTex = new THREE.CanvasTexture(screenCanvas);
+const screen = mesh(new THREE.PlaneGeometry(1.4, 0.8), new THREE.MeshStandardMaterial({ color: "#ffffff", map: screenTex, emissive: "#2bd67b", emissiveMap: screenTex, emissiveIntensity: 0.6 }), 13, 1.9, -48.55);
+function drawScreen(w, blink) {
+  const c = screenCanvas.getContext("2d");
+  c.fillStyle = "#06140d"; c.fillRect(0, 0, 320, 180);
+  c.fillStyle = "#3dff8f"; c.font = "bold 22px monospace";
+  if (!w || !w.count) { c.fillText("INBOX EMPTY", 16, 40); c.font = "16px monospace"; c.fillText("waiting for lessons_", 16, 76); }
+  else {
+    c.fillText((blink ? "\u25A0 " : "  ") + w.count + " NEW LESSON" + (w.count > 1 ? "S" : ""), 12, 34);
+    c.font = "16px monospace";
+    (w.topics || []).slice(0, 4).forEach((t, i) => c.fillText((i === 0 && w.working ? "> " : "  ") + String(t).slice(0, 24), 12, 66 + i * 24));
+    if (w.line) { c.fillStyle = "#f2c94c"; c.fillText(w.line + " waiting in line", 12, 168); }
+  }
+  screenTex.needsUpdate = true;
+}
+drawScreen(null, false);
 mesh(new THREE.BoxGeometry(1.8, 1.0, 0.3), mat("#3b4652"), 13, 1.9, -48.75);
 const dock = mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.2, 20), mat("#3c3c44", { emissive: "#1a3550", emissiveIntensity: 0.5 }), -13, 0.1, -47.5);
 
@@ -225,6 +242,9 @@ mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), dark, 0.15, 0.6, 0, head);
 const bulb = mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: "#e0455a" }), 0.15, 0.88, 0, head);
 const arms = [-1, 1].map((s) => { const a = new THREE.Group(); a.position.set(s * 0.68, 1.4, 0); body.add(a);
   mesh(new THREE.BoxGeometry(0.16, 0.8, 0.16), mat("#8d7d66"), 0, -0.4, 0, a); return a; });
+// a printed lesson he carries from the terminal to the racks
+const paper = mesh(new THREE.BoxGeometry(0.34, 0.02, 0.44), new THREE.MeshBasicMaterial({ color: "#f4ead6" }), 0, -0.85, 0.12, arms[1]);
+paper.visible = false;
 const bolts = [];
 for (let i = 0; i < 5; i++) { const b = mesh(new THREE.SphereGeometry(0.05, 6, 6), mat("#999"), -0.4 + i * 0.2, 0.7, 0.51, body); b.visible = false; bolts.push(b); }
 
@@ -297,7 +317,11 @@ let st = null;
 const bubble = document.getElementById("bubble3d");
 addEventListener("bozo-state", (e) => {
   st = e.detail;
-  const spot = SPOTS[st.action] || [0, -10];
+  const wk = st.work || {};
+  if (wk.working && wk.id !== workId) { workId = wk.id; workT0 = clock.elapsedTime; }
+  if (!wk.working) workId = 0;
+  drawScreen(wk, true);
+  const spot = (SPOTS[st.action] || [0, -10]).slice();
   if (st.action === "wander") { wanderSeed++; spot[0] = 20 + Math.sin(wanderSeed) * 8; spot[1] = 14 + Math.cos(wanderSeed) * 8; }
   target.set(spot[0], 0, spot[1]);
   const w = st.world || {};
@@ -319,7 +343,7 @@ addEventListener("bozo-state", (e) => {
   const mr = st.mars || {};
   storm = mr.storm ? mr.storm_strength || 0.5 : 0;
 });
-let wornLean = 0, glitch = "", storm = 0;
+let wornLean = 0, glitch = "", storm = 0, workId = 0, workT0 = 0, lastBlink = 0;
 const DUST = new THREE.Color("#8a5a3a");
 
 // ---------------------------------------------------------------- racks with drawings
@@ -442,6 +466,15 @@ function frame() {
   camera.position.set(you.x + Math.cos(you.yaw) * bobX, gy + 1.65 + bobY, you.z - Math.sin(you.yaw) * bobX);
   camera.rotation.set(you.pitch, you.yaw, Math.cos(bob.phase) * bob.amp * 0.12, "YXZ");
 
+  // working on a lesson: first read it at the terminal, then carry it to the racks
+  const working = !!(st && st.work && st.work.working);
+  if (working) {
+    const atTerminal = t - workT0 < 18;
+    target.set(...(atTerminal ? [SPOTS.research[0], 0, SPOTS.research[1]] : [SPOTS.sort_racks[0], 0, SPOTS.sort_racks[1]]));
+    paper.visible = !atTerminal;
+  } else paper.visible = false;
+  if (st && st.work && st.work.count && Math.floor(t * 2) !== lastBlink) { lastBlink = Math.floor(t * 2); drawScreen(st.work, lastBlink % 2 === 0); }
+
   // Bozo rolls toward his spot, slowly (he is old)
   tmp.copy(target).sub(bozo.position); tmp.y = 0;
   const dist = tmp.length();
@@ -476,7 +509,7 @@ function frame() {
     const faceTo = { draw: Math.PI, research: Math.PI, tinker: Math.PI, sort_racks: Math.PI, recharge: Math.PI * 0.75, watch_sky: Math.PI * 1.2 }[a];
     if (faceTo != null) { let dr = faceTo - bozo.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); bozo.rotation.y += dr * Math.min(1, dt * 2); }
   }
-  screen.material.emissiveIntensity = a === "research" ? 0.6 + Math.sin(t * 10) * 0.3 : 0.3;
+  screen.material.emissiveIntensity = a === "research" || (working && t - workT0 < 18) ? 0.6 + Math.sin(t * 10) * 0.3 : 0.45;
   dock.material.emissiveIntensity = a === "sleep" ? 0.8 + Math.sin(t * 2) * 0.3 : 0.3;
   beacon.visible = Math.sin(t * 3) > 0;
 

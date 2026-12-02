@@ -251,6 +251,7 @@ class Teacher:
         gained = self._credit(who, now, credit, text)
         self.store.update_memory(mid, drawing=spec, fuel=gained)
         r.visited(now, "uncheckable")
+        r.got_lesson(mid, topic_key, now)
         reply = self.say(cls["kind"] if cls["kind"] in ("opinion", "joke", "story") else "story", now, name)
         self.store.update_lesson(lid, status="uncheckable", verdict="uncheckable", memory_id=mid, reply=reply)
         return {"ok": True, "status": "uncheckable", "reply": reply, "lesson_id": lid}
@@ -358,6 +359,7 @@ class Teacher:
         if correction_target:
             self.store.update_memory(correction_target["id"], superseded_by=m["id"])
         r.visited(now, verdict)
+        r.got_lesson(m["id"], topic, now)
 
         name = lesson.get("name") or ""
         other = self._other(topic) if connects is None else connects["topic"]

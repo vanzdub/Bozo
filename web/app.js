@@ -78,6 +78,7 @@ async function loadState() {
   $("ask").hidden = !state.question;
   $("ask-text").textContent = state.question || "";
   window.dispatchEvent(new CustomEvent("bozo-state", { detail: state }));
+  showWork(state.work || {});
 }
 
 
@@ -131,6 +132,20 @@ $("more-diary").addEventListener("click", () => loadDiary(true));
 // ---------------------------------------------------------------- racks
 let rackOldest = null, rackDone = false, rackBusy = false;
 const rackList = [];
+// live work: lessons arrive on his terminal; he draws and racks them one by one
+let workKey = "";
+function showWork(w) {
+  $("workbar").hidden = !w.count;
+  if (!w.count) { if (workKey) { workKey = ""; loadTable(); } return; }
+  $("work-now").textContent = w.working ? "working on: " + (w.topics[0] || "a lesson") : "a lesson is waiting on his terminal";
+  const more = [];
+  if (w.bench > 1) more.push((w.bench - 1) + " more on his workbench");
+  if (w.line) more.push(w.line + " in line");
+  $("work-more").textContent = more.length ? "· " + more.join(" · ") : "";
+  const key = w.id + ":" + w.count;
+  if (key !== workKey) { workKey = key; loadTable(); }
+}
+
 function rackCard(m, list) {
   list = list || rackList;
   const d = el("div", "rack " + m.state);
@@ -150,6 +165,7 @@ function rackCard(m, list) {
   if (m.core) by.appendChild(el("span", "core", " · core memory"));
   if (m.taught > 1) by.appendChild(document.createTextNode(" · taught " + m.taught + "×"));
   d.appendChild(by);
+  if (m.place) d.appendChild(el("div", "place" + (m.place === "working on it now" ? " now" : ""), m.place));
   if ((m.facts && m.facts.length) || (m.sources && m.sources.length) || m.note) {
     const det = el("details");
     det.appendChild(el("summary", null, "reference card"));
@@ -322,7 +338,10 @@ new IntersectionObserver((ents) => { if (ents.some((x) => x.isIntersecting)) loa
 
 loadState(); loadWall(false); loadDiary(false);
 setInterval(() => loadDiary(false), 300000);
-setInterval(loadState, 15000);
+// every 15 s, or every 3 s while he is working so visitors can watch
+(function tick() {
+  loadState().finally(() => setTimeout(tick, state && state.work && state.work.count ? 3000 : 15000));
+})();
 loadTable();
 setInterval(loadTable, 20000);
 // the 3D world loads after this script; send it the state once it is listening
