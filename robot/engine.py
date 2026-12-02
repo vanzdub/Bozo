@@ -122,7 +122,7 @@ class Robot:
             return "drained"
         if s["confusion"] > 65:
             return "muddled"
-        if now - s.get("last_proud_at", 0) < 3600:
+        if now - s.get("last_proud_at", 0) < 900:
             return "proud"
         if s["loneliness"] > 75:
             return "lonely"
@@ -152,8 +152,8 @@ class Robot:
             "recharge": ((100 - b) / 100 * 1.9 + (0.25 if b < 30 else 0)) if day else -9,
             "sleep": (1.5 if night else -0.6) + (100 - b) / 100 * (0.5 if night else 0.2) + (0.6 if b < 8 and not day else 0),
             "sort_racks": 0.1 + co / 100 * 0.9 + min(inbox, 10) * 0.05,
-            "draw": 0.25 + cu / 100 * 0.4 + (0.15 if have_mem else -0.2),
-            "research": 0.05 + cu / 100 * 0.7 + min(queue, 5) * 0.1,
+            "draw": 0.05 + cu / 100 * 0.35 + (0.1 if have_mem else -0.2),
+            "research": 0.15 + cu / 100 * 0.6 + min(queue, 5) * 0.1,
             "ponder": (0.15 + co / 100 * 0.5) if have_mem else -9,
             "wander": 0.15 + cu / 100 * 0.6,
             "watch_sky": 0.1 + lo / 100 * 0.9 + (0.15 if night else 0),

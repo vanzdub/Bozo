@@ -16,9 +16,40 @@ his way home. There is no ending.
 
 ## Status
 
-Planning. See [docs/DESIGN.md](docs/DESIGN.md) for the design, phases and open
-questions. Phase 1 (a local-first version that runs free on a Mac) has not been
-built yet.
+Phase 1 (local, free, on your own computer) is built. See
+[docs/DESIGN.md](docs/DESIGN.md) for the design and
+[docs/SIMULATION.md](docs/SIMULATION.md) for the long-run simulation report.
+
+## Run him on your Mac
+
+Python 3.9 or newer, nothing to install:
+
+```
+cd Bozo
+python3 lostrobot.py
+```
+
+Open http://localhost:8000. The terminal prints an **admin token**; open
+http://localhost:8000/admin (only works from the same computer) and paste it to
+review, hide, wipe or re-judge memories, ban a visitor, and back up or restore.
+Stop with Ctrl+C. When you start him again he catches up on the time he was off.
+
+Files he creates (never commit them): `robot.db` (his memory), `backups/`
+(automatic copies every 6 hours and nightly, kept 14 days), `.bozo_salt`.
+
+Optional AI check: `export GEMINI_API_KEY=...` before starting. It is used only
+to judge facts the rules can't settle (and the odd thought), capped at
+`BOZO_LLM_DAILY_CAP` calls a day (default 200). Without a key he runs on rules.
+
+## Tests and simulation
+
+```
+python3 -m unittest discover tests
+python3 sim.py --days 60 --visitors 15
+python3 sim.py --days 30 --scenario bots
+```
+
+`devserver.py` runs the page with fake research (no network), for trying the UI.
 
 ## Legacy prototype
 

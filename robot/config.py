@@ -30,10 +30,10 @@ DAYLIGHT = (7, 19)         # hours when his solar panel works
 # per real minute while not overridden by the action's own effects
 NEEDS = ("battery", "curiosity", "confusion", "loneliness")
 PASSIVE = {
-    "battery": -0.07,      # everything costs power
+    "battery": -0.12,      # everything costs power
     "curiosity": 0.06,
     "confusion": -0.012,   # confusion settles slowly on its own
-    "loneliness": 0.05,
+    "loneliness": 0.07,
 }
 
 # action: duration range in minutes, effects per minute, and when it is allowed
@@ -50,7 +50,7 @@ ACTIONS = {
 }
 
 # what a visit does to his needs
-VISIT_FX = {"loneliness": -18, "curiosity": -10}
+VISIT_FX = {"loneliness": -7, "curiosity": -5}
 VERDICT_FX = {
     "confirmed": {"confusion": -4},
     "partly": {"confusion": 4},
@@ -107,7 +107,7 @@ VERDICT_WEIGHT = {
 }
 CORRECTION_BONUS = 1.5
 CONNECT_BONUS = 1.3
-CONTRIBUTOR_DAILY_CAP = 5.0    # soft cap in lesson-equivalents per person per day
+CONTRIBUTOR_DAILY_CAP = 2.0    # soft cap in lesson-equivalents per person per day
 DIVERSITY_BONUS = 0.15         # x (1 + 0.15 * log2(distinct teachers today))
 STOCKS = ("power", "antenna", "signal", "repairs", "navigation")
 STOCK_SCALE = 25.0             # level = log2(1 + stock / STOCK_SCALE)
