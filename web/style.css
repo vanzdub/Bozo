@@ -74,3 +74,25 @@ a { color: var(--accent); overflow-wrap: anywhere; }
   .needs { grid-template-columns: repeat(4, 1fr); }
   .bubble { font-size: 1.1rem; }
 }
+
+/* ---------------- 3D world */
+.world { position: relative; width: 100%; aspect-ratio: 4 / 5; max-height: 78vh; border-radius: 14px; overflow: hidden;
+  background: #d9946a; touch-action: none; user-select: none; -webkit-user-select: none; }
+.world canvas { width: 100%; height: 100%; display: block; }
+@media (min-width: 700px) { .world { aspect-ratio: 16 / 10; } }
+.bubble3d { position: absolute; transform: translate(-50%, -100%); max-width: 60%; background: #fffaf2; color: #2b2420;
+  border-radius: 14px; padding: 6px 10px; font-size: 0.85rem; font-style: italic; pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+.bubble3d::after { content: ""; position: absolute; left: 50%; bottom: -7px; border: 7px solid transparent; border-bottom: 0;
+  border-top-color: #fffaf2; transform: translateX(-50%); }
+.rack-label { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); max-width: 86%; background: rgba(20,16,14,0.8);
+  color: #fff; border-radius: 10px; padding: 6px 10px; font-size: 0.85rem; pointer-events: none; text-align: center; }
+.world::before { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%;
+  background: rgba(255,255,255,0.7); pointer-events: none; z-index: 1; }
+.stick { position: absolute; left: 18px; bottom: 18px; width: 96px; height: 96px; border-radius: 50%;
+  background: rgba(255,255,255,0.18); border: 2px solid rgba(255,255,255,0.45); display: none; touch-action: none; }
+.stick span { position: absolute; left: 30px; top: 30px; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.75); }
+@media (pointer: coarse) { .stick { display: block; } .keys { display: none; } }
+.find { position: absolute; right: 12px; top: 12px; padding: 6px 12px; font-size: 0.85rem; background: rgba(43,36,32,0.75); }
+.keys { position: absolute; left: 12px; bottom: 6px; margin: 0; color: rgba(255,255,255,0.85); font-size: 0.78rem;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.6); pointer-events: none; }

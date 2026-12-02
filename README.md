@@ -51,6 +51,8 @@ python3 sim.py --days 30 --scenario bots
 
 `devserver.py` runs the page with fake research (no network), for trying the UI.
 
+The 3D world uses three.js (MIT licence), saved in `web/vendor/` so nothing needs installing.
+
 ## Legacy prototype
 
 `bozo.py` is the earlier kiwi / Town Artist prototype. It still runs:

@@ -24,7 +24,9 @@ from .store_sqlite import Store, make_backup
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
           "/draw.js": ("draw.js", "text/javascript"), "/style.css": ("style.css", "text/css"),
-          "/admin": ("admin.html", "text/html"), "/admin.js": ("admin.js", "text/javascript")}
+          "/admin": ("admin.html", "text/html"), "/admin.js": ("admin.js", "text/javascript"),
+          "/world.js": ("world.js", "text/javascript"),
+          "/vendor/three.module.min.js": ("vendor/three.module.min.js", "text/javascript")}
 HONESTY = ("Bozo is a computer program: a rules engine plus memory%s. He is not conscious. "
            "The stranded-robot story is fiction. Facts are checked against Wikipedia and Wikidata.")
 
@@ -200,8 +202,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/wall":
                 return self._send(200, app.wall(q.get("before") if (q.get("before") or "").isdigit() else None))
             if path == "/api/racks":
-                b = q.get("before")
-                return self._send(200, app.racks(b if b and b.isdigit() else None))
+                b, n = q.get("before"), q.get("limit") or ""
+                return self._send(200, app.racks(b if b and b.isdigit() else None,
+                                                 int(n) if n.isdigit() else config.RACKS_PAGE))
             if path.startswith("/api/admin/"):
                 if not self._is_admin():
                     return self._send(403, {"error": "admin only"})

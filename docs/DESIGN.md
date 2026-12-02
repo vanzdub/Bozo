@@ -430,3 +430,15 @@ with a "checking..." badge (Q6), purpose.py not added (Q7).
   only after it is researched?
 - **Q7 Legacy files.** `purpose.py` is not in the repository. Is it on your Mac
   only, and should it be added as legacy?
+
+## 16. Walkable 3D world (added 2026-12-02 at the owner's request)
+
+The page's scene is a first-person 3D Mars base (`web/world.js`) built with
+three.js r160 (MIT licence), vendored at `web/vendor/` so it works offline with
+no installs. You walk with WASD/arrows (a thumb joystick on phones), drag to
+look, and "find Bozo" jumps you next to him. Bozo rolls to a spot for whatever
+he is really doing (solar panel, charging dock, racks, easel, terminal, tinker
+bench, dunes, sky-watching spot). Hidden progress shows only as world effects:
+antenna height, panel patches, bolts on his body, console lights. Inside the
+warehouse the racks hold his drawings; look at one to read it. The look is an
+original design.

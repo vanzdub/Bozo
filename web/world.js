@@ -1,0 +1,386 @@
+// Bozo's walkable 3D world (three.js, vendored in web/vendor).
+// You walk around his Mars base in first person and watch him go about
+// whatever he is really doing (from /api/state). Inside the warehouse the
+// racks hold his drawings (from /api/racks, drawn by draw.js).
+// Original design: a rusty Mars outpost, not modelled on any other game.
+import * as THREE from "/vendor/three.module.min.js";
+
+const box = document.getElementById("world");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.shadowMap.enabled = true;
+box.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 400);
+const DAY_SKY = new THREE.Color("#e2a98a"), NIGHT_SKY = new THREE.Color("#16132b");
+scene.background = DAY_SKY.clone();
+scene.fog = new THREE.Fog(DAY_SKY.clone(), 40, 160);
+
+const hemi = new THREE.HemisphereLight("#ffe2c8", "#7a3a22", 0.9);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight("#fff1dc", 1.4);
+sun.position.set(40, 60, 20);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50 });
+scene.add(sun);
+
+const mat = (c, extra) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.9 }, extra || {}));
+function mesh(geo, m, x, y, z, parent) {
+  const o = new THREE.Mesh(geo, m);
+  o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true;
+  (parent || scene).add(o);
+  return o;
+}
+
+// ---------------------------------------------------------------- ground and sky
+const groundGeo = new THREE.PlaneGeometry(400, 400, 120, 120);
+groundGeo.rotateX(-Math.PI / 2);
+const pos = groundGeo.attributes.position;
+function duneHeight(x, z) {
+  const d = Math.hypot(x, z);
+  const flat = Math.min(1, Math.max(0, (d - 30) / 25));      // flat base area
+  return flat * (Math.sin(x * 0.06) * 1.6 + Math.cos(z * 0.05 + x * 0.02) * 2.2 + Math.sin((x + z) * 0.11) * 0.6);
+}
+for (let i = 0; i < pos.count; i++) pos.setY(i, duneHeight(pos.getX(i), pos.getZ(i)));
+groundGeo.computeVertexNormals();
+const ground = mesh(groundGeo, mat("#b4592f"), 0, 0, 0);
+ground.castShadow = false;
+
+// rocks
+const rockMat = mat("#7d3c22");
+for (let i = 0; i < 70; i++) {
+  const a = i * 2.39, r = 14 + ((i * 37) % 80);
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  if (Math.abs(x) < 14 && z < 0 && z > -30) continue;
+  const s = 0.3 + ((i * 13) % 10) / 8;
+  const rock = mesh(new THREE.DodecahedronGeometry(s, 0), rockMat, x, duneHeight(x, z) + s * 0.4, z);
+  rock.rotation.set(i, i * 2, 0);
+}
+
+// stars + Earth (visible at night)
+const starGeo = new THREE.BufferGeometry();
+const sp = [];
+for (let i = 0; i < 900; i++) {
+  const th = Math.random() * Math.PI * 2, ph = Math.random() * Math.PI * 0.45;
+  sp.push(Math.cos(th) * Math.sin(ph) * 300, Math.cos(ph) * 300, Math.sin(th) * Math.sin(ph) * 300);
+}
+starGeo.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: "#ffffff", size: 1.2, fog: false }));
+scene.add(stars);
+const earth = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 16), new THREE.MeshBasicMaterial({ color: "#6fa8ff", fog: false }));
+earth.position.set(-120, 90, -200);
+scene.add(earth);
+const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 16), new THREE.MeshBasicMaterial({ color: "#fff0d8", fog: false }));
+sunDisc.position.set(120, 110, -220);
+scene.add(sunDisc);
+
+// ---------------------------------------------------------------- the warehouse (his mind)
+// 24 wide (x), 8 tall, 18 deep (z from -32 to -14). Door in the front wall.
+const W = { x0: -12, x1: 12, z0: -32, z1: -14, h: 8, doorHalf: 2.5 };
+const wallMat = mat("#8c8176"), roofMat = mat("#5e564f"), floorMat = mat("#6b625a");
+const walls = [];   // for collisions: [xmin, xmax, zmin, zmax]
+function wall(x0, x1, z0, z1) {
+  const w = x1 - x0, d = z1 - z0;
+  mesh(new THREE.BoxGeometry(w, W.h, d), wallMat, (x0 + x1) / 2, W.h / 2, (z0 + z1) / 2);
+  walls.push([x0, x1, z0, z1]);
+}
+wall(W.x0, W.x1, W.z0, W.z0 + 0.4);                     // back
+wall(W.x0, W.x0 + 0.4, W.z0, W.z1);                     // left
+wall(W.x1 - 0.4, W.x1, W.z0, W.z1);                     // right
+wall(W.x0, -W.doorHalf, W.z1 - 0.4, W.z1);              // front left
+wall(W.doorHalf, W.x1, W.z1 - 0.4, W.z1);               // front right
+mesh(new THREE.BoxGeometry(W.doorHalf * 2, W.h - 4.5, 0.4), wallMat, 0, 4.5 + (W.h - 4.5) / 2, W.z1 - 0.2);
+mesh(new THREE.BoxGeometry(W.x1 - W.x0 + 1, 0.4, W.z1 - W.z0 + 1), roofMat, 0, W.h + 0.2, (W.z0 + W.z1) / 2);
+const floor = mesh(new THREE.BoxGeometry(W.x1 - W.x0, 0.1, W.z1 - W.z0), floorMat, 0, 0.05, (W.z0 + W.z1) / 2);
+floor.castShadow = false;
+[[0, 7, -23], [-7, 6, -17], [7, 6, -17], [-7, 6, -26], [7, 6, -26]].forEach((p) => {
+  const l = new THREE.PointLight("#ffd9a0", 18, 16, 1.6); l.position.set(p[0], p[1], p[2]); scene.add(l);
+});
+// rusty sign over the door
+const sign = document.createElement("canvas"); sign.width = 512; sign.height = 96;
+{ const c = sign.getContext("2d"); c.fillStyle = "#3b3330"; c.fillRect(0, 0, 512, 96); c.fillStyle = "#f2c94c";
+  c.font = "bold 46px sans-serif"; c.textAlign = "center"; c.fillText("WAREHOUSE  7", 256, 64); }
+mesh(new THREE.PlaneGeometry(6, 1.1), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(sign) }), 0, 6.6, W.z1 + 0.02);
+
+// console lights on the front wall (navigation knowledge)
+const lights = [];
+for (let i = 0; i < 12; i++) {
+  const l = mesh(new THREE.BoxGeometry(0.3, 0.3, 0.1), new THREE.MeshStandardMaterial({ color: "#222", emissive: "#000" }),
+    -10 + i * 0.6, 5.5, W.z1 + 0.05);
+  lights.push(l);
+}
+
+// racks: 3 rows of shelves inside; each shelf slot gets a drawing
+const rackSlots = [];
+const shelfMat = mat("#4b4038");
+[-8, -1.5, 5].forEach((rx) => {
+  for (let side = 0; side < 2; side++) {
+    const z = side ? -19 : -28;
+    const frame = new THREE.Group(); frame.position.set(rx + 2.5, 0, z); scene.add(frame);
+    for (let lvl = 0; lvl < 3; lvl++) mesh(new THREE.BoxGeometry(5.2, 0.12, 1), shelfMat, 0, 0.8 + lvl * 1.7, 0, frame);
+    [-2.55, 2.55].forEach((px) => mesh(new THREE.BoxGeometry(0.12, 5.2, 1), shelfMat, px, 2.6, 0, frame));
+    walls.push([rx, rx + 5, z - 0.5, z + 0.5]);
+    for (let lvl = 0; lvl < 3; lvl++) for (let k = 0; k < 3; k++)
+      rackSlots.push({ x: rx + 0.85 + k * 1.65, y: 1.55 + lvl * 1.7, z: z + 0.52, face: 1, near: side });
+  }
+});
+
+// work spots inside
+const easel = new THREE.Group(); easel.position.set(-9, 0, -16.5); scene.add(easel);
+mesh(new THREE.BoxGeometry(1.6, 1.2, 0.08), mat("#f4ead6"), 0, 1.8, 0, easel).rotation.x = -0.15;
+[-0.6, 0.6].forEach((x) => mesh(new THREE.BoxGeometry(0.08, 2.4, 0.08), mat("#7a4f2e"), x, 1.2, 0.1, easel));
+const terminal = mesh(new THREE.BoxGeometry(1.8, 1.4, 0.8), mat("#3b4652"), 9, 0.7, -30.8);
+const screen = mesh(new THREE.PlaneGeometry(1.4, 0.8), new THREE.MeshStandardMaterial({ color: "#0a1a12", emissive: "#2bd67b", emissiveIntensity: 0.6 }), 9, 1.9, -30.55);
+mesh(new THREE.BoxGeometry(1.8, 1.0, 0.3), mat("#3b4652"), 9, 1.9, -30.75);
+const dock = mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.2, 20), mat("#3c3c44", { emissive: "#1a3550", emissiveIntensity: 0.5 }), -9, 0.1, -30);
+
+// ---------------------------------------------------------------- outside: panel, antenna, bench
+const panel = new THREE.Group(); panel.position.set(16, 0, -6); scene.add(panel);
+mesh(new THREE.BoxGeometry(0.2, 1.6, 0.2), mat("#777"), 0, 0.8, 0, panel);
+const panelTop = mesh(new THREE.BoxGeometry(5, 0.12, 3), mat("#22345a", { roughness: 0.3, metalness: 0.4 }), 0, 1.7, 0, panel);
+panelTop.rotation.x = -0.5;
+const patches = [];
+for (let i = 0; i < 6; i++) { const p = mesh(new THREE.BoxGeometry(0.6, 0.14, 0.6), mat("#b8995a"), -1.8 + i * 0.7, 1.72, 0.2 - (i % 2) * 0.6, panel); p.rotation.x = -0.5; p.visible = false; patches.push(p); }
+
+const antenna = new THREE.Group(); antenna.position.set(-17, 0, -8); scene.add(antenna);
+const antSegs = [];
+for (let i = 0; i < 16; i++) {
+  const g = new THREE.Group(); g.position.y = i * 1.4; antenna.add(g);
+  mesh(new THREE.CylinderGeometry(0.12, 0.15, 1.4, 6), mat("#c7beb2"), 0, 0.7, 0, g);
+  mesh(new THREE.BoxGeometry(1.4 - i * 0.05, 0.08, 0.08), mat("#c7beb2"), 0, 1.3, 0, g);
+  g.visible = false; antSegs.push(g);
+}
+const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 10), new THREE.MeshBasicMaterial({ color: "#ff4a5a" }));
+antenna.add(beacon);
+const dish = mesh(new THREE.SphereGeometry(1.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.6), mat("#d6cfc4", { side: THREE.DoubleSide }), 0, 0, 0, antenna);
+dish.rotation.x = Math.PI * 0.7;
+
+const bench = new THREE.Group(); bench.position.set(15, 0, -20); scene.add(bench);
+mesh(new THREE.BoxGeometry(3, 0.15, 1.4), mat("#6d5a48"), 0, 1.1, 0, bench);
+[-1.3, 1.3].forEach((x) => mesh(new THREE.BoxGeometry(0.15, 1.1, 1.2), mat("#4b4038"), x, 0.55, 0, bench));
+mesh(new THREE.TorusGeometry(0.3, 0.1, 6, 12), mat("#888"), -0.6, 1.3, 0, bench);
+mesh(new THREE.BoxGeometry(0.5, 0.3, 0.4), mat("#a33"), 0.7, 1.33, 0, bench);
+walls.push([13.5, 16.5, -20.7, -19.3]);
+walls.push([13.5, 18.5, -7.5, -4.5]);
+
+// ---------------------------------------------------------------- Bozo
+const bozo = new THREE.Group(); scene.add(bozo);
+const body = new THREE.Group(); bozo.add(body);
+const tan = mat("#c9b79c"), dark = mat("#3a3a3a"), rust = mat("#9a5a32");
+mesh(new THREE.BoxGeometry(1.5, 0.45, 1.7), dark, 0, 0.25, 0, body);                 // treads
+mesh(new THREE.BoxGeometry(1.2, 1.1, 1.0), tan, 0, 1.0, 0, body);                     // torso
+mesh(new THREE.BoxGeometry(1.24, 0.12, 1.04), rust, 0, 1.5, 0, body);
+const chest = mesh(new THREE.PlaneGeometry(0.6, 0.22), new THREE.MeshBasicMaterial({ color: "#7fe08a" }), 0, 1.15, 0.51, body);
+const head = new THREE.Group(); head.position.y = 1.95; body.add(head);
+mesh(new THREE.BoxGeometry(1.0, 0.7, 0.8), mat("#d8c7ab"), 0, 0, 0, head);
+const eyeMat = new THREE.MeshBasicMaterial({ color: "#2b9fd6" });
+const eyes = [-0.22, 0.22].map((x) => mesh(new THREE.SphereGeometry(0.11, 10, 10), eyeMat, x, 0.05, 0.4, head));
+mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), dark, 0.15, 0.6, 0, head);
+const bulb = mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: "#e0455a" }), 0.15, 0.88, 0, head);
+const arms = [-1, 1].map((s) => { const a = new THREE.Group(); a.position.set(s * 0.68, 1.4, 0); body.add(a);
+  mesh(new THREE.BoxGeometry(0.16, 0.8, 0.16), mat("#8d7d66"), 0, -0.4, 0, a); return a; });
+const bolts = [];
+for (let i = 0; i < 5; i++) { const b = mesh(new THREE.SphereGeometry(0.05, 6, 6), mat("#999"), -0.4 + i * 0.2, 0.7, 0.51, body); b.visible = false; bolts.push(b); }
+
+// where he goes for each action
+const SPOTS = {
+  recharge: [14, -3.5], sleep: [-9, -30], sort_racks: [0, -23.5], draw: [-9, -17.6], research: [9, -29.4],
+  ponder: [-4, -23.5], wander: [24, 16], watch_sky: [-8, 14], tinker: [15, -18.5],
+};
+bozo.position.set(0, 0, -10);
+let target = new THREE.Vector3(0, 0, -10);
+let wanderSeed = 0;
+
+// ---------------------------------------------------------------- you (first person)
+const you = { x: 0, z: 16, yaw: 0, pitch: -0.05 };
+const keys = {};
+window.bozoWorld = { you };   // handy for testing in the browser console
+addEventListener("keydown", (e) => { if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  keys[e.key.toLowerCase()] = true; if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(e.key.toLowerCase()) && box.matches(":hover")) e.preventDefault(); });
+addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+
+// drag to look (mouse or one finger on the right side), joystick on touch
+let look = null;
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "touch" && e.offsetX < box.clientWidth * 0.4) return;
+  look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener("pointermove", (e) => {
+  if (!look || look.id !== e.pointerId) return;
+  you.yaw -= (e.clientX - look.x) * 0.005;
+  you.pitch = Math.max(-1.1, Math.min(1.1, you.pitch - (e.clientY - look.y) * 0.005));
+  look.x = e.clientX; look.y = e.clientY;
+});
+renderer.domElement.addEventListener("pointerup", () => { look = null; });
+
+const stick = document.getElementById("stick"), knob = stick.firstElementChild;
+let joy = { x: 0, y: 0, id: null, cx: 0, cy: 0 };
+stick.addEventListener("pointerdown", (e) => { const r = stick.getBoundingClientRect();
+  joy = { id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height / 2, x: 0, y: 0 }; stick.setPointerCapture(e.pointerId); e.preventDefault(); });
+stick.addEventListener("pointermove", (e) => { if (joy.id !== e.pointerId) return;
+  let dx = (e.clientX - joy.cx) / 40, dy = (e.clientY - joy.cy) / 40; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
+  joy.x = dx; joy.y = dy; knob.style.transform = "translate(" + dx * 30 + "px," + dy * 30 + "px)"; });
+const joyEnd = () => { joy = { x: 0, y: 0, id: null }; knob.style.transform = ""; };
+stick.addEventListener("pointerup", joyEnd); stick.addEventListener("pointercancel", joyEnd);
+document.getElementById("find-bozo").addEventListener("click", () => {
+  const dx = bozo.position.x - you.x, dz = bozo.position.z - you.z, d = Math.hypot(dx, dz) || 1;
+  you.x = bozo.position.x - (dx / d) * 7; you.z = bozo.position.z - (dz / d) * 7;
+  if (blocked(you.x, you.z)) { you.x = bozo.position.x; you.z = bozo.position.z + 7; }
+  you.yaw = Math.atan2(-(bozo.position.x - you.x), -(bozo.position.z - you.z)); you.pitch = -0.1;
+});
+
+function blocked(x, z) {
+  const r = 0.45;
+  return walls.some((w) => x > w[0] - r && x < w[1] + r && z > w[2] - r && z < w[3] + r) ||
+    Math.hypot(x - bozo.position.x, z - bozo.position.z) < 1.3 || Math.hypot(x, z) > 120;
+}
+
+// ---------------------------------------------------------------- live state
+let st = null;
+const bubble = document.getElementById("bubble3d");
+addEventListener("bozo-state", (e) => {
+  st = e.detail;
+  const spot = SPOTS[st.action] || [0, -10];
+  if (st.action === "wander") { wanderSeed++; spot[0] = 20 + Math.sin(wanderSeed) * 8; spot[1] = 14 + Math.cos(wanderSeed) * 8; }
+  target.set(spot[0], 0, spot[1]);
+  const w = st.world || {};
+  antSegs.forEach((g, i) => (g.visible = i < Math.min(16, w.antenna_segments || 1)));
+  beacon.position.y = Math.min(16, w.antenna_segments || 1) * 1.4 + 0.2;
+  dish.position.y = beacon.position.y - 1.2;
+  patches.forEach((p, i) => (p.visible = i < (w.panel_patches || 0)));
+  bolts.forEach((b, i) => (b.visible = i < (w.repairs || 0)));
+  lights.forEach((l, i) => { const on = i < (w.console_lights || 0); l.material.emissive.set(on ? ["#3fdc6a", "#f2c94c", "#6fa8ff"][i % 3] : "#000"); });
+  eyeMat.color.set(st.action === "sleep" ? "#33424d" : st.mood === "muddled" ? "#e0a030" : "#2b9fd6");
+  bulb.material.color.set(st.mood === "proud" ? "#f2c94c" : "#e0455a");
+  const b = (st.needs.battery || 0) / 100;
+  chest.scale.x = Math.max(0.05, b); chest.material.color.set(b < 0.2 ? "#e0455a" : "#7fe08a");
+  bubble.textContent = st.thought;
+});
+
+// ---------------------------------------------------------------- racks with drawings
+const loader = [];
+async function loadRacks() {
+  try {
+    const rows = await (await fetch("/api/racks?limit=48")).json();
+    loader.forEach((m) => scene.remove(m)); loader.length = 0;
+    // fill the shelves nearest the door first
+    const order = rackSlots.slice().sort((a, b) => (b.near - a.near) || (b.y < a.y ? 1 : -1) * 0 || a.x - b.x);
+    rows.slice(0, order.length).forEach((m, i) => {
+      const s = order[i];
+      const c = document.createElement("canvas"); c.width = 240; c.height = 200;
+      if (m.drawing) window.BozoDraw.drawSpec(c, m.drawing);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const fade = m.state === "dusty" ? 0.15 : m.state === "fading" ? 0.5 : 1;
+      const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.17),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: fade < 1, opacity: fade }));
+      pic.position.set(s.x, s.y, s.z); if (s.face < 0) pic.rotation.y = Math.PI;
+      pic.userData = m; scene.add(pic); loader.push(pic);
+    });
+  } catch (e) { /* try again later */ }
+}
+loadRacks(); setInterval(loadRacks, 60000);
+
+// look at a picture to read what it is
+const ray = new THREE.Raycaster(), label = document.getElementById("rack-label");
+function showLabel() {
+  ray.setFromCamera({ x: 0, y: 0 }, camera);
+  const hit = ray.intersectObjects(loader)[0];
+  if (hit && hit.distance < 6) {
+    const m = hit.object.userData;
+    label.textContent = m.text + "  [" + m.badge + "]  taught by " + m.by;
+    label.hidden = false;
+  } else label.hidden = true;
+}
+
+// ---------------------------------------------------------------- loop
+function resize() {
+  const w = box.clientWidth, h = box.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize); resize();
+
+const clock = new THREE.Clock();
+const tmp = new THREE.Vector3();
+function frame() {
+  const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
+  // you
+  let f = 0, s = 0;
+  if (keys.w || keys.arrowup) f += 1; if (keys.s || keys.arrowdown) f -= 1;
+  if (keys.a) s -= 1; if (keys.d) s += 1;
+  if (keys.arrowleft || keys.q) you.yaw += dt * 1.8; if (keys.arrowright || keys.e) you.yaw -= dt * 1.8;
+  f -= joy.y; s += joy.x;
+  const speed = (keys.shift ? 9 : 5) * dt;
+  const nx = you.x + (-Math.sin(you.yaw) * f + Math.cos(you.yaw) * s) * speed;
+  const nz = you.z + (-Math.cos(you.yaw) * f - Math.sin(you.yaw) * s) * speed;
+  if (!blocked(nx, you.z)) you.x = nx;
+  if (!blocked(you.x, nz)) you.z = nz;
+  const inside = you.x > W.x0 && you.x < W.x1 && you.z > W.z0 && you.z < W.z1;
+  const gy = inside ? 0.1 : duneHeight(you.x, you.z);
+  camera.position.set(you.x, gy + 1.65, you.z);
+  camera.rotation.set(you.pitch, you.yaw, 0, "YXZ");
+
+  // Bozo rolls toward his spot, slowly (he is old)
+  tmp.copy(target).sub(bozo.position); tmp.y = 0;
+  const dist = tmp.length();
+  const moving = dist > 0.3;
+  if (moving) {
+    // go through the door, not the wall
+    const insideB = bozo.position.z < W.z1 && bozo.position.z > W.z0;
+    const targetInside = target.z < W.z1 && target.z > W.z0;
+    let goal = target;
+    if (insideB !== targetInside && Math.abs(bozo.position.x) > 1.2) goal = new THREE.Vector3(0, 0, W.z1 + (insideB ? -1.5 : 1.5));
+    tmp.copy(goal).sub(bozo.position); tmp.y = 0;
+    const step = Math.min(tmp.length(), 2.2 * dt);
+    tmp.normalize();
+    bozo.position.addScaledVector(tmp, step);
+    const want = Math.atan2(tmp.x, tmp.z);
+    let dr = want - bozo.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+    bozo.rotation.y += dr * Math.min(1, dt * 4);
+  }
+  const bInside = bozo.position.z < W.z1 && bozo.position.z > W.z0 && Math.abs(bozo.position.x) < W.x1;
+  bozo.position.y = bInside ? 0.1 : duneHeight(bozo.position.x, bozo.position.z);
+  const a = st ? st.action : "";
+  body.position.y = moving ? Math.abs(Math.sin(t * 8)) * 0.05 : 0;
+  head.rotation.x = a === "sleep" ? 0.35 : a === "watch_sky" && !moving ? -0.5 : a === "research" || a === "sort_racks" ? 0.15 : 0;
+  head.rotation.y = a === "ponder" && !moving ? Math.sin(t * 0.7) * 0.4 : 0;
+  arms[1].rotation.x = !moving && (a === "draw" || a === "tinker") ? -1.1 + Math.sin(t * 6) * 0.3 :
+    !moving && a === "sort_racks" ? -1.4 + Math.sin(t * 2) * 0.2 : 0;
+  arms[0].rotation.z = st && st.mood === "lonely" && !moving ? -2.4 + Math.sin(t * 5) * 0.3 : 0;
+  // face the work when he is there
+  if (!moving) {
+    const faceTo = { draw: Math.PI, research: Math.PI, tinker: Math.PI, sort_racks: Math.PI, recharge: Math.PI * 0.75, watch_sky: Math.PI * 1.2 }[a];
+    if (faceTo != null) { let dr = faceTo - bozo.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); bozo.rotation.y += dr * Math.min(1, dt * 2); }
+  }
+  screen.material.emissiveIntensity = a === "research" ? 0.6 + Math.sin(t * 10) * 0.3 : 0.3;
+  dock.material.emissiveIntensity = a === "sleep" ? 0.8 + Math.sin(t * 2) * 0.3 : 0.3;
+  beacon.visible = Math.sin(t * 3) > 0;
+
+  // day and night
+  const night = st && st.night;
+  const target_sky = night ? NIGHT_SKY : DAY_SKY;
+  scene.background.lerp(target_sky, dt); scene.fog.color.copy(scene.background);
+  const k = night ? 0 : 1;
+  sun.intensity += (1.4 * k + 0.05 - sun.intensity) * dt;
+  hemi.intensity += ((night ? 0.25 : 0.9) - hemi.intensity) * dt;
+  stars.material.opacity = 1 - k; stars.material.transparent = true; stars.visible = !!night;
+  earth.visible = !!night; sunDisc.visible = !night;
+
+  // thought bubble above his head
+  tmp.set(bozo.position.x, bozo.position.y + 3.1, bozo.position.z).project(camera);
+  const behind = tmp.z > 1;
+  const camDist = camera.position.distanceTo(bozo.position);
+  if (!behind && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1 && camDist < 45) {
+    bubble.hidden = false;
+    bubble.style.left = ((tmp.x + 1) / 2) * box.clientWidth + "px";
+    bubble.style.top = ((1 - tmp.y) / 2) * box.clientHeight + "px";
+    bubble.style.opacity = String(Math.max(0.35, 1 - camDist / 50));
+  } else bubble.hidden = true;
+
+  showLabel();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

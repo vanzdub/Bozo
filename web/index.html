@@ -14,7 +14,13 @@
 
 <main>
   <section class="stage">
-    <canvas id="scene" width="720" height="400" aria-label="Bozo outside his warehouse on Mars"></canvas>
+    <div id="world" class="world" aria-label="A 3D view of Bozo's base on Mars. Walk with WASD or the arrow keys, drag to look around.">
+      <div id="bubble3d" class="bubble3d" hidden></div>
+      <div id="rack-label" class="rack-label" hidden></div>
+      <div id="stick" class="stick" aria-hidden="true"><span></span></div>
+      <button id="find-bozo" class="find" type="button">find Bozo</button>
+      <p class="keys">WASD / arrows to walk · drag to look · shift to run</p>
+    </div>
     <div class="bubble" id="thought" aria-live="polite">...</div>
     <div class="status">
       <span id="mood" class="pill">waking up</span>
@@ -64,5 +70,6 @@
 </footer>
 <script src="/draw.js"></script>
 <script src="/app.js"></script>
+<script type="module" src="/world.js"></script>
 </body>
 </html>

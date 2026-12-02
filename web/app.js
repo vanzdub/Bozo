@@ -59,12 +59,9 @@ async function loadState() {
   const ev = $("events"); ev.textContent = "";
   state.events.forEach((e) => ev.appendChild(el("li", null, ago(e.t) + " · " + e.text)));
   $("honesty").textContent = state.honesty;
+  window.dispatchEvent(new CustomEvent("bozo-state", { detail: state }));
 }
 
-function animate(t) {
-  if (state) window.BozoDraw.drawScene($("scene"), state, t);
-  requestAnimationFrame(animate);
-}
 
 // ---------------------------------------------------------------- wall
 let wallOldest = null;
@@ -154,6 +151,7 @@ new IntersectionObserver((ents) => { if (ents.some((x) => x.isIntersecting)) loa
   .observe($("rack-sentinel"));
 
 loadState(); loadWall(false);
-setInterval(loadState, 20000);
+setInterval(loadState, 15000);
+// the 3D world loads after this script; send it the state once it is listening
+setTimeout(loadState, 1500);
 setInterval(() => loadWall(false), 30000);
-requestAnimationFrame(animate);
