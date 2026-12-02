@@ -686,3 +686,14 @@ class Opinions(unittest.TestCase):
         res = t.teach("I love pizza", "", "a", T0)
         t.process_queue(T0 + 5, 10)
         self.assertEqual(st.lesson(res["lesson_id"])["status"], "looking")
+
+    def test_old_opinions_get_looked_up_once(self):
+        st, r, t = make()
+        res = t.teach("Michael Jackson, one of the best musician to exist", "", "a", T0)
+        st.update_lesson(res["lesson_id"], status="uncheckable", topic="michael jackson best")
+        st.queue_done(res["lesson_id"])
+        st.put("opinions_looked_up", 0)
+        t2 = Teacher(r, FakeResearcher(PAGES), None)
+        t2.process_queue(T0 + 10, 10)
+        self.assertEqual(st.lesson(res["lesson_id"])["status"], "lookedup")
+        self.assertEqual(t2._requeue_old_opinions(), 0)

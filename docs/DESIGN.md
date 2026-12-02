@@ -582,3 +582,4 @@ hearsay with verdict `uncheckable` and earns no extra fuel. But its subject is n
 and queued for a normal lookup. When it comes back he adds what he read to the memory's facts and
 sources, redraws it, and replies "I can't check if that's true for everyone, but I looked up X: ...".
 The wall shows "opinion · looking it up", then "opinion · looked it up". Offline, it retries later.
+Opinions taught before this change are re-filed and looked up once on start.

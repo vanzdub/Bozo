@@ -41,6 +41,25 @@ class Teacher:
         self.researcher = researcher
         self.llm = llm
         self.limiter = safety.RateLimiter()
+        self._requeue_old_opinions()
+
+    def _requeue_old_opinions(self):
+        """Once: opinions taught before they were looked up get a clean topic and a lookup."""
+        if self.store.get("opinions_looked_up"):
+            return 0
+        n = 0
+        for l in self.store.q("SELECT * FROM lessons WHERE kind='opinion' AND status='uncheckable' "
+                              "AND memory_id IS NOT NULL"):
+            topic = C.subject(l["text"])
+            key = normalize(topic) or topic.lower()
+            if not key:
+                continue
+            self.store.update_lesson(l["id"], topic=topic, status="looking")
+            self.store.update_memory(l["memory_id"], topic=key)
+            self.store.queue_add(l["id"], l["received_at"])
+            n += 1
+        self.store.put("opinions_looked_up", 1)
+        return n
 
     # ------------------------------------------------------------ research budget
     def allow_call(self, now=None):
