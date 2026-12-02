@@ -17,7 +17,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from robot.engine import Robot  # noqa: E402
 from robot.lessons import Teacher  # noqa: E402
 from robot.llm import LLM  # noqa: E402
-from robot.research import WikiResearcher  # noqa: E402
+from robot.research import ResearchUnavailable, WikiResearcher  # noqa: E402
+
+
+class LoggingResearcher(WikiResearcher):
+    """Remembers why a lookup failed, so this check can say so."""
+    errors = []
+
+    def lookup(self, topic):
+        try:
+            return super().lookup(topic)
+        except ResearchUnavailable as e:
+            self.errors.append("%s: %s" % (topic, e.why))
+            raise
 from robot.store_sqlite import Store  # noqa: E402
 
 LESSONS = [
@@ -35,7 +47,8 @@ def main():
     st = Store(os.path.join(d, "check.db"))
     now = time.time()
     r = Robot(st, llm=LLM(st, key=""), now=now)
-    t = Teacher(r, WikiResearcher(), None)
+    res_ = LoggingResearcher()
+    t = Teacher(r, res_, None)
     ok = 0
     for i, (text, expect) in enumerate(LESSONS):
         res = t.teach(text, "", "check%d" % i, now + i)
@@ -46,8 +59,13 @@ def main():
         print("%-40s -> %-13s (expected %s) %s" % (text, l["status"], expect, "OK" if good else "<-- check"))
         print("    Bozo: %s" % l["reply"])
     print()
-    if any(st.lesson(i + 1)["status"] == "unverified" for i in range(len(LESSONS))):
-        print("Some lookups failed (unverified): Wikipedia could not be reached from this computer.")
+    if res_.errors:
+        print("Some lookups failed:")
+        for e in res_.errors:
+            print("   ", e[:200])
+        if any("CERTIFICATE_VERIFY_FAILED" in e for e in res_.errors):
+            print("Python can't check Wikipedia's certificate. With the python.org Python on a Mac, open")
+            print("Applications > Python 3.x and double-click 'Install Certificates.command' once.")
     print("%d of %d as expected." % (ok, len(LESSONS)))
 
 
