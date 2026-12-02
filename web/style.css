@@ -151,3 +151,6 @@ body.touring { overflow: hidden; }
 .chat-log .badge { display: block; font-size: 0.8em; font-style: normal; opacity: 0.75; margin-top: 3px; }
 .pill.creator { background: var(--accent); color: #fff; border-color: transparent; }
 .pill[hidden] { display: none; }
+.table-title { margin: 6px 0 0; font-size: 1rem; }
+#table-wrap { margin-bottom: 18px; }
+#table-wrap[hidden] { display: none; }

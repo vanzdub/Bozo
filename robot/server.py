@@ -141,6 +141,13 @@ class App:
                         "answer_to": l.get("answer_to") or ""})
         return out
 
+    def table(self, now=None):
+        """Lessons he has (or is still checking) but hasn't sorted onto a rack yet."""
+        now = now or time.time()
+        rows = self.store.memories("racked_at IS NULL AND hidden=0 AND superseded_by IS NULL AND "
+                                   "forgotten_at IS NULL AND kind NOT IN ('puzzle')", order="id DESC", limit=12)
+        return [public_memory(m, now) for m in rows]
+
     def racks(self, before=None, limit=config.RACKS_PAGE, now=None):
         now = now or time.time()
         where = "racked_at IS NOT NULL AND hidden=0 AND superseded_by IS NULL"
@@ -245,6 +252,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, [{"id": d["id"], "at": d["ts"], "sol": d["sol"], "text": d["text"],
                                          "minutes": round(d["signal_minutes"] or 0), "held": bool(d["held"])}
                                         for d in rows])
+            if path == "/api/table":
+                with app.lock:
+                    return self._send(200, app.table())
             if path == "/api/racks":
                 b, n = q.get("before"), q.get("limit") or ""
                 return self._send(200, app.racks(b if b and b.isdigit() else None,

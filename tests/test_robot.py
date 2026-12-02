@@ -546,5 +546,18 @@ class Creator(unittest.TestCase):
             srv.shutdown()
 
 
+class SortingTable(unittest.TestCase):
+    def test_new_lessons_show_on_the_table_until_sorted(self):
+        from robot.server import App
+        app = App(os.path.join(tempfile.mkdtemp(), "t.db"), researcher=FakeResearcher(PAGES), llm=LLM(None, key=""), now=T0)
+        app.teacher.teach("A dog is a mammal", "", "a", T0)
+        app.teacher.process_queue(T0 + 5, 10)
+        self.assertEqual([m["text"] for m in app.table(T0 + 10)], ["A dog is a mammal"])
+        self.assertEqual(app.racks(now=T0 + 10), [])
+        app.robot.sort(T0 + 20)
+        self.assertEqual(app.table(T0 + 30), [])
+        self.assertEqual(len(app.racks(now=T0 + 30)), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
