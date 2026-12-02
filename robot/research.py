@@ -48,6 +48,10 @@ def empty_result(topic):
             "extract": "", "wikidata": None, "disambiguation": False}
 
 
+MAX_RESPONSE = 4_000_000   # bytes; bigger answers are refused, not cut off
+CLAIMS_BATCH = 10          # entities per request when their claims are needed
+
+
 class WikiResearcher:
     """Real lookups. `allow_call()` is a callback that enforces our own caps."""
 
@@ -69,7 +73,7 @@ class WikiResearcher:
             self.calls += 1
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout) as r:
-                    return json.loads(r.read(2_000_000).decode("utf-8", "replace"))
+                    raw = r.read(MAX_RESPONSE + 1)
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     return None
@@ -77,8 +81,15 @@ class WikiResearcher:
                     ra = e.headers.get("Retry-After")
                     raise ResearchUnavailable("rate_limited", float(ra) if ra and ra.isdigit() else 5.0)
                 raise ResearchUnavailable("http_%d" % e.code)
-            except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
-                raise ResearchUnavailable("network: %s" % type(e).__name__)
+            except (urllib.error.URLError, TimeoutError, OSError) as e:
+                raise ResearchUnavailable("network: %s" % (getattr(e, "reason", None) or type(e).__name__))
+        # not a network problem: an answer we can't use
+        if len(raw) > MAX_RESPONSE:
+            raise ResearchUnavailable("response_too_big")
+        try:
+            return json.loads(raw.decode("utf-8", "replace"))
+        except ValueError:
+            raise ResearchUnavailable("bad_response")
 
     # ---------------------------------------------------------------- lookups
     def lookup(self, topic):
@@ -106,13 +117,16 @@ class WikiResearcher:
             res["wikidata"] = self._wikidata(str(qid))
         return res
 
-    def _entities(self, ids):
-        if not ids:
-            return {}
-        data = self._get(WIKIDATA_API, {"action": "wbgetentities", "ids": "|".join(ids[:50]),
-                                        "props": "claims|labels|aliases", "languages": "en",
-                                        "format": "json"})
-        return (data or {}).get("entities") or {}
+    def _entities(self, ids, props="claims|labels|aliases", batch=50):
+        """Fetch entities. Countries and the like are huge with claims, so callers
+        ask for labels only where that is enough, and claims come in small batches."""
+        out = {}
+        ids = list(ids)[:50]
+        for i in range(0, len(ids), batch):
+            data = self._get(WIKIDATA_API, {"action": "wbgetentities", "ids": "|".join(ids[i:i + batch]),
+                                            "props": props, "languages": "en", "format": "json"})
+            out.update((data or {}).get("entities") or {})
+        return out
 
     @staticmethod
     def _claim_ids(ent, prop):
@@ -153,7 +167,10 @@ class WikiResearcher:
             extra = [i for ids_ in related.values() for i in ids_] if first else []
             if not ids and not extra:
                 break
-            got = self._entities(list(dict.fromkeys(ids + extra))[:50])
+            got = self._entities(ids[:30], batch=CLAIMS_BATCH) if ids else {}
+            if extra:   # places, countries, jobs: only their names are needed
+                got.update({k: v for k, v in self._entities(list(dict.fromkeys(extra))[:50], "labels").items()
+                            if k not in got})
             if first:
                 for k, ids_ in related.items():
                     wd[k] = [self._label(got[i]) for i in ids_ if i in got and self._label(got[i])]

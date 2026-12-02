@@ -335,5 +335,41 @@ class Diary(unittest.TestCase):
         self.assertEqual(r2.write_diary(T0 + 60), "sol 1. a quiet day. hello earth.")
 
 
+class Research(unittest.TestCase):
+    def test_bad_or_huge_answer_is_not_called_a_network_error(self):
+        import io, urllib.request
+        from robot import research
+        w = research.WikiResearcher()
+        for body, why in ((b"{not json", "bad_response"), (b"x" * (research.MAX_RESPONSE + 5), "response_too_big")):
+            orig = urllib.request.urlopen
+            urllib.request.urlopen = lambda *a, **k: io.BytesIO(body)
+            try:
+                with self.assertRaises(research.ResearchUnavailable) as cm:
+                    w._get("https://example.invalid/")
+                self.assertEqual(cm.exception.why, why)
+            finally:
+                urllib.request.urlopen = orig
+
+    def test_related_entities_fetched_as_labels_only(self):
+        from robot import research
+        w = research.WikiResearcher()
+        calls = []
+        claim = lambda q: [{"mainsnak": {"datavalue": {"value": {"id": q}}}}]
+        ents = {"Q937": {"labels": {"en": {"value": "Albert Einstein"}},
+                         "claims": {"P31": claim("Q5"), "P27": claim("Q183"), "P19": claim("Q3012")}},
+                "Q5": {"labels": {"en": {"value": "human"}}, "claims": {}},
+                "Q183": {"labels": {"en": {"value": "Germany"}}}, "Q3012": {"labels": {"en": {"value": "Ulm"}}}}
+
+        def get(url, params=None):
+            calls.append(params)
+            return {"entities": {i: ents[i] for i in params["ids"].split("|") if i in ents}}
+        w._get = get
+        wd = w._wikidata("Q937")
+        self.assertEqual(wd["citizenship"], ["germany"])
+        self.assertIn("human", wd["isa"])
+        big = [c for c in calls if "Q183" in c["ids"]]
+        self.assertEqual(big[0]["props"], "labels")      # never the whole of Germany's claims
+
+
 if __name__ == "__main__":
     unittest.main()

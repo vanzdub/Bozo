@@ -103,8 +103,10 @@ def _structural(claim, res):
                     head in _words(sentences(res.get("extract", ""), 2)):
                 return "confirmed", "%s is a kind of %s" % (res["title"], head)
             if head not in _words(res.get("extract", "")):
-                kinds = ", ".join(isa[:2])
-                return "contradicted", "it says %s is %s, not %s" % (res["title"], kinds or "something else", head)
+                desc = (res.get("description") or "").strip().rstrip(".")
+                kinds = (desc[:1].lower() + desc[1:]) if desc else ", ".join(isa[:2])
+                return "contradicted", "it says %s is %s, not %s %s" % (
+                    res["title"], kinds or "something else", "an" if head[:1] in "aeiou" else "a", head)
         return None, None
     if rel == "capital":
         caps = wd.get("capital_of") or []
