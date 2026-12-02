@@ -105,6 +105,8 @@ MAX_NAME_CHARS = 24
 PER_VISITOR_PER_MINUTE = 3
 PER_VISITOR_PER_DAY = 30
 GLOBAL_LESSONS_PER_DAY = 2000
+CHAT_PER_MINUTE = 8       # chat messages (facts in chat also count as lessons)
+CHAT_PER_DAY = 200
 NEAR_DUPLICATE_JACCARD = 0.6
 
 # ------------------------------------------------------------------ research
@@ -124,6 +126,7 @@ GEMINI_MODEL_SET = bool(os.environ.get("GEMINI_MODEL"))   # if you chose one, ne
 LLM_DAILY_CAP = int(os.environ.get("BOZO_LLM_DAILY_CAP", 200))
 LLM_SPEECH_SHARE = 0.25    # at most this share of the cap goes to speech
 LLM_THOUGHT_EVERY_MIN = 45
+LLM_CHAT_SHARE = 0.35    # at most this share of the cap goes to chat replies
 LLM_REPLY_SHARE = 0.5     # chance a finished fact-check reply is reworded by the AI (still capped)
 
 # ------------------------------------------------------------------ fuel (hidden progress)

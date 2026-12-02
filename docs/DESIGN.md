@@ -524,3 +524,17 @@ With an AI key, a finished fact-check reply is reworded by the model half the
 time (`LLM_REPLY_SHARE`), inside the speech share of the daily cap. The rules
 version is kept if the call fails, the output fails the visitor-text safety
 filter, or it drops the article title. Nothing needs a key.
+
+## 19. Chat box (added 2026-12-02 at the owner's request)
+Visitors can chat with Bozo about anything (`POST /api/chat`, `robot/chat.py`).
+Chat text is untrusted data and is not stored. Each message is limited
+(`CHAT_PER_MINUTE`, `CHAT_PER_DAY`) and safety-checked like a lesson. The first
+sentence that is a checkable fact or correction ("a cat is a mammal") goes
+through `Teacher.teach`, so it meets the same rate limits, novelty, fact-check
+and fuel rules as the teach box and shows on the wall. Talk such as "you are
+funny" or "tell me something" is filtered out as not a fact. Everything else
+gets a small-talk reply: plain rules (how he is, who and where he is, an honest
+"I'm a program", things he knows that the visitor mentioned), or with an AI key a
+model reply inside its own share of the daily cap (`LLM_CHAT_SHARE`), filtered
+like visitor text, with the rules reply as fallback. The model can never add a
+memory; only the lesson pipeline does.

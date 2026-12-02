@@ -53,6 +53,8 @@ class LLM:
         if purpose == "speech":
             speech = self.store.counter_get("llm_speech", day)
             return speech < int(self.cap * config.LLM_SPEECH_SHARE)
+        if purpose == "chat":
+            return self.store.counter_get("llm_chat", day) < int(self.cap * config.LLM_CHAT_SHARE)
         return True
 
     def ask(self, prompt, purpose, day, max_tokens=60, temperature=0.2):
@@ -61,6 +63,8 @@ class LLM:
         self.store.counter_add("llm_calls", day, 1)
         if purpose == "speech":
             self.store.counter_add("llm_speech", day, 1)
+        if purpose == "chat":
+            self.store.counter_add("llm_chat", day, 1)
         try:
             text = self.transport(prompt, max_tokens, temperature)
         except Exception as e:  # network, quota, bad key, model renamed...
