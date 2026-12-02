@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import body, config, drawing, fuel, mars, questions
+from . import body, config, diary, drawing, fuel, mars, questions
 
 THOUGHTS = {
     "recharge": ["sun on the panel. mmm, volts.", "charging... slowly. very slowly.",
@@ -120,6 +120,7 @@ class Robot:
         self.llm = llm
         self.rng = rng or random.Random()
         now = now if now is not None else time.time()
+        self.catching_up = False
         self.s = store.get("state") or new_state(now)
         for k, v in new_state(now).items():   # add fields from newer versions
             self.s.setdefault(k, v)
@@ -247,10 +248,14 @@ class Robot:
             for k, v in config.PASSIVE.items():
                 s[k] = clamp(s[k] + v * (gap - detail) / 60.0)
         steps = 0
-        while t + chunk * 60 <= now:
-            t += chunk * 60
-            self._step(t, chunk)
-            steps += 1
+        self.catching_up = True
+        try:
+            while t + chunk * 60 <= now:
+                t += chunk * 60
+                self._step(t, chunk)
+                steps += 1
+        finally:
+            self.catching_up = False
         s["last_ts"] = t
         hours = gap / 3600.0
         if hours >= 1:
@@ -264,6 +269,8 @@ class Robot:
             s[k] += v * minutes
         if s["action"] == "sleep":
             s["battery"] += 0.05 * minutes   # sleeping saves most of the drain
+            if s.get("storm"):
+                s["battery"] += config.STORM_HUNKER * minutes   # deep power saving while the dust lasts
         self._weather(t, minutes)
         fx = config.ACTIONS[s["action"]]["fx"]
         if s["action"] == "recharge" and not is_daylight(t):
@@ -325,7 +332,9 @@ class Robot:
 
     def _maybe_glitch(self, t, minutes):
         s = self.s
-        if self.glitching(t) or self.rng.random() >= body.glitch_chance(s["battery"], s["wear"], minutes):
+        last = (s.get("glitch") or {}).get("until", 0)
+        if t - last < config.GLITCH_COOLDOWN_MIN * 60 or \
+                self.rng.random() >= body.glitch_chance(s["battery"], s["wear"], minutes):
             return None
         kind = self.rng.choice(body.GLITCHES)
         s["glitch"] = {"kind": kind, "until": t + self.rng.randint(*config.GLITCH_MINUTES) * 60}
@@ -437,6 +446,7 @@ class Robot:
             parts.append("forgot %d thing%s" % (lost, "s" if lost > 1 else ""))
         if d:
             parts.append("had a strange dream")
+        self.write_diary(t, lost, bool(d))
         self.store.event(t, "night", "night: " + (", ".join(parts) if parts else "a quiet night"))
         self.store.prune_events()
         s["needs_backup"] = True
@@ -477,6 +487,26 @@ class Robot:
             s[k] = clamp(s[k] + v)
         self.store.event(t, "answered", "%s answered my question: %s" % (name or "a visitor", q["text"]))
         return q
+
+    # ------------------------------------------------------------ the nightly diary
+    def write_diary(self, t, lost=0, dreamed=False):
+        s = self.s
+        since = s.get("last_diary_at") or (t - 86400)
+        evs = [e for e in self.store.events_since(since) if e["type"] != "diary"]
+        sig = mars.earth_mars(t)
+        sol = mars.sols_between(s.get("born_at", t), t) + 1
+        text = diary.compose(evs, sol, self.mood(t), round(sig["minutes"]), sig["conjunction"], lost, dreamed)
+        by_ai = False
+        if self.llm and self.llm.enabled and not self.catching_up:
+            out = self.llm.ask(diary.llm_prompt(text), "speech", day_key(t), max_tokens=160, temperature=0.8)
+            if out:
+                from .safety import check_text
+                out, _why = check_text(out, diary.MAX_CHARS)   # same filter as visitor text
+                if out:
+                    text, by_ai = out, True
+        s["last_diary_at"] = t
+        self.store.diary_add(t, sol, text, sig["minutes"], sig["conjunction"], by_ai)
+        return text
 
     # ------------------------------------------------------------ visits
     def visited(self, t, verdict=None):

@@ -57,18 +57,19 @@ ANSWER_FX = {"curiosity": -12, "loneliness": -6}   # how good an answer feels (n
 # body: wear, spare parts, self-repair, glitches (robot/body.py)
 WEAR_PER_MIN = 0.004       # about 6 points a day just from age
 WEAR_SAND_PER_MIN = 0.012  # extra while wandering the dunes
-WEAR_STORM_PER_MIN = 0.01  # extra in a dust storm (x storm strength)
+WEAR_STORM_PER_MIN = 0.002 # extra in a dust storm (x storm strength)
 REPAIRS_SLOW_WEAR = 0.15   # hidden repairs level slows wear: rate / (1 + 0.15 x level)
 WEAR_BATTERY_COST = 0.03   # extra battery per minute at wear 100
 PART_FIND_CHANCE = 0.3     # chance a finished wander turns up a spare part
 MAX_PARTS = 6
 REPAIR_FIX = 22            # wear removed by fixing something with one part
 REPAIR_FROM = 35           # he only spends a part when wear is above this
-GLITCH_BATTERY = 35        # glitches start below this battery
-GLITCH_LOW_BATTERY = 0.025 # chance per minute at battery 0
+GLITCH_BATTERY = 45        # glitches start below this battery
+GLITCH_LOW_BATTERY = 0.05  # chance per minute at battery 0
 GLITCH_WEAR = 60           # ... and above this wear
 GLITCH_WORN = 0.008        # chance per minute at wear 100
 GLITCH_MINUTES = (1, 3)
+GLITCH_COOLDOWN_MIN = 30   # at least this long between glitches
 GLITCH_EVENT_HOURS = 3     # log a glitch in the event list at most this often
 
 # what a visit does to his needs
@@ -159,7 +160,8 @@ RACKS_PAGE = 12
 DAY_CLOCK = os.environ.get("BOZO_DAY", "earth")
 MARS_LONGITUDE_EAST = float(os.environ.get("BOZO_MARS_LONGITUDE", "0"))  # where on Mars he is stranded
 CONJUNCTION_DEG = 2.0      # approx: Mars this close to the Sun (seen from Earth) = no signal
-STORM_MIN_SOLAR = 0.25     # even the worst storm lets a little light through
+STORM_HUNKER = 0.05        # in a storm, sleeping saves extra power (like rovers hunkering down)
+STORM_MIN_SOLAR = 0.3      # even the worst storm lets a little light through
 # kind: (on average every N days, lasts days (min, max), strength (min, max)); tuned for story
 STORMS = {
     "global": (1500, (30, 70), (0.8, 0.9)),

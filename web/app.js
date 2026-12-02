@@ -100,6 +100,27 @@ async function loadWall(older) {
   $("more-wall").hidden = rows.length < 20;
 }
 
+// ---------------------------------------------------------------- diary
+let diaryOldest = null;
+async function loadDiary(older) {
+  try {
+    const rows = await (await fetch("/api/diary" + (older && diaryOldest ? "?before=" + diaryOldest : ""))).json();
+    const ul = $("diary");
+    if (!older) ul.textContent = "";
+    if (!rows.length && !older) ul.appendChild(el("li", "who", "no transmissions yet. he writes one each night."));
+    rows.forEach((d) => {
+      const li = el("li");
+      li.appendChild(el("div", "who", "sol " + d.sol + " · " + ago(d.at) + " · " +
+        (d.held ? "held: the Sun is in the way" : "about " + d.minutes + " min to reach Earth")));
+      li.appendChild(el("div", "bozo", d.text));
+      ul.appendChild(li);
+    });
+    if (rows.length) diaryOldest = rows[rows.length - 1].id;
+    $("more-diary").hidden = rows.length < 10;
+  } catch (e) { /* try later */ }
+}
+$("more-diary").addEventListener("click", () => loadDiary(true));
+
 // ---------------------------------------------------------------- racks
 let rackOldest = null, rackDone = false, rackBusy = false;
 const rackList = [];
@@ -235,7 +256,8 @@ $("ask-answer").addEventListener("click", () => {
 new IntersectionObserver((ents) => { if (ents.some((x) => x.isIntersecting)) loadRacks(); })
   .observe($("rack-sentinel"));
 
-loadState(); loadWall(false);
+loadState(); loadWall(false); loadDiary(false);
+setInterval(() => loadDiary(false), 300000);
 setInterval(loadState, 15000);
 // the 3D world loads after this script; send it the state once it is listening
 setTimeout(loadState, 1500);

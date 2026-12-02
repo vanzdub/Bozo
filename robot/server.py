@@ -217,6 +217,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, app.state())
             if path == "/api/wall":
                 return self._send(200, app.wall(q.get("before") if (q.get("before") or "").isdigit() else None))
+            if path == "/api/diary":
+                b = q.get("before") or ""
+                with app.lock:
+                    rows = app.store.diary(int(b) if b.isdigit() else None)
+                return self._send(200, [{"id": d["id"], "at": d["ts"], "sol": d["sol"], "text": d["text"],
+                                         "minutes": round(d["signal_minutes"] or 0), "held": bool(d["held"])}
+                                        for d in rows])
             if path == "/api/racks":
                 b, n = q.get("before"), q.get("limit") or ""
                 return self._send(200, app.racks(b if b and b.isdigit() else None,
