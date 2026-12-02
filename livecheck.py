@@ -7,6 +7,11 @@ Teaches a fresh, throw-away Bozo a few lessons using the REAL research code
 (a temporary database, deleted afterwards; your robot.db is not touched) and
 prints what he concluded. About 15-20 small requests to Wikipedia/Wikidata,
 one at a time. Costs nothing.
+
+    python3 livecheck.py --ai
+
+Instead checks the optional Gemini key (GEMINI_API_KEY): one tiny request,
+then prints which model answered, or why Google refused. Never prints the key.
 """
 import os
 import sys
@@ -69,5 +74,27 @@ def main():
     print("%d of %d as expected." % (ok, len(LESSONS)))
 
 
+def ai_check():
+    from robot import config
+    from robot.llm import LLMError
+    if not config.GEMINI_API_KEY:
+        print("No key found. In this Terminal window run:  export GEMINI_API_KEY=\"your-key\"")
+        return
+    d = tempfile.mkdtemp()
+    llm = LLM(Store(os.path.join(d, "check.db")))
+    print("Key found (%d characters). Asking Google, model %s..." % (len(config.GEMINI_API_KEY), llm.model))
+    try:
+        text = llm._http("Reply with exactly: hello from Mars", 20, 0.0)
+        print("It works! Model %s said: %s" % (llm.model, " ".join(str(text).split())[:80]))
+        print("Start Bozo from this same window so he gets the key: python3 lostrobot.py")
+    except LLMError as e:
+        from robot.llm import _HINTS
+        print("Google said no: HTTP %s %s" % (e.code, _HINTS.get(e.code, "")))
+        if e.message:
+            print("   ", e.message)
+    except Exception as e:
+        print("Couldn't reach Google:", type(e).__name__, str(e)[:160])
+
+
 if __name__ == "__main__":
-    main()
+    ai_check() if "--ai" in sys.argv else main()

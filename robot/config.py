@@ -119,7 +119,8 @@ RESEARCH_PER_TICK = 2      # queue items handled each loop
 
 # ------------------------------------------------------------------ optional AI (Gemini)
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+GEMINI_MODEL_SET = bool(os.environ.get("GEMINI_MODEL"))   # if you chose one, never switch it
 LLM_DAILY_CAP = int(os.environ.get("BOZO_LLM_DAILY_CAP", 200))
 LLM_SPEECH_SHARE = 0.25    # at most this share of the cap goes to speech
 LLM_THOUGHT_EVERY_MIN = 45
