@@ -179,9 +179,17 @@ visitor text
   no page. Stored as hearsay, labelled, little or no credit.
 
 Rules-only checking is honest but limited: it will mark many true-but-complex
-lessons as *unclear*. That is acceptable for Phase 1 and the admin can override
-any verdict. An optional LLM-with-search step can come later behind a hard
-daily cap. **[ASK]** Q2 (scope).
+lessons as *unclear*. The admin can override any verdict.
+
+**Optional AI check (decided 2026-12-02: rules + capped AI).** When a free
+Gemini key is set (`GEMINI_API_KEY`, environment only), and the rules did not
+reach a structural verdict, Bozo sends the claim and the fetched source text to
+the model as clearly labelled JSON data and asks for one word: confirmed,
+partly, contradicted or unclear. The answer must parse exactly or it is
+ignored. It is only allowed to judge against the fetched source (no source, no
+AI call), is behind a hard daily cap shared with speech (fact-checks first), and
+falls back to the rules verdict on any failure. With no key, behaviour is
+identical to rules only. Web search stays out of scope.
 
 **Research safety.** Everything fetched is untrusted data. Only plain text
 fields are read (HTML stripped), lengths capped (summary <= 1,200 chars), the
@@ -394,7 +402,13 @@ getting home is just the next chapter.
   need ranges, memory and rack growth, forgotten memories, stock levels, lookups
   per day and cache hit rate.
 
-## 15. Open questions for the owner
+## 15. Decisions and open questions
+
+Decided 2026-12-02: fact-checking is rules + Wikipedia/Wikidata with an
+optional capped AI check (Q2). The owner was told the defaults below would be
+used unless changed: Python stdlib (Q1), English only (Q3), Earth day in the
+local time zone (Q4), repo URL as User-Agent contact (Q5), lessons shown at once
+with a "checking..." badge (Q6), purpose.py not added (Q7).
 
 - **Q1 Stack.** Keep Python (stdlib only) for Phase 1 and the later Cloud
   Functions, so the core moves unchanged? (Alternative: rewrite in
