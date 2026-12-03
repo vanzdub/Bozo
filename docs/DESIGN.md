@@ -638,3 +638,20 @@ shift, logged with its cause quoted from real events or numbers (`content → lo
 hours"`). Falling asleep, waking up and pride fading aren't logged; the same shift at most every 3 hours and
 3 an hour. The nightly diary adds the day's arc ("my day: content, then lonely, then proud.") and mentions
 gifts, found things, a new habit and a new wish.
+
+## 25. Gentle corrections and drawing what he read (added 2026-12-03 at the owner's request)
+After every fact-check he tells the teacher, kindly, what he found (`factcheck.explain`, `Teacher._gentle`):
+which words of the lesson the article backs up ("you got "city" right!"), which he couldn't find
+("I didn't see "purple" and "towers" anywhere"), and a quote of the article's first sentence ("here's what
+I read: "Paris is the capital and largest city of France.""). A lesson that doesn't check out ends with a
+kind word ("no harm done. I mix things up all the time!"). A confirmed lesson gets a short "what I read"
+note, and any details that didn't show up are named even though the main fact checked out (the verdict
+and fuel stay as before). With an AI key, the model may write the correction instead, from the fetched
+source only (fact-check share of the cap, visitor-text filter, rules otherwise). The correction is kept
+as the memory's note, so the tour and reference card repeat it.
+
+Drawings (`drawing.VERSION` 3) are now his idea of both: the lesson's things first, plus one (confirmed)
+or two (partly, unclear, didn't check out) drawable things from what he read. Parts of the lesson his
+reading doesn't back up get a small "?"; when a lesson didn't check out, the wrong part is crossed out in
+red next to what he read (dog, wolf, crossed-out horse). Contradicted lessons now get a drawing too, and
+the teach-me wall shows each lesson's drawing under his reply. Old pictures are redrawn once on start.

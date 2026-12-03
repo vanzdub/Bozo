@@ -288,3 +288,4 @@ form select { flex: 1; min-width: 0; font: inherit; color: inherit; background: 
 .arc .pill { font-size: 0.85rem; }
 .hoard { display: flex; flex-wrap: wrap; gap: 6px; }
 .hoard .pill { font-size: 0.85rem; }
+.wall-pic { display: block; width: 160px; max-width: 60%; height: auto; margin-top: 8px; border-radius: 8px; border: 1px solid var(--line); }

@@ -150,7 +150,7 @@ ROLES = {
 ROLES = {stem(k): v for k, v in ROLES.items()}
 PERSON_HINTS = {stem(w) for w in ("human", "person", "man", "woman", "born", "died")}
 
-VERSION = 2   # bump when the drawing code gets better; old pictures are redrawn once
+VERSION = 3   # bump when the drawing code gets better; old pictures are redrawn once
 
 # where a shape lives in a little scene
 SKY = {"sun", "star", "moon", "planet", "spiral", "cloud", "rain", "snow", "bolt", "bird", "rocket"}
@@ -220,6 +220,38 @@ def _things(text, facts):
             seen.add(item[1])
             result.append(item)
     return result
+
+
+def _with_reading(things, facts, verdict, kind):
+    """Mix what he was taught with what he looked up.
+
+    Parts of the lesson his reading doesn't back up get a mark ("?" when he
+    couldn't find them, a cross when the lesson didn't check out), and up to one
+    or two drawable things from what he read are added, so the picture is his
+    idea of both. Returns (things, marks, how many were added).
+    """
+    if kind == "dream" or not facts or verdict in ("uncheckable", "unverified", "pending", "dream", "belief"):
+        return things, {}, 0
+    read = set()
+    for raw in re.findall(r"[a-z]+", " ".join(facts).lower()):
+        read.add(raw)
+        read.add(_find(SHAPES, raw) or raw)
+    marks = {}
+    if verdict in ("confirmed", "partly", "unclear", "contradicted"):
+        for t in things[1:] if verdict == "confirmed" else things:   # a confirmed lesson's subject is fine
+            if t[0] and t[1] != "digits" and t[0] not in read:
+                marks[t[0]] = "x" if verdict == "contradicted" else "q"
+    have = {t[0] for t in things}
+    want = 1 if verdict == "confirmed" else 2
+    extras = []
+    for raw in re.findall(r"[a-z]+", " ".join(facts).lower()):
+        w = _find(SHAPES, raw)
+        if w and w not in GENERIC and w not in have and len(extras) < want:
+            extras.append((w, SHAPES[w], None, 1, 0.9))
+            have.add(w)
+    kept = [t for t in things if t[0] not in marks]
+    marked = [t for t in things if t[0] in marks]
+    return kept + extras + marked, marks, len(extras) + len(marked)
 
 
 def _caption(text, things):
@@ -297,11 +329,12 @@ def spec(mem_id, text, facts, verdict, skill, mood="content", kind="fact"):
                 "scene": scene if skill >= 0.15 else None, "label": _caption(text, things) if skill >= 0.1 else "",
                 "objects": objs, "scribbles": {"bright": 0, "wobbly": 0, "scribbly": 1, "messy": 3}.get(style, 0),
                 "sparkles": 3 if style == "bright" and mood == "proud" else 0}
+    things, marks, extra = _with_reading(things, facts, verdict, kind)
     if not things:
         things = [("", "blob", None, 1, 1.0)]
     # verified facts give more objects; unverified ones stay sparse
     max_objects = 1 + int(skill * 3) + (1 if style == "bright" else 0)
-    things = things[:max(1, max_objects)]
+    things = things[:min(5, max(1, max_objects) + extra)]
     wobble = round(max(0.15, 1.0 - skill * 0.7) * (1.6 if style in ("scribbly", "messy") else 1.0), 3)
     jitter = 60 if style == "dream" else (25 if style == "bright" else 40)
     shapes = [t[1] for t in things]
@@ -333,6 +366,8 @@ def spec(mem_id, text, facts, verdict, skill, mood="content", kind="fact"):
                 o["f"] = feats
             if s == "digits" and year:
                 o["txt"] = year
+            if marks.get(word):
+                o["m"] = marks[word]     # "q": he couldn't find this part; "x": what he read says otherwise
             objs.append(o)
     bg = {"bright": "#fbf3de", "wobbly": "#f6efdf", "scribbly": "#efe9dc",
           "messy": "#ece4d6", "dream": "#e9e3f3"}[style]

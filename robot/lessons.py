@@ -13,7 +13,7 @@ an instruction; it is only cleaned, compared, stored and shown escaped.
 import time
 
 from . import classify as C
-from . import config, drawing, factcheck, fuel, novelty, questions, safety, tour
+from . import config, drawing, factcheck, fuel, novelty, questions, safety, tour, voice
 from .voice import Voice
 from .engine import day_key, rack_state, strength
 from .research import ResearchUnavailable
@@ -387,6 +387,12 @@ class Teacher:
                 fuel.remove(r.s["stocks"], m["fuel"])
                 self.store.update_memory(m["id"], fuel=0)
             reply = self.say("contradicted", now, note=v["note"])
+            gentle = self._gentle(lesson["text"], cls, res, "contradicted", now)
+            if gentle:
+                reply = (reply + " " + gentle)[:MAX_REPLY]
+                self.store.update_memory(m["id"], note=gentle[:300])
+            spec = drawing.spec(m["id"], m["text"], v["facts"], "contradicted", r.skill(), r.mood(now), "puzzle")
+            self.store.update_memory(m["id"], drawing=spec)
             r.visited(now, "contradicted")
             self.store.update_lesson(lesson["id"], status="contradicted", verdict="contradicted", reply=reply)
             self.store.event(now, "confused", "confused about %s" % title)
@@ -426,6 +432,12 @@ class Teacher:
         else:
             reply = self.say("unfound", now, name, topic=topic)
         reply = self.say_more(reply, now, title if verdict != "uncheckable" else "")
+        if verdict in ("confirmed", "partly", "unclear"):
+            gentle = self._gentle(lesson["text"], cls, res, verdict, now)
+            if gentle:
+                reply = (reply + " " + gentle)[:MAX_REPLY]
+                if verdict != "confirmed":
+                    self.store.update_memory(m["id"], note=gentle[:300])
         if correction_target:
             reply = self.say("fixed_prefix") + reply
         if lesson.get("answer_to"):
@@ -439,6 +451,45 @@ class Teacher:
         self.store.update_lesson(lesson["id"], status=verdict, verdict=verdict, reply=reply)
         self.store.event(now, "learned", "%s: %s (%s)" % (
             "checked" if verdict == "confirmed" else "noted", title, STATUS_TEXT.get(verdict, verdict)))
+
+    def _gentle(self, text, cls, res, verdict, now):
+        """Tell the teacher, kindly, what checked out, what didn't, and what he actually read.
+
+        Rules by default (word matching against the fetched article, quoting its first
+        sentence). With an AI key, the model may write the correction instead, from the
+        source text only; its answer must pass the visitor-text filter, else rules.
+        """
+        x = factcheck.explain(text, cls, res)
+        if not x:
+            return ""
+        rng = self.robot.rng
+        pick = lambda key, **kw: rng.choice(voice.LINES[key]).format(**kw)
+        if verdict == "confirmed":
+            parts = []
+            if len(x["off"]) >= 2 or (x["off"] and len(x["right"]) < 2):
+                parts.append(pick("set_off", off=_and(x["off"])))   # the main fact checked out, a detail didn't
+            if x["about"] and x["about"].lower() not in text.lower():
+                parts.append(pick("set_about", title=x["title"], about=x["about"].rstrip(".")[:100]))
+            return " ".join(parts)
+        if self.llm and self.llm.enabled:
+            out = self.llm.ask(factcheck.correction_prompt(text, res, verdict), "factcheck", day_key(now),
+                               max_tokens=90, temperature=0.4)
+            if out:
+                out, _why = safety.check_text(out, 260)
+                if out:
+                    return out
+        parts = []
+        if x["right"] and verdict != "unclear":
+            parts.append(pick("set_right", right=_and(x["right"])))
+        if x["off"] and verdict != "contradicted":
+            parts.append(pick("set_off", off=_and(x["off"])))
+        if x["read"]:
+            parts.append(pick("set_read", read=x["read"]))
+        elif x["about"]:
+            parts.append(pick("set_about", title=x["title"], about=x["about"].rstrip(".")))
+        if verdict == "contradicted":
+            parts.append(rng.choice(voice.LINES["set_kind"]))
+        return " ".join(parts)
 
     def _novelty(self, topic, mid):
         """1.0 for a brand-new topic, 0.5 for a new fact about something he knows."""
@@ -544,3 +595,11 @@ def public_memory(m, now):
         "at": m.get("racked_at") or m.get("created_at"),
         "tour": tour.lines(m, now),
     }
+
+
+MAX_REPLY = 560
+
+
+def _and(words):
+    words = ["\u201c%s\u201d" % w for w in words]
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
