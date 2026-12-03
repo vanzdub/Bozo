@@ -31,14 +31,17 @@ python3 lostrobot.py
 
 Open http://localhost:8000. The terminal prints an **admin token**; open
 http://localhost:8000/admin (only works from the same computer) and paste it to
-review, hide, wipe or re-judge memories, ban a visitor, and back up or restore.
+review, hide, wipe or re-judge memories, ban a visitor, grant his wants, tell him
+news, and back up or restore. http://localhost:8000/mind shows what's on his
+mind: why he's doing what he does, what he's unsure of, wants, feels and keeps.
 Stop with Ctrl+C. When you start him again he catches up on the time he was off.
 
 Files he creates (never commit them): `robot.db` (his memory), `backups/`
 (automatic copies every 6 hours and nightly, kept 14 days), `.bozo_salt`.
 
 Optional AI check: `export GEMINI_API_KEY=...` before starting. It is used only
-to judge facts the rules can't settle (and the odd thought), capped at
+to judge facts the rules can't settle, the odd thought, and to choose between the
+moves his rules allow (the rules still decide if anything goes wrong), capped at
 `BOZO_LLM_DAILY_CAP` calls a day (default 200). Without a key he runs on rules.
 
 Mars time: by default his day and night follow your computer's clock. To live
@@ -51,6 +54,7 @@ on real Mars sols instead (24 h 39 min 35 s), start him with
 python3 -m unittest discover tests
 python3 sim.py --days 60 --visitors 15
 python3 sim.py --days 30 --scenario bots
+python3 sim.py --days 90 --ai      # a careless fake AI chooses his moves
 ```
 
 `python3 livecheck.py` checks that live Wikipedia/Wikidata lookups work on your

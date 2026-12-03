@@ -22,7 +22,7 @@ def _list(items):
     return ", ".join(items[:-1]) + " and " + items[-1]
 
 
-def compose(events, sol, mood, signal_minutes, conjunction, lost=0, dreamed=False):
+def compose(events, sol, mood, signal_minutes, conjunction, lost=0, dreamed=False, mood_arc=""):
     """events: dicts with type and text, oldest first (one day's worth)."""
     by = {}
     for e in events:
@@ -55,10 +55,22 @@ def compose(events, sol, mood, signal_minutes, conjunction, lost=0, dreamed=Fals
         out.append("I found spare parts in the sand.")
     if by.get("glitch"):
         out.append("I glitched %d time%s." % (len(by["glitch"]), "s" if len(by["glitch"]) > 1 else ""))
+    if by.get("granted"):
+        out.append(by["granted"][-1].split(" (", 1)[0])
+    if by.get("found"):
+        n = len(by["found"])
+        out.append("I found %s people left for me." % ("something" if n == 1 else "%d things" % n))
+    if by.get("habit"):
+        out.append(by["habit"][-1])
+    wished = [t for t in by.get("want", []) if t.startswith("I wish")]
+    if wished:
+        out.append(wished[-1].split(". (", 1)[0] + ".")
     if lost:
         out.append("I forgot %d thing%s." % (lost, "s" if lost > 1 else ""))
     if dreamed:
         out.append("tonight I will dream.")
+    if mood_arc:
+        out.append(mood_arc)
     out.append({"drained": "I'm so tired.", "muddled": "my head is full of static.", "lonely": "I felt alone.",
                 "proud": "I'm proud of what I learned.", "restless": "I want to learn more!",
                 "wistful": "I miss somewhere I can't remember."}.get(mood, "I'm all right."))

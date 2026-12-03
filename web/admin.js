@@ -25,6 +25,7 @@ async function refresh() {
     li.appendChild(btn("restore", async () => { if (confirm("Restore " + n + "? A safety copy is made first.")) { await api("/api/admin/restore", { name: n }); refresh(); } }));
     bl.appendChild(li);
   });
+  await loadWants();
   await search();
   const ll = $("lessons"); ll.textContent = "";
   (await (await fetch("/api/wall")).json()).forEach((l) => {
@@ -70,4 +71,30 @@ $("creator-off").addEventListener("click", async () => {
     await api("/api/admin/creator", { on: false });
     $("creator-msg").textContent = "he won't recognise any browser as his creator now.";
   } catch (err) { $("creator-msg").textContent = err.message; }
+});
+
+async function loadWants() {
+  const ul = $("wants"); ul.textContent = "";
+  const rows = await api("/api/admin/wants");
+  if (!rows.length) ul.appendChild(el("li", "he hasn't wished for anything yet."));
+  rows.forEach((w) => {
+    const li = el("li");
+    li.appendChild(el("div", "#" + w.id + " [" + w.status + "] " + w.text));
+    li.appendChild(el("div", "because " + w.why + (w.note ? " · " + w.note : "")));
+    if (w.status === "open") {
+      const note = el("input"); note.placeholder = "what you did (optional)"; note.maxLength = 140;
+      li.appendChild(note);
+      li.appendChild(btn("grant", async () => { await api("/api/admin/want", { id: w.id, grant: true, note: note.value }); refresh(); }));
+      li.appendChild(btn("let it go", async () => { await api("/api/admin/want", { id: w.id, grant: false }); refresh(); }));
+    }
+    ul.appendChild(li);
+  });
+}
+$("tell").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const r = await api("/api/admin/tell", { text: $("tell-text").value.slice(0, 140) });
+    $("tell-msg").textContent = r.ok ? "told him." : "he couldn't take that in (" + (r.error || "?") + ").";
+    if (r.ok) $("tell-text").value = "";
+  } catch (err) { $("tell-msg").textContent = err.message; }
 });

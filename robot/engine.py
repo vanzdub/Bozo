@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import body, config, diary, drawing, fuel, mars, questions, voice
+from . import body, config, diary, drawing, fuel, habits, mars, moods, planner, questions, salvage, voice, wants
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -83,6 +83,8 @@ def new_state(now):
         "question": None, "asked": [], "question_cleared_at": 0, "work": [],
         "wear": 15.0, "parts": 1, "glitch": None, "last_glitch_event": 0,
         "storm": None,
+        "why": "he just woke up and everything is new", "chosen_by": "rules", "plan": None,
+        "wants": [], "habits": [],
     }
 
 
@@ -153,6 +155,9 @@ class Robot:
         s = self.s
         m = self.store.memory(s["work"][0])
         s["action"], s["streak"], s["working"] = "sort_racks", 0, True
+        s["why"], s["chosen_by"] = "a lesson arrived on his terminal", "rules"
+        if is_night(now):
+            wants.notice(self, "lamp", now, "I worked on lessons in the dark")
         s["left"] = self.rng.randint(*config.WORK_MINUTES)
         s["topic"] = (m or {}).get("topic") or s.get("topic", "")
         s["thought"] = self._thought("work", now)
@@ -162,13 +167,9 @@ class Robot:
         return [(mid, i) for i, mid in enumerate(self.s.get("work") or [])]
 
     # ------------------------------------------------------------ choosing
-    def choose(self, now):
+    def base_scores(self, now):
+        """The rules' scores for every action (no random whims). Returns (scores, info)."""
         s = self.s
-        s["working"] = False
-        if s.get("work") and s["battery"] >= config.WORK_MIN_BATTERY:
-            self._start_work(now)
-            s["action_counts"]["sort_racks"] = s["action_counts"].get("sort_racks", 0) + 1
-            return
         b, cu, co, lo = s["battery"], s["curiosity"], s["confusion"], s["loneliness"]
         night, day = is_night(now), is_daylight(now)
         inbox = self.store.count_memories(
@@ -193,14 +194,37 @@ class Robot:
             for k in scores:
                 if k not in ("recharge", "sleep"):
                     scores[k] -= 1.5
-        for k in scores:
-            scores[k] += self.rng.uniform(-0.1, 0.3)            # passing whims
+        habit = None
+        for a in habits.current(s, hour(now)):     # habits pull a little at their time of day
+            if scores.get(a, -9) > -1:
+                scores[a] += config.HABIT_BONUS
+                habit = a
         scores[s["action"]] -= 0.35 * (s["streak"] + 1)         # repetition bores him
         if night and s["action"] == "sleep" and b > 15:
             scores["sleep"] += 0.35 * (s["streak"] + 1)        # but sleep runs through the night
-        pick = max(scores, key=lambda a: scores[a])
+        return scores, {"night": night, "inbox": inbox, "queue": queue, "habit": habit}
+
+    def choose(self, now):
+        s = self.s
+        s["working"] = False
+        if s.get("work") and s["battery"] >= config.WORK_MIN_BATTERY:
+            self._start_work(now)
+            s["action_counts"]["sort_racks"] = s["action_counts"].get("sort_racks", 0) + 1
+            return
+        scores, info = self.base_scores(now)
+        planned = planner.next_planned(self, planner.menu(scores), now)
+        if planned:      # the AI picked this from the rules' menu, and the world still allows it
+            pick, why, by = planned[0], planned[1], "AI"
+        else:
+            for k in scores:
+                scores[k] += self.rng.uniform(-0.1, 0.3)            # passing whims
+            pick = max(scores, key=lambda a: scores[a])
+            why, by = planner.rule_why(self, pick, now, info), "rules"
         s["streak"] = s["streak"] + 1 if pick == s["action"] else 0
         s["action"] = pick
+        s["why"], s["chosen_by"] = why, by
+        if by == "AI":
+            s["ai_picks"] = s.get("ai_picks", 0) + 1
         lo_, hi_ = config.ACTIONS[pick]["dur"]
         s["left"] = self.rng.randint(lo_, hi_)
         s["topic"] = self._pick_topic()
@@ -208,6 +232,12 @@ class Robot:
         s["action_counts"][pick] = s["action_counts"].get(pick, 0) + 1
         if pick in ("ponder", "watch_sky", "wander", "research"):
             self.maybe_ask(now)
+
+    def maybe_plan(self, now):
+        """With an AI key: shortly before his next choice, let the model pick from the rules' menu."""
+        if planner.wants_plan(self, now):
+            return planner.make_plan(self, now)
+        return None
 
     def _pick_topic(self):
         rows = self.store.memories("forgotten_at IS NULL AND hidden=0 AND kind != 'puzzle' AND superseded_by IS NULL",
@@ -301,6 +331,9 @@ class Robot:
         for k in config.NEEDS:
             s[k] = clamp(s[k])
         self._maybe_glitch(t, minutes)
+        habits.observe(s, t, s["action"], minutes, hour(t))
+        moods.track(self, t)
+        wants.check(self, t)
         s["left"] -= minutes
         s["minutes"] += minutes
         if s["left"] <= 0:
@@ -326,14 +359,19 @@ class Robot:
                 s["storm"] = {"kind": kind, "strength": round(strength, 2), "since": t, "until": t + dur * 60}
                 s["storms"] = s.get("storms", 0) + 1
                 self.store.event(t, "storm", "a %s dust storm is coming. my solar panel will be weak." % kind)
+                if kind != "local":
+                    wants.notice(self, "panel_cover", t, "a %s dust storm covered my solar panel on sol %d" % (
+                        kind, mars.sols_between(s.get("born_at", t), t) + 1))
 
     def _call_earth(self, t):
         """He sends a hello toward Earth. It takes minutes to get there; nobody answers (yet)."""
         sig = mars.earth_mars(t)
         if sig["conjunction"]:
             text = "tried to call Earth, but the Sun is in the way."
+            wants.notice(self, "radio", t, "the Sun got between me and Earth and my radio couldn't get through")
         elif self.storm_strength(t) > 0.6:
             text = "tried to find Earth in the sky, but the dust is too thick."
+            wants.notice(self, "telescope", t, "the dust was too thick to see Earth")
         else:
             text = "sent a hello toward Earth. it takes about %d minutes to get there." % round(sig["minutes"])
         self.s["calls"] = self.s.get("calls", 0) + 1
@@ -371,6 +409,7 @@ class Robot:
             self.store.event(t, "repair", "fixed %s with a spare part" % self.rng.choice(body.FIXES))
         if a == "watch_sky":
             self._call_earth(t)
+        salvage.find(self, a, t)
         if a == "sort_racks" and s.get("working") and s.get("work"):
             mid = s["work"].pop(0)
             m = self.store.memory(mid)
@@ -464,6 +503,12 @@ class Robot:
             parts.append("forgot %d thing%s" % (lost, "s" if lost > 1 else ""))
         if d:
             parts.append("had a strange dream")
+        learned, dropped = habits.review(s, t)
+        for line in learned:
+            self.store.event(t, "habit", "I noticed something about myself: I " + line + ".")
+        for line in dropped:
+            self.store.event(t, "habit", "I don't really " + line.replace("usually ", "", 1) + " any more.")
+        wants.review(self, t)
         self.write_diary(t, lost, bool(d))
         self.store.event(t, "night", "night: " + (", ".join(parts) if parts else "a quiet night"))
         self.store.prune_events()
@@ -481,6 +526,7 @@ class Robot:
             return None
         if q:   # unanswered: he may come back to it later
             s["asked"] = (s.get("asked") or [])[-30:] + [q["topic"]]
+            wants.notice(self, "book", t, 'nobody could tell me "%s"' % q["text"][:80], topic=q["topic"][:40])
         new["at"] = t
         s["question"] = new
         self.store.event(t, "wonder", "wondered: " + new["text"])
@@ -513,7 +559,8 @@ class Robot:
         evs = [e for e in self.store.events_since(since) if e["type"] != "diary"]
         sig = mars.earth_mars(t)
         sol = mars.sols_between(s.get("born_at", t), t) + 1
-        text = diary.compose(evs, sol, self.mood(t), round(sig["minutes"]), sig["conjunction"], lost, dreamed)
+        arc = moods.arc_line(moods.arc([e for e in evs if e["type"] == "mood"]))
+        text = diary.compose(evs, sol, self.mood(t), round(sig["minutes"]), sig["conjunction"], lost, dreamed, arc)
         by_ai = False
         if self.llm and self.llm.enabled and not self.catching_up:
             out = self.llm.ask(diary.llm_prompt(text), "speech", day_key(t), max_tokens=160, temperature=0.8)
@@ -534,6 +581,8 @@ class Robot:
         for k, v in config.VERDICT_FX.get(verdict or "", {}).items():
             s[k] = clamp(s[k] + v)
         s["last_visit_at"] = t
+        if verdict == "contradicted":
+            wants.notice(self, "dictionary", t, "someone taught me something that didn't check out")
         if verdict == "confirmed":
             s["last_proud_at"] = t
 

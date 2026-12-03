@@ -177,3 +177,40 @@ STORMS = {
     "regional": (120, (6, 18), (0.5, 0.7)),
     "local": (18, (1, 3), (0.25, 0.45)),
 }
+
+# ------------------------------------------------------------------ his mind (added 2026-12-03, Pino-inspired ideas)
+# Wants (robot/wants.py): things he asks for, each caused by something real that happened.
+MAX_OPEN_WANTS = 5
+WANT_LET_GO_DAYS = 30      # an open want nobody granted: he lets it go after this long
+WANT_AGAIN_DAYS = 30       # after letting go he may wish for the same thing again after this long
+GRANT_FX = {"loneliness": -15, "curiosity": -5}   # being given something he wanted (no fuel)
+
+# Habits (robot/habits.py): learned from repetition, plain rules.
+HABIT_MIN_MINUTES = 20     # minutes of an action in one time slot that count as "did it that day"
+HABIT_DAYS = 6             # ... on this many days ...
+HABIT_WINDOW_DAYS = 14     # ... within this many days = a habit
+HABIT_FORGET_DAYS = 21     # no evidence for this long = he lets the habit go
+MAX_HABITS = 6
+HABIT_BONUS = 0.12         # small pull toward the habit at its time of day
+
+# Salvage (robot/salvage.py): small objects visitors leave for him to find.
+SALVAGE_PER_VISITOR_PER_DAY = 3
+SALVAGE_PER_DAY = 300
+SALVAGE_MAX_WAITING = 60   # objects lying around unfound at once
+SALVAGE_FIND_CHANCE = 0.5  # chance a finished action at that place turns one up
+SALVAGE_LOST_DAYS = 30     # unfound this long: the sand covers it
+HOARD_MAX = 20
+SALVAGE_FIND_FX = {"loneliness": -4, "curiosity": -3}
+
+# Mood shifts (robot/moods.py)
+MOOD_HOLD_MIN = 10         # a new mood must last this long to count as a shift
+MOOD_EVENTS_PER_HOUR = 3   # log at most this many shifts an hour
+
+# AI action choice (robot/planner.py). Rules offer a menu; the AI may pick 1-3 moves from it.
+MENU_MARGIN = 0.5          # the menu holds actions scoring within this much of the best rule score
+MENU_SIZE = 4
+PLAN_MAX_MOVES = 3
+PLAN_EXPIRES_MIN = 180     # an unused plan goes stale
+PLAN_AHEAD_MIN = 3         # ask for a plan when his current action has this many minutes left
+LLM_ACT_EVERY_MIN = 20     # at most one action-choice call this often
+LLM_ACT_SHARE = 0.3        # at most this share of the daily cap goes to choosing actions

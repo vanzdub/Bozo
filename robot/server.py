@@ -14,7 +14,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import body, config, engine, fuel, mars, safety
+from . import body, config, engine, fuel, mars, moods, planner, safety, salvage, wants
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
 from .chat import Chat
@@ -27,7 +27,10 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/draw.js": ("draw.js", "text/javascript"), "/style.css": ("style.css", "text/css"),
           "/admin": ("admin.html", "text/html"), "/admin.js": ("admin.js", "text/javascript"),
           "/world.js": ("world.js", "text/javascript"),
+          "/mind": ("mind.html", "text/html"), "/mind.js": ("mind.js", "text/javascript"),
           "/vendor/three.module.min.js": ("vendor/three.module.min.js", "text/javascript")}
+AI_NOTE = (" and, when enabled, a language model for some sentences and for choosing between "
+           "moves the rules allow")
 HONESTY = ("Bozo is a computer program: a rules engine plus memory%s. He is not conscious. "
            "The stranded-robot story is fiction. Facts are checked against Wikipedia and Wikidata.")
 
@@ -68,6 +71,7 @@ class App:
             self.robot.maybe_ask_idle(now)
             self.teacher.process_queue(now)
             self.robot.maybe_llm_thought(now)
+            self.robot.maybe_plan(now)
             if self.robot.s.get("needs_backup") or now - self.last_backup > 6 * 3600:
                 try:
                     make_backup(self.store, config.BACKUP_DIR, now)
@@ -107,9 +111,53 @@ class App:
                          "glitch": r.glitching(now) or ""},
                 "events": [{"t": e["ts"], "text": e["text"]} for e in ev],
                 "work": self.work_view(),
+                "why": s.get("why", ""), "chosen_by": s.get("chosen_by", "rules"),
+                "place": planner.PLACES.get(s["action"], ""),
+                "hoard": salvage.hoard(self.store),
                 "brain": "rules + AI" if self.llm.enabled else "rules",
-                "honesty": HONESTY % (" and, when enabled, a language model for some sentences" if self.llm.enabled else ""),
+                "honesty": HONESTY % (AI_NOTE if self.llm.enabled else ""),
                 "now": now,
+            }
+
+    def mind(self, now=None):
+        """The public 'his mind' page: what he's doing and why, what he wonders, wants and feels."""
+        now = now or time.time()
+        with self.lock:
+            r, s = self.robot, self.robot.s
+            plan = s.get("plan") or {}
+            unsure = []
+            for m in self.store.memories(
+                    "forgotten_at IS NULL AND hidden=0 AND superseded_by IS NULL AND "
+                    "(kind='belief' OR verdict IN ('partly','unclear','unverified'))", order="id DESC", limit=6):
+                c = m.get("confidence") or 0
+                unsure.append({"text": m["text"], "topic": m["topic"], "by": m.get("teacher_name") or "a visitor",
+                               "how_sure": "just my own guess" if m["kind"] == "belief" else
+                               "not sure at all" if c < 0.3 else "not quite sure" if c < 0.7 else "fairly sure",
+                               "why": m.get("note") or ""})
+            puzzles = [{"text": m["text"], "topic": m["topic"]} for m in self.store.memories(
+                "kind='puzzle' AND forgotten_at IS NULL AND hidden=0", order="id DESC", limit=4)]
+            today = engine.day_key(now)
+            day_start = now - 86400
+            shifts = [{"at": e["ts"], "text": e["text"]} for e in self.store.events_of("mood", now - 7 * 86400, 12)]
+            arc = moods.arc(sorted([e for e in self.store.events_of("mood", day_start, 30)], key=lambda e: e["id"]))
+            return {
+                "now": now, "mood": r.mood(now), "action": s["action"],
+                "place": planner.PLACES.get(s["action"], ""), "verb": planner.VERBS.get(s["action"], s["action"]),
+                "why": s.get("why", ""), "chosen_by": s.get("chosen_by", "rules"),
+                "plan": [planner.VERBS.get(a, a) for a in plan.get("moves") or []],
+                "question": (s.get("question") or {}).get("text", ""),
+                "unsure": unsure, "puzzles": puzzles,
+                "wants": wants.public(s),
+                "habits": [{"line": h["line"], "since": h["since"]} for h in s.get("habits") or []],
+                "who": ["an old entertainment robot, built to sing and tell jokes for people",
+                        "stranded on Mars, far from his people on Earth",
+                        "learning about Earth from whoever visits"],
+                "mood_today": arc, "mood_line": moods.arc_line(arc), "shifts": shifts,
+                "told": [{"at": e["ts"], "text": e["text"]} for e in self.store.events_of("told", now - 30 * 86400, 5)],
+                "salvage": salvage.public(self.store, now),
+                "brain": "rules + AI" if self.llm.enabled else "rules",
+                "honesty": HONESTY % (AI_NOTE if self.llm.enabled else ""),
+                "day": today,
             }
 
     def work_view(self):
@@ -278,6 +326,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, [{"id": d["id"], "at": d["ts"], "sol": d["sol"], "text": d["text"],
                                          "minutes": round(d["signal_minutes"] or 0), "held": bool(d["held"])}
                                         for d in rows])
+            if path == "/api/mind":
+                return self._send(200, app.mind())
+            if path == "/api/salvage":
+                with app.lock:
+                    return self._send(200, salvage.public(app.store, time.time()))
             if path == "/api/table":
                 with app.lock:
                     return self._send(200, app.table())
@@ -329,6 +382,17 @@ class Handler(BaseHTTPRequestHandler):
                         res["badge"] = STATUS_TEXT.get(res.get("status"), res.get("status"))
                     app.robot.save()
                 return self._send(200, res)
+            if path == "/api/leave":
+                from .safety import contributor_hash
+                who = contributor_hash(app.salt, self._client_ip(), self.headers.get("User-Agent", ""))
+                if app.store.is_banned(who):
+                    return self._send(200, {"ok": False, "message": "thank you!"})
+                now = time.time()
+                name = safety.check_name(body.get("name") if isinstance(body.get("name"), str) else "")
+                with app.lock:
+                    ok, msg = salvage.leave(app.store, str(body.get("kind", ""))[:20], str(body.get("place", ""))[:20],
+                                            who, name, now, day_key(now))
+                return self._send(200, {"ok": ok, "message": msg})
             if path.startswith("/api/admin/"):
                 if not self._is_admin():
                     return self._send(403, {"error": "admin only"})
@@ -356,7 +420,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, out)
         if path == "/api/admin/stats":
             day = day_key(now)
-            names = ["lookups", "cache_hits", "cache_misses", "llm_calls", "llm_speech", "llm_chat", "fuel"] + \
+            names = ["lookups", "cache_hits", "cache_misses", "llm_calls", "llm_speech", "llm_chat", "llm_act", "fuel"] + \
                 ["rejected_" + r for r in ("too_long", "too_short", "blocked_word", "instructions", "link",
                                            "personal_data", "gibberish", "slow_down", "daily_limit", "global_limit")]
             with app.lock:
@@ -366,7 +430,11 @@ class Handler(BaseHTTPRequestHandler):
                     "queue": app.store.queue_len(), "active_racks": app.robot.active_count(),
                     "memories": app.store.count_memories(), "teachers_today": app.store.distinct_contributors(day),
                     "needs": {k: round(app.robot.s[k], 1) for k in config.NEEDS},
+                    "ai_actions": {k: app.robot.s.get(k, 0) for k in ("plans_made", "plans_failed", "ai_picks", "moves_refused")},
                 })
+        if path == "/api/admin/wants":
+            with app.lock:
+                return self._send(200, wants.public(app.robot.s))
         if path == "/api/admin/backups":
             files = sorted(f for f in os.listdir(config.BACKUP_DIR) if f.endswith(".db")) \
                 if os.path.isdir(config.BACKUP_DIR) else []
@@ -410,6 +478,22 @@ class Handler(BaseHTTPRequestHandler):
                 app.store.admin_log(now, "creator_off", 0)
                 return self._send(200, {"ok": True}, headers=[(
                     "Set-Cookie", "bozo_creator=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict")])
+            if path == "/api/admin/want" and isinstance(mid, int):
+                note = safety.check_text(body.get("note") or "", 140)[0] or "" if body.get("note") else ""
+                w = wants.grant(app.robot, mid, now, note) if body.get("grant", True) else wants.let_go(app.robot, mid, now)
+                app.store.admin_log(now, "want_grant" if body.get("grant", True) else "want_drop", mid)
+                app.robot.save()
+                return self._send(200, {"ok": bool(w)})
+            if path == "/api/admin/tell":
+                text, why = safety.check_text(body.get("text") or "", 140)
+                if not text:
+                    return self._send(400, {"ok": False, "error": why or "empty"})
+                app.store.event(now, "told", "my creator told me: " + text)
+                app.robot.s["thought"] = ("my creator says: " + text)[:160]
+                app.robot.visited(now)
+                app.store.admin_log(now, "tell", text[:60])
+                app.robot.save()
+                return self._send(200, {"ok": True})
             if path == "/api/admin/backup":
                 return self._send(200, {"ok": True, "name": make_backup(app.store, config.BACKUP_DIR, now)})
             if path == "/api/admin/restore":

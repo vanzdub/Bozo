@@ -24,6 +24,7 @@
   </div>
   <nav class="jump" aria-label="Sections">
     <a href="#teach-sec">Teach</a><a href="#wall-sec">Wall</a><a href="#warehouse-sec">Warehouse</a>
+    <a href="#leave-sec">Leave something</a><a href="/mind">His mind</a>
     <a href="#earth-sec">Transmissions</a><a href="#lately-sec">Lately</a>
   </nav>
 </header>
@@ -44,6 +45,7 @@
       <p class="keys">WASD / arrows to walk · drag to look · shift to run</p>
     </div>
     <div class="bubble" id="thought" aria-live="polite">...</div>
+    <p id="why" class="why"></p>
     <div id="workbar" class="workbar" hidden aria-live="polite">
       <span class="dot" aria-hidden="true"></span>
       <span id="work-now"></span>
@@ -100,6 +102,24 @@
       </div>
       <p class="hint">Chat isn't saved. If you mention a fact ("a cat is a mammal"), he checks it like a lesson and may remember it.</p>
     </form>
+    </div>
+  </section>
+
+  <section class="teach" id="leave-sec">
+    <div class="card">
+    <h2>Leave him something</h2>
+    <p class="hint">Put a small thing somewhere around his base. He'll come across it in his own time, maybe hours later, and decide whether it goes on his shelf.</p>
+    <form id="leave">
+      <div class="row">
+        <label for="leave-kind" class="visually-hidden">What to leave</label>
+        <select id="leave-kind"></select>
+        <label for="leave-place" class="visually-hidden">Where to leave it</label>
+        <select id="leave-place"></select>
+      </div>
+      <div class="row"><button type="submit">Leave it</button></div>
+      <p id="leave-msg" class="reply" aria-live="polite"></p>
+    </form>
+    <ul id="left-list" class="left-list"></ul>
     </div>
   </section>
 

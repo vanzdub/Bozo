@@ -266,3 +266,25 @@ footer { border-top: 1px solid var(--line); padding-top: 14px; }
   main > .log h2 { margin-top: 22px; }
   main { padding-top: 22px; }
 }
+
+/* ---------------- why he's doing it, leaving things, his mind (2026-12-03) */
+.why { margin: 6px 4px 0; color: var(--muted); font-size: 0.9rem; }
+.why .by-ai { font-size: 0.75rem; border: 1px solid var(--soft); color: var(--soft); border-radius: 999px; padding: 0 6px; margin-left: 6px; }
+form select { flex: 1; min-width: 0; font: inherit; color: inherit; background: var(--card);
+  border: 2px solid var(--line); border-radius: 12px; padding: 9px 10px; }
+.left-list { list-style: none; padding: 0; margin: 8px 0 0; font-size: 0.85rem; color: var(--muted); }
+.left-list li { padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.mind main { display: block; max-width: 900px; }
+.mind-grid { display: grid; gap: 14px; }
+@media (min-width: 800px) { .mind-grid { grid-template-columns: 1fr 1fr; } }
+.mind .card { margin-top: 14px; }
+.mind .card ul { padding-left: 18px; margin: 6px 0; }
+.mind .card li { margin: 4px 0; }
+.mind .muted { color: var(--muted); font-size: 0.88rem; }
+.mind .now { font-size: 1.1rem; }
+.want-open { font-weight: 600; }
+.want-done { color: var(--muted); }
+.arc { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.arc .pill { font-size: 0.85rem; }
+.hoard { display: flex; flex-wrap: wrap; gap: 6px; }
+.hoard .pill { font-size: 0.85rem; }
