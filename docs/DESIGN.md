@@ -443,6 +443,14 @@ antenna height, panel patches, bolts on his body, console lights. Inside the
 warehouse the racks hold his drawings; look at one to read it. The look is an
 original design.
 
+His body is a glTF model (`web/models/bozo.glb`, about 200 KB) made from code
+by `tools/bozo_model.py` in Blender (added 2026-12-03): a worn old entertainer
+on treads, with marquee bulbs on his collar (one burnt out), a faded bow tie,
+rust patches, a riveted repair plate and a snapped second antenna. It is loaded
+with three.js's GLTFLoader (vendored, r160). Named nodes keep the animation and
+the state effects (eye colour, battery bar, bulb, glitches, bolts, carried
+paper). The block robot stays in `world.js` as the fallback.
+
 ## 17. Feeling more alive (added 2026-12-02 at the owner's request)
 
 Built from phases 3 to 5, all on plain rules, all working with no key. Nothing

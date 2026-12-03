@@ -64,6 +64,24 @@ computer (a throw-away database; about 20 small requests).
 
 The 3D world uses three.js (MIT licence), saved in `web/vendor/` so nothing needs installing.
 
+### Bozo's 3D body
+
+Bozo's body in the 3D world is `web/models/bozo.glb`, built by a Blender script
+from plain shapes (no images). To rebuild it, and watch him take shape piece by
+piece in the Blender window:
+
+```
+/Applications/Blender.app/Contents/MacOS/Blender --factory-startup --python tools/bozo_model.py -- web/models/bozo.glb --watch
+```
+
+Leave out `--watch` and add `--background` to build it in a few seconds without a window.
+If the model is missing or fails to load, the page shows the old block robot.
+`?model=off` on the page shows the block robot; `?model=name` loads
+`web/models/name.glb` instead, so another model (for example one from Meshy) can be
+dropped into `web/models/` and tried without code changes. A model with nodes named
+`Head`, `Arm_R`, `Arm_L`, `Eye_R`, `Eye_L`, `Bulb` and `Chest` gets the full
+animation; any other model is sized to his height and moves as one piece.
+
 ## Legacy prototype
 
 `bozo.py` is the earlier kiwi / Town Artist prototype. It still runs:
