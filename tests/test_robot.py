@@ -548,6 +548,33 @@ class Creator(unittest.TestCase):
             srv.shutdown()
 
 
+class ModelFiles(unittest.TestCase):
+    def test_3d_model_is_served_only_from_web_models(self):
+        import threading, urllib.error, urllib.request
+        from http.server import ThreadingHTTPServer
+        from robot.server import App, Handler
+        Handler.app = App(os.path.join(tempfile.mkdtemp(), "t.db"), researcher=FakeResearcher(PAGES), llm=LLM(None, key=""))
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = "http://127.0.0.1:%d" % srv.server_address[1]
+
+        def status(path):
+            try:
+                with urllib.request.urlopen(base + path) as r:
+                    return r.status, r.read(4), r.headers["Content-Type"]
+            except urllib.error.HTTPError as e:
+                return e.code, b"", ""
+        try:
+            code, magic, ctype = status("/models/bozo.glb")
+            self.assertEqual((code, magic), (200, b"glTF"))
+            self.assertTrue(ctype.startswith("model/gltf-binary"))
+            self.assertEqual(status("/vendor/GLTFLoader.js")[0], 200)
+            for bad in ("/models/missing.glb", "/models/../robot.db", "/models/%2e%2e/x.glb", "/models/Bozo.GLB"):
+                self.assertEqual(status(bad)[0], 404, bad)
+        finally:
+            srv.shutdown()
+
+
 class SortingTable(unittest.TestCase):
     def test_new_lessons_show_on_the_table_until_sorted(self):
         from robot.server import App

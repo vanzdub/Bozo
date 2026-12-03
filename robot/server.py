@@ -28,7 +28,10 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/admin": ("admin.html", "text/html"), "/admin.js": ("admin.js", "text/javascript"),
           "/world.js": ("world.js", "text/javascript"),
           "/mind": ("mind.html", "text/html"), "/mind.js": ("mind.js", "text/javascript"),
-          "/vendor/three.module.min.js": ("vendor/three.module.min.js", "text/javascript")}
+          "/vendor/three.module.min.js": ("vendor/three.module.min.js", "text/javascript"),
+          "/vendor/GLTFLoader.js": ("vendor/GLTFLoader.js", "text/javascript"),
+          "/vendor/BufferGeometryUtils.js": ("vendor/BufferGeometryUtils.js", "text/javascript")}
+MODEL_PATH = re.compile(r"^/models/([a-z0-9_-]{1,40})\.glb$")   # Bozo's 3D body, from web/models/
 AI_NOTE = (" and, when enabled, a language model for some sentences and for choosing between "
            "moves the rules allow")
 HONESTY = ("Bozo is a computer program: a rules engine plus memory%s. He is not conscious. "
@@ -251,8 +254,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy",
-                         "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
-                         "connect-src 'self'; frame-ancestors 'none'")
+                         "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; "
+                         "connect-src 'self' blob:; frame-ancestors 'none'")
         self.send_header("Cache-Control", "no-store")
         for k, v in headers:
             self.send_header(k, v)
@@ -312,6 +315,13 @@ class Handler(BaseHTTPRequestHandler):
                 name, ctype = STATIC[path]
                 with open(os.path.join(WEB, name), "rb") as f:
                     return self._send(200, f.read(), ctype)
+            m = MODEL_PATH.match(path)
+            if m:
+                fp = os.path.join(WEB, "models", m.group(1) + ".glb")
+                if not os.path.isfile(fp):
+                    return self._send(404, {"error": "not found"})
+                with open(fp, "rb") as f:
+                    return self._send(200, f.read(), "model/gltf-binary")
             q = self._query()
             if path == "/api/state":
                 st = app.state()
