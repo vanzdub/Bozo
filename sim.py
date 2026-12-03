@@ -10,7 +10,7 @@ progress levels, lookups per day and cache hit rate.
 import argparse, collections, os, random, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import json
-from robot import config, fuel, salvage
+from robot import beliefs, config, fuel, salvage
 from robot.llm import LLM
 from robot.engine import Robot, day_key
 from robot.lessons import Teacher
@@ -50,9 +50,9 @@ def fake_ai(rng):
     return answer
 
 
-def run(days, visitors, scenario, seed=1, ai=False):
+def run(days, visitors, scenario, seed=1, ai=False, db=None):
     rng = random.Random(seed)
-    st = Store(os.path.join(tempfile.mkdtemp(), "sim.db"))
+    st = Store(db or os.path.join(tempfile.mkdtemp(), "sim.db"))
     t0 = time.mktime((2027, 1, 1, 0, 0, 0, 0, 0, -1))
     llm = LLM(st, key="fake", cap=config.LLM_DAILY_CAP, transport=fake_ai(random.Random(seed + 7))) if ai else None
     r = Robot(st, llm=llm, rng=random.Random(seed), now=t0)
@@ -63,6 +63,7 @@ def run(days, visitors, scenario, seed=1, ai=False):
     lo = {k: 100 for k in config.NEEDS}; hi = {k: 0 for k in config.NEEDS}
     monthly = []
     wears = []
+    bel_lo, bel_hi = {}, {}
     t = t0
     known_topics = 0
     for d in range(days):
@@ -113,6 +114,8 @@ def run(days, visitors, scenario, seed=1, ai=False):
                 lo[k] = min(lo.get(k, 100), r.s[k]); hi[k] = max(hi.get(k, 0), r.s[k])
             wears.append(r.s["wear"])
         r.s["last_ts"] = t
+        for k, b in (r.s.get("beliefs") or {}).items():
+            bel_lo[k] = min(bel_lo.get(k, 1), b["sure"]); bel_hi[k] = max(bel_hi.get(k, 0), b["sure"])
         if (d + 1) % 30 == 0 or d == days - 1:
             monthly.append((d + 1, r.active_count(), st.count_memories(), st.count_memories("forgotten_at IS NOT NULL"),
                             {k: round(v, 2) for k, v in fuel.levels(r.s["stocks"]).items()}))
@@ -135,6 +138,8 @@ def run(days, visitors, scenario, seed=1, ai=False):
                 hoard=len(salvage.hoard(st)), mood_shifts=s.get("mood_shifts", 0),
                 ai=dict(plans=s.get("plans_made", 0), failed=s.get("plans_failed", 0), picks=s.get("ai_picks", 0),
                         refused=s.get("moves_refused", 0), calls=sum(row["value"] for row in st.q("select value from counters where name='llm_act'"))))
+    mind["beliefs"] = [(b["key"], b["sure"], b["words"], bel_lo.get(b["key"], 0.5), bel_hi.get(b["key"], 0.5))
+                       for b in beliefs.public(s)]
     pages = [st.counter_get("browse_pages", k) for k in days_keys]
     mind["reading"] = dict(pages=st.count_readings(), reminded=st.count_readings("reminded IS NOT NULL"),
                            clicked=st.count_readings("came_from != ''"), sessions=s.get("browse_seq", 0),
@@ -143,8 +148,8 @@ def run(days, visitors, scenario, seed=1, ai=False):
                 fuel_by=fuel_by, lessons=st.count_memories(), rejected=st.q("select name, sum(value) v from counters where name like 'rejected_%' group by name"))
 
 
-def report(days, visitors, scenario, ai=False):
-    out = run(days, visitors, scenario, ai=ai)
+def report(days, visitors, scenario, ai=False, db=None):
+    out = run(days, visitors, scenario, ai=ai, db=db)
     tot = sum(out["acts"].values())
     lines = ["Simulation: %d days, ~%d visitors/day, scenario=%s" % (days, visitors, scenario), "", "Action mix:"]
     lines += ["  %-11s %5.1f %%" % (a, 100 * n / tot) for a, n in out["acts"].most_common()]
@@ -168,6 +173,8 @@ def report(days, visitors, scenario, ai=False):
     lines += ["", "His mind: %d mood shifts (%.1f/day); habits now: %s" % (mi["mood_shifts"], mi["mood_shifts"] / days, "; ".join(mi["habits"]) or "none"),
               "Wants: %s; kinds: %s" % (dict(mi["wants"]), dict(mi["want_kinds"])),
               "Salvage: %s; on his shelf: %d" % (dict(mi["salvage"]), mi["hoard"])]
+    lines += ["Beliefs (now, range): " + "; ".join("%s %.2f %s (%.2f-%.2f)" % b for b in mi["beliefs"])
+              + "; %d changes of mind" % b["events"].get("belief", 0)]
     rd = mi["reading"]
     lines += ["His computer: %d sessions, %d pages read (%.1f/day, max %d in a day, cap %d), %d by clicking a link, "
               "%d reminded him of a lesson" % (rd["sessions"], rd["pages"], rd["pages"] / days, rd["max_day"],
@@ -186,5 +193,6 @@ if __name__ == "__main__":
     ap.add_argument("--visitors", type=int, default=15)
     ap.add_argument("--scenario", default="normal", choices=["normal", "bots"])
     ap.add_argument("--ai", action="store_true", help="let a careless fake model choose actions from the menu")
+    ap.add_argument("--keep-db", default=None, help="save the simulated Bozo to this file (to look at with devserver.py)")
     a = ap.parse_args()
-    print(report(a.days, a.visitors, a.scenario, a.ai))
+    print(report(a.days, a.visitors, a.scenario, a.ai, a.keep_db))

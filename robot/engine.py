@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import body, computer, config, diary, drawing, fuel, habits, mars, moods, planner, questions, salvage, voice, wants
+from . import beliefs, body, computer, config, diary, drawing, fuel, habits, mars, moods, planner, questions, salvage, voice, wants
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -85,6 +85,7 @@ def new_state(now):
         "storm": None,
         "why": "he just woke up and everything is new", "chosen_by": "rules", "plan": None,
         "wants": [], "habits": [],
+        "beliefs": beliefs.fresh(), "storm_starts": [],
     }
 
 
@@ -368,6 +369,7 @@ class Robot:
                 kind, strength, dur = new
                 s["storm"] = {"kind": kind, "strength": round(strength, 2), "since": t, "until": t + dur * 60}
                 s["storms"] = s.get("storms", 0) + 1
+                s["storm_starts"] = (s.get("storm_starts") or [])[-19:] + [t]
                 self.store.event(t, "storm", "a %s dust storm is coming. my solar panel will be weak." % kind)
                 if kind != "local":
                     wants.notice(self, "panel_cover", t, "a %s dust storm covered my solar panel on sol %d" % (
@@ -519,6 +521,7 @@ class Robot:
         for line in dropped:
             self.store.event(t, "habit", "I don't really " + line.replace("usually ", "", 1) + " any more.")
         wants.review(self, t)
+        beliefs.review(self, t)
         self.write_diary(t, lost, bool(d))
         self.store.event(t, "night", "night: " + (", ".join(parts) if parts else "a quiet night"))
         self.store.prune_events()

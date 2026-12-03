@@ -1,7 +1,15 @@
-// "His mind": everything here is inserted with textContent, never innerHTML.
+// "His brain": everything here is inserted with textContent or SVG attributes, never innerHTML.
 "use strict";
 const $ = (id) => document.getElementById(id);
+const SVG = "http://www.w3.org/2000/svg";
+const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function sv(tag, attrs, parent) {
+  const e = document.createElementNS(SVG, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
 function ago(ts) {
   const s = Math.max(0, Date.now() / 1000 - ts);
   if (s < 60) return "just now";
@@ -11,53 +19,169 @@ function ago(ts) {
 }
 function list(id, items, make, empty) {
   const ul = $(id); ul.textContent = "";
-  if (!items.length) { ul.appendChild(el("li", "muted", empty)); return; }
+  if (!items.length) { if (empty) ul.appendChild(el("li", "muted", empty)); return; }
   items.forEach((x) => ul.appendChild(make(x)));
 }
+function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
-async function load() {
-  let d;
-  try { d = await (await fetch("/api/mind")).json(); } catch (e) { return; }
-  const now = $("now"); now.textContent = "He's going to " + d.place + " to " + d.verb + ", because " + d.why + ". He feels " + d.mood + ".";
+// ------------------------------------------------------------------ the brain drawing
+// Each part of his brain is a lobe. How bright it is comes from his real numbers; the part he is
+// using right now (from what he is doing) pulses and gets little sparks from his battery.
+const LOBES = [
+  { k: "feel", name: "Feeling", cx: 100, cy: 184, rx: 60, ry: 34 },
+  { k: "habit", name: "Habits", cx: 260, cy: 184, rx: 60, ry: 34 },
+  { k: "remember", name: "Remembering", cx: 180, cy: 144, rx: 62, ry: 38 },
+  { k: "wonder", name: "Wondering", cx: 92, cy: 108, rx: 60, ry: 38 },
+  { k: "want", name: "Wanting", cx: 268, cy: 108, rx: 60, ry: 38 },
+  { k: "believe", name: "Believing", cx: 180, cy: 66, rx: 62, ry: 36 },
+];
+const BUSY = { browse: "wonder", wander: "wonder", research: "wonder", ponder: "remember", sort_racks: "remember",
+  draw: "remember", watch_sky: "feel", tinker: "want" };
+
+function squiggle(cx, y, half, amp) {
+  let d = "M" + (cx - half) + " " + y;
+  const n = 5, step = (2 * half) / n;
+  for (let i = 0; i < n; i++) d += " q" + step / 2 + " " + (i % 2 ? amp : -amp) + " " + step + " 0";
+  return d;
+}
+
+function activity(d) {
+  const nd = d.needs || {};
+  const unsure = d.unsure.length + d.puzzles.length;
+  const sureness = d.beliefs.length ? d.beliefs.reduce((a, b) => a + Math.abs(b.sure - 0.5) * 2, 0) / d.beliefs.length : 0;
+  const open = d.wants.filter((w) => w.status === "open").length;
+  return {
+    wonder: Math.max((nd.curiosity || 0) / 100, d.question ? 0.6 : 0, Math.min(1, unsure / 6)),
+    believe: 0.3 + 0.7 * sureness,
+    want: 0.2 + 0.8 * Math.min(1, open / 3),
+    feel: d.mood === "content" || d.mood === "sleepy" ? 0.35 + 0.4 * (nd.loneliness || 0) / 100 : 0.85,
+    remember: 0.25 + 0.75 * Math.min(1, (d.memory.kept || 0) / 40),
+    habit: 0.2 + 0.8 * Math.min(1, d.habits.length / 4),
+  };
+}
+
+function counts(d) {
+  const open = d.wants.filter((w) => w.status === "open").length;
+  return {
+    wonder: d.question ? "one big question" : plural(d.unsure.length + d.puzzles.length, "doubt"),
+    believe: plural(d.beliefs.length, "belief"),
+    want: plural(open, "wish", "wishes"),
+    feel: d.mood,
+    remember: plural(d.memory.kept, "memory", "memories"),
+    habit: plural(d.habits.length, "habit"),
+  };
+}
+
+function drawBrain(d) {
+  const svg = $("brain"); svg.textContent = "";
+  const act = activity(d), cnt = counts(d);
+  let busy = d.asleep ? "" : (BUSY[d.action] || "");
+  if (!busy && /usually/.test(d.why || "")) busy = "habit";
+  const changed = d.belief_changes.some((c) => Date.now() / 1000 - c.at < 86400);
+
+  // the glass jar on his head, its base plate, and the cable down to his battery
+  sv("path", { class: "jar", d: "M30 230 L30 120 C30 40 100 14 180 14 C260 14 330 40 330 120 L330 230 Z" }, svg);
+  sv("path", { class: "jar-shine", d: "M58 190 L58 122 C58 76 86 48 128 36" }, svg);
+  sv("rect", { class: "plate", x: 18, y: 228, width: 324, height: 20, rx: 6 }, svg);
+  [36, 108, 252, 324].forEach((x) => sv("circle", { class: "bolt", cx: x, cy: 238, r: 3.2 }, svg));
+  sv("path", { class: "stem", d: "M172 176 C168 210 176 226 180 260 M188 176 C192 210 184 226 180 260" }, svg);
+  const batt = clamp01((d.needs.battery || 0) / 100);
+  sv("rect", { class: "batt", x: 140, y: 258, width: 80, height: 30, rx: 6 }, svg);
+  sv("rect", { class: "batt-tip", x: 220, y: 266, width: 5, height: 14, rx: 2 }, svg);
+  sv("rect", { class: "batt-fill" + (batt < 0.2 ? " low" : ""), x: 143, y: 261, width: Math.max(2, 74 * batt), height: 24, rx: 4 }, svg);
+  const bt = sv("text", { class: "batt-text", x: 180, y: 278, "text-anchor": "middle" }, svg);
+  bt.textContent = "battery " + Math.round(batt * 100) + "%";
+
+  const words = sv("g", { class: "lobe-words", "aria-hidden": "true" });
+  LOBES.forEach((L) => {
+    const g = sv("g", { class: "lobe lobe-" + L.k + (L.k === busy ? " busy" : "") + (L.k === "believe" && changed ? " stirred" : ""),
+      tabindex: 0, role: "link", "aria-label": L.name + ": " + cnt[L.k] + ". Show what's in it." }, svg);
+    g.style.setProperty("--a", (0.35 + 0.6 * clamp01(act[L.k])).toFixed(2));
+    sv("ellipse", { class: "lobe-body", cx: L.cx, cy: L.cy, rx: L.rx, ry: L.ry }, g);
+    sv("path", { class: "gyrus", d: squiggle(L.cx, L.cy - L.ry * 0.55, L.rx * 0.5, 4) }, g);
+    sv("path", { class: "gyrus", d: squiggle(L.cx, L.cy + L.ry * 0.58, L.rx * 0.55, 4) }, g);
+    const name = sv("text", { class: "lobe-name", x: L.cx, y: L.cy + 1, "text-anchor": "middle" }, words);
+    name.textContent = L.name;
+    const c = sv("text", { class: "lobe-count", x: L.cx, y: L.cy + 16, "text-anchor": "middle" }, words);
+    c.textContent = cnt[L.k];
+    const go = () => { const t = $(L.k); if (t) { t.scrollIntoView({ behavior: calm ? "auto" : "smooth" }); flash(t); } };
+    g.addEventListener("click", go);
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    if (L.k === busy && !calm) {
+      const path = "M180 258 C180 226 " + L.cx + " " + (L.cy + 30) + " " + L.cx + " " + L.cy;
+      for (let i = 0; i < 3; i++) {
+        const s = sv("circle", { class: "spark", r: 2.6 }, svg);
+        sv("animateMotion", { dur: "1.8s", repeatCount: "indefinite", begin: (i * 0.6) + "s", path }, s);
+      }
+    }
+  });
+  svg.appendChild(words);
+  if (d.asleep) {
+    svg.classList.add("asleep");
+    const z = sv("text", { class: "zzz", x: 300, y: 48 }, svg); z.textContent = "z z z";
+  } else svg.classList.remove("asleep");
+  $("brain-cap").textContent = (busy ? "Lit up now: " + LOBES.find((L) => L.k === busy).name.toLowerCase() + ". " :
+    d.asleep ? "He's asleep, so his brain is resting. " : "") + "A picture of his program, not a real brain.";
+}
+
+function flash(node) {
+  node.classList.remove("flash"); void node.offsetWidth; node.classList.add("flash");
+}
+
+// ------------------------------------------------------------------ small pieces
+function meter(v, cls) {
+  const m = el("div", "meter" + (cls ? " " + cls : ""));
+  const f = el("span"); f.style.width = Math.round(clamp01(v) * 100) + "%"; m.appendChild(f);
+  return m;
+}
+function spark(hist) {
+  const w = 84, h = 24, s = document.createElementNS(SVG, "svg");
+  s.setAttribute("viewBox", "0 0 " + w + " " + h); s.setAttribute("class", "sparkline"); s.setAttribute("aria-hidden", "true");
+  sv("line", { class: "mid", x1: 0, x2: w, y1: h / 2, y2: h / 2 }, s);
+  if (hist.length > 1) {
+    const pts = hist.map((v, i) => (i * w / (hist.length - 1)).toFixed(1) + "," + ((1 - v) * (h - 4) + 2).toFixed(1));
+    sv("polyline", { points: pts.join(" ") }, s);
+  }
+  return s;
+}
+
+// ------------------------------------------------------------------ fill the page
+function render(d) {
+  drawBrain(d);
+  const now = $("now"); now.textContent = d.asleep ? "He's asleep. He feels " + d.mood + "."
+    : "He's going to " + d.place + " to " + d.verb + ", because " + d.why + ". He feels " + d.mood + ".";
   if (d.chosen_by === "AI") now.appendChild(el("span", "badge b-uncheckable", "AI chose this from his rules' options"));
   $("plan").hidden = !d.plan.length;
   $("plan").textContent = d.plan.length ? "After that he plans to " + d.plan.join(", then ") + " (if the world still allows it)." : "";
+
+  const sig = $("signals"); sig.textContent = "";
+  [["battery", "battery"], ["curiosity", "curiosity"], ["confusion", "confusion"], ["loneliness", "loneliness"]].forEach(([k, label]) => {
+    const row = el("div", "signal");
+    row.appendChild(el("span", "signal-name", label));
+    row.appendChild(meter((d.needs[k] || 0) / 100, k === "battery" && d.needs[k] < 20 ? "low" : ""));
+    row.appendChild(el("span", "signal-val", String(d.needs[k] || 0)));
+    sig.appendChild(row);
+  });
+
+  const tiles = $("tiles"); tiles.textContent = "";
+  [[d.memory.kept, "things he remembers", "remember"], [d.unsure.length + d.puzzles.length, "things he isn't sure about", "wonder"],
+    [d.wants.filter((w) => w.status === "open").length, "wishes right now", "want"], [d.habits.length, "habits he noticed", "habit"]]
+    .forEach(([n, label, k]) => {
+      const a = el("a", "tile tile-" + k); a.href = "#" + k;
+      a.appendChild(el("strong", null, String(n))); a.appendChild(el("span", null, label));
+      tiles.appendChild(a);
+    });
+
+  // wondering
   $("question").hidden = !d.question;
   $("question").textContent = d.question ? "He keeps wondering: " + d.question : "";
-
   const unsure = d.unsure.map((u) => ({ text: u.text, sub: u.how_sure + (u.by && u.how_sure !== "just my own guess" ? " · taught by " + u.by : "") }))
     .concat(d.puzzles.map((p) => ({ text: p.text, sub: "doesn't add up" })));
   list("unsure", unsure, (u) => { const li = el("li", null, u.text); li.appendChild(el("div", "muted", u.sub)); return li; },
     "nothing right now. he's fairly sure of what he knows.");
-
-  list("wants", d.wants, (w) => {
-    const li = el("li", w.status === "open" ? "want-open" : "want-done", w.text);
-    const sub = w.status === "open" ? "because " + w.why + " · " + ago(w.at)
-      : w.status === "granted" ? "he got it! " + ago(w.done_at) + (w.note ? " · " + w.note : "")
-      : "he let this wish go";
-    li.appendChild(el("div", "muted", sub));
-    return li;
-  }, "he doesn't wish for anything yet.");
-
-  const arc = $("arc"); arc.textContent = "";
-  if (d.mood_today.length) {
-    arc.appendChild(el("span", "muted", "the last day:"));
-    d.mood_today.forEach((m, i) => { if (i) arc.appendChild(el("span", "muted", "→")); arc.appendChild(el("span", "pill", m)); });
-  } else arc.appendChild(el("span", "muted", "he has felt " + d.mood + " all day."));
-  list("shifts", d.shifts, (s) => { const li = el("li", null, s.text); li.appendChild(el("div", "muted", ago(s.at))); return li; },
-    "no big changes this week.");
-
-  list("who", d.who, (w) => el("li", null, w), "");
-  list("habits", d.habits, (h) => { const li = el("li", null, "he " + h.line); li.appendChild(el("div", "muted", "noticed " + ago(h.since))); return li; },
-    "none yet. he's still finding his routine.");
-
-  const hoard = $("hoard"); hoard.textContent = "";
-  if (!d.salvage.hoard.length) hoard.appendChild(el("span", "muted", "his shelf is empty. leave him something on the main page!"));
-  d.salvage.hoard.forEach((h) => { const p = el("span", "pill", h.thing); p.title = "from " + h.from + " · " + (h.note || ""); hoard.appendChild(p); });
-  list("told", d.told, (t) => { const li = el("li", null, t.text); li.appendChild(el("div", "muted", ago(t.at))); return li; }, "");
-  if (!d.told.length) $("told").textContent = "";
   $("reading-today").textContent = d.reading_today ? "Pages he read today: " + d.reading_today + "." : "";
-  list("reading", d.reading || [], (r) => {
+  list("reading", (d.reading || []).slice(0, 4), (r) => {
     const li = el("li");
     const href = typeof r.url === "string" && /^https:\/\/en\.wikipedia\.org\/wiki\//.test(r.url) ? r.url : null;
     if (href) { const a = el("a", null, r.title); a.href = href; a.rel = "noopener noreferrer"; a.target = "_blank"; li.appendChild(a); }
@@ -72,7 +196,73 @@ async function load() {
     }
     return li;
   }, "nothing yet. he hasn't felt like browsing.");
+
+  // believing
+  list("beliefs", d.beliefs, (b) => {
+    const li = el("li", "belief");
+    const top = el("div", "belief-top");
+    top.appendChild(el("span", "belief-text", "“" + b.text + "”"));
+    top.appendChild(el("span", "belief-num", b.sure.toFixed(2)));
+    li.appendChild(top);
+    const row = el("div", "belief-row");
+    row.appendChild(meter(b.sure, "sure"));
+    if (b.hist.length > 1) row.appendChild(spark(b.hist));
+    li.appendChild(row);
+    li.appendChild(el("div", "muted", b.words + (b.why && b.why !== "I don't know yet" ? ", because " + b.why : " · no idea yet")
+      + (b.changed_at ? " · changed his mind " + ago(b.changed_at) : "")));
+    return li;
+  }, "");
+  list("changes", d.belief_changes, (c) => { const li = el("li", null, c.text); li.appendChild(el("div", "muted", ago(c.at))); return li; },
+    "he hasn't changed his mind about anything this month.");
+
+  // wanting
+  list("wants", d.wants, (w) => {
+    const li = el("li", w.status === "open" ? "want-open" : "want-done", w.text);
+    const sub = w.status === "open" ? "because " + w.why + " · " + ago(w.at)
+      : w.status === "granted" ? "he got it! " + ago(w.done_at) + (w.note ? " · " + w.note : "")
+      : "he let this wish go";
+    li.appendChild(el("div", "muted", sub));
+    return li;
+  }, "he doesn't wish for anything yet.");
+  list("told", d.told, (t) => { const li = el("li", null, t.text); li.appendChild(el("div", "muted", ago(t.at))); return li; }, "");
+
+  // feeling
+  const arc = $("arc"); arc.textContent = "";
+  if (d.mood_today.length) {
+    arc.appendChild(el("span", "muted", "the last day:"));
+    d.mood_today.forEach((m, i) => { if (i) arc.appendChild(el("span", "muted", "→")); arc.appendChild(el("span", "pill", m)); });
+  } else arc.appendChild(el("span", "muted", "he has felt " + d.mood + " all day."));
+  list("shifts", d.shifts, (s) => { const li = el("li", null, s.text); li.appendChild(el("div", "muted", ago(s.at))); return li; },
+    "no big changes this week.");
+
+  // remembering
+  const m = d.memory;
+  $("mem-line").textContent = "He remembers " + plural(m.kept, "thing") + ". This month he forgot " + plural(m.forgot_month, "thing")
+    + (m.dreams ? ", and he still remembers " + plural(m.dreams, "dream") : "") + ".";
+  const memLi = (x) => {
+    const li = el("li", null, x.text);
+    const row = el("div", "mem-row"); row.appendChild(meter(x.strength, "mem"));
+    row.appendChild(el("span", "muted", x.how + " · taught by " + x.by)); li.appendChild(row);
+    return li;
+  };
+  list("clear", m.clear, memLi, "nothing on his racks yet. teach him something!");
+  list("fuzzy", m.fuzzy, memLi, "nothing is fading right now.");
+  const hoard = $("hoard"); hoard.textContent = "";
+  if (!d.salvage.hoard.length) hoard.appendChild(el("span", "muted", "his shelf is empty. leave him something on the main page!"));
+  d.salvage.hoard.forEach((h) => { const p = el("span", "pill", h.thing); p.title = "from " + h.from + " · " + (h.note || ""); hoard.appendChild(p); });
+
+  // habits
+  list("who", d.who, (w) => el("li", null, w), "");
+  list("habits", d.habits, (h) => { const li = el("li", null, "he " + h.line); li.appendChild(el("div", "muted", "noticed " + ago(h.since))); return li; },
+    "none yet. he's still finding his routine.");
   $("honesty").textContent = d.honesty;
 }
+
+async function load() {
+  let d;
+  try { d = await (await fetch("/api/mind")).json(); } catch (e) { return; }
+  render(d);
+}
+window.addEventListener("hashchange", () => { const t = document.getElementById(location.hash.slice(1)); if (t && t.classList.contains("lobe-sec")) flash(t); });
 load();
 setInterval(load, 20000);

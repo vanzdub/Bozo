@@ -62,6 +62,8 @@ def compose(events, sol, mood, signal_minutes, conjunction, lost=0, dreamed=Fals
         out.append("I found %s people left for me." % ("something" if n == 1 else "%d things" % n))
     if by.get("habit"):
         out.append(by["habit"][-1])
+    if by.get("belief"):
+        out.append(by["belief"][-1])
     wished = [t for t in by.get("want", []) if t.startswith("I wish")]
     if wished:
         out.append(wished[-1].split(". (", 1)[0] + ".")
