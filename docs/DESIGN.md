@@ -1,6 +1,6 @@
 # Bozo the Lost Robot: design
 
-Status: draft for the owner's review (2026-12-02). Nothing in Phase 1 is built yet.
+Status: Phase 1 built; sections 16 onward record later additions.
 Open questions are collected at the end; items marked **[ASK]** need an answer
 before building.
 
@@ -583,3 +583,58 @@ and queued for a normal lookup. When it comes back he adds what he read to the m
 sources, redraws it, and replies "I can't check if that's true for everyone, but I looked up X: ...".
 The wall shows "opinion · looking it up", then "opinion · looked it up". Offline, it retries later.
 Opinions taught before this change are re-filed and looked up once on start.
+
+## 24. His mind: wants, habits, salvage, mood shifts, AI-chosen moves (added 2026-12-03 at the owner's request)
+Ideas borrowed in spirit (not in look or words) from another autonomous-character site. None of it earns
+fuel or shows progress. Numbers are in `config.py` under "his mind".
+
+**Why he is going somewhere** (`robot/planner.py`). Every choice stores a short true reason made from the
+numbers that caused it ("his battery is low and the sun is up", "there are new lessons to put on the racks",
+"it's what he usually does at this time of day"). The page shows "watching the sky at his sky-watching spot,
+because he feels lonely".
+
+**AI chooses moves (owner approved 2026-12-03; CLAUDE.md rule updated).** Needs and moods stay plain maths.
+The rules score every action; the *menu* is the actions within `MENU_MARGIN` of the best score (at most 4,
+never a forbidden one such as charging in the dark). With a key, shortly before his next choice the model
+gets his numbers, habits, wants and the menu as JSON (never visitor text) and may reply with 1 to 3 moves and
+a reason. The reply must parse exactly, the first move must be on the menu and the reason passes the visitor
+text filter. Each move is checked again against the menu when it would start; moves that no longer fit are
+refused by the world. Lessons arriving (work) and a nearly empty battery always stay with the rules. No key,
+cap reached (`LLM_ACT_SHARE` of the daily cap, at most one call every `LLM_ACT_EVERY_MIN`), a bad reply or a
+refused move: the rules pick, as before. The page marks AI-chosen moves. `python3 sim.py --ai` runs a
+careless fake model that sometimes babbles or names illegal moves, to show it can't break him.
+
+**Wants** (`robot/wants.py`). Real events raise a want with "what brought it on": a regional or global dust
+storm (a panel cover), battery under 6 % (a bigger battery), a worn body with no spare parts (a box of parts),
+squeaky joints (oil), two days without visitors (someone to talk to), a lesson that didn't check out (a
+dictionary), more than 10 lessons waiting (a second workbench), Earth hidden by dust (a telescope), the Sun
+blocking his radio (a stronger radio), a question nobody answered (a book about it, one at a time), working in
+the dark (a lamp), a full shelf (a bigger shelf). At most 5 open; unanswered for 30 days he lets one go. The
+owner grants a want on the admin page (with an optional note) and he is told: a thank-you, a mood lift, an
+event and a diary line. Words and mood only. The admin page can also "tell him something" (filtered, 140
+characters), which he hears as news from his creator.
+
+**His mind page** (`/mind`, `web/mind.html`). What he's doing, where and why (and the rest of an AI plan),
+his open question, things he isn't sure about (his own guesses and partly checked or unchecked memories, with
+words for how sure, plus puzzles that didn't add up), his wants with their causes, how he has felt (the last
+day's arc and recent shifts with their causes), who he is (fixed lines) and the habits he noticed, his shelf
+of found things, and the honesty note.
+
+**Habits** (`robot/habits.py`). The day is split into six parts. If he spends 20+ minutes on the same activity
+in the same part of the day on 6 days within 14, he notices a habit ("usually watches the sky for Earth in the
+evening"), at most 6 habits and 2 per activity. A habit adds a small pull (`HABIT_BONUS`) at its time of day.
+No evidence for 21 days and he lets it go. Sleep, recharging and working on lessons don't count: they come
+from the clock, the sun and visitors, not character.
+
+**Salvage** (`robot/salvage.py`, table `salvage`). A visitor leaves one of 12 small objects in one of 5
+places, chosen from fixed lists (no free text), 3 a day each, 300 a day in all, at most 60 lying around. When
+he finishes an action at that place he finds the oldest one half the time and decides by rules whether to
+keep it: his own tastes (picked once from his seed), loneliness, a link to something he learned, and how full
+his shelf is (20 max; a better-liked thing can replace the least-liked). Each find is an event with his
+reason. Unfound for 30 days, the sand covers it. Kept things sit on a shelf by his tinker bench in 3D.
+
+**Mood shifts** (`robot/moods.py`). His mood is watched each step. A new mood that lasts 10 minutes is a
+shift, logged with its cause quoted from real events or numbers (`content → lonely: "nobody has visited for 9
+hours"`). Falling asleep, waking up and pride fading aren't logged; the same shift at most every 3 hours and
+3 an hour. The nightly diary adds the day's arc ("my day: content, then lonely, then proud.") and mentions
+gifts, found things, a new habit and a new wish.
