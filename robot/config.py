@@ -208,6 +208,13 @@ SALVAGE_FIND_FX = {"loneliness": -4, "curiosity": -3}
 MOOD_HOLD_MIN = 10         # a new mood must last this long to count as a shift
 MOOD_EVENTS_PER_HOUR = 3   # log at most this many shifts an hour
 
+# Beliefs (robot/beliefs.py): what he believes about his world, 0..1, re-checked each night.
+BELIEF_STEP = 0.3          # each night sureness moves this share of the way toward what the evidence says
+BELIEF_MIN_AGE_DAYS = 2    # he doesn't judge anything in his first days
+BELIEF_MIN_LESSONS = 3     # beliefs about lessons and memory need at least this much evidence
+BELIEF_SAY_MARGIN = 0.04   # he only says he changed his mind once he is clearly past the line between two words
+BELIEF_HISTORY = 30        # nights of sureness kept for the little line on the brain page
+
 # AI action choice (robot/planner.py). Rules offer a menu; the AI may pick 1-3 moves from it.
 MENU_MARGIN = 0.5          # the menu holds actions scoring within this much of the best rule score
 MENU_SIZE = 4

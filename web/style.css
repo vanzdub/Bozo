@@ -316,3 +316,78 @@ form select { flex: 1; min-width: 0; font: inherit; color: inherit; background: 
 .pc-trail li.here { font-weight: 600; color: var(--ink); }
 .pc-note { margin: 10px 0 0; font-size: 0.78rem; color: var(--muted); }
 .reading-list li .pill { margin-left: 4px; }
+
+/* ---------------- his brain page (2026-12-03): a glass jar with six lobes, one per part of his mind */
+.mind { --l-wonder: #4f9be0; --l-believe: #9b74de; --l-want: #e0784a; --l-feel: #e0618f; --l-remember: #4fb36a; --l-habit: #d9a43a; }
+.mind main { max-width: 1100px; }
+.brain-hero { display: grid; gap: 14px; margin-top: 14px; }
+.mind-grid { align-items: start; }
+@media (min-width: 800px) { .brain-hero { grid-template-columns: 1.15fr 1fr; align-items: start; } }
+.brain-jar { margin: 0; background: radial-gradient(420px 260px at 50% 35%, #3a2a3f 0%, #1c1620 70%); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 10px 10px 8px; }
+.brain-jar svg { display: block; width: 100%; height: auto; max-height: 62vh; }
+.brain-jar figcaption { color: rgba(246, 236, 224, 0.72); text-align: center; font-size: 0.82rem; margin: 2px 0 0; }
+#brain .jar { fill: rgba(255, 255, 255, 0.05); stroke: rgba(255, 255, 255, 0.28); stroke-width: 2; }
+#brain .jar-shine { fill: none; stroke: rgba(255, 255, 255, 0.22); stroke-width: 5; stroke-linecap: round; }
+#brain .plate { fill: #6b5a52; stroke: #8d7a6f; }
+#brain .bolt { fill: #c9b7a8; }
+#brain .stem { fill: none; stroke: #b9a597; stroke-width: 3; stroke-linecap: round; }
+#brain .batt { fill: #2b2328; stroke: #b9a597; stroke-width: 2; }
+#brain .batt-tip { fill: #b9a597; }
+#brain .batt-fill { fill: #7cc487; }
+#brain .batt-fill.low { fill: #e07f76; }
+#brain .batt-text { fill: #fff; font-size: 11px; font-weight: 700; paint-order: stroke; stroke: rgba(0, 0, 0, 0.55); stroke-width: 3px; }
+#brain .lobe { cursor: pointer; outline: none; }
+#brain .lobe-body { fill: var(--lc); fill-opacity: var(--a, 0.6); stroke: #1c1620; stroke-width: 3; transition: fill-opacity 0.6s; }
+#brain .lobe:hover .lobe-body, #brain .lobe:focus-visible .lobe-body { fill-opacity: 1; stroke: #fff; }
+#brain .gyrus { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+#brain .lobe-name { fill: #fff; font-size: 12.5px; font-weight: 800; paint-order: stroke; stroke: rgba(0, 0, 0, 0.45); stroke-width: 3px; pointer-events: none; }
+#brain .lobe-count { fill: #fff; font-size: 10.5px; paint-order: stroke; stroke: rgba(0, 0, 0, 0.45); stroke-width: 3px; pointer-events: none; }
+#brain .lobe-wonder { --lc: var(--l-wonder); } #brain .lobe-believe { --lc: var(--l-believe); } #brain .lobe-want { --lc: var(--l-want); }
+#brain .lobe-feel { --lc: var(--l-feel); } #brain .lobe-remember { --lc: var(--l-remember); } #brain .lobe-habit { --lc: var(--l-habit); }
+#brain .lobe.busy .lobe-body { fill-opacity: 1; stroke: #fff; animation: lobe-pulse 1.8s ease-in-out infinite; }
+#brain .lobe.stirred .gyrus { stroke: rgba(255, 255, 255, 0.7); }
+#brain .spark { fill: #fff6c8; filter: drop-shadow(0 0 3px #ffe27a); pointer-events: none; }
+#brain.asleep .lobe-body { fill-opacity: 0.3; }
+#brain .zzz { fill: rgba(255, 255, 255, 0.7); font-size: 16px; font-weight: 700; letter-spacing: 3px; }
+@keyframes lobe-pulse { 50% { stroke-width: 5; filter: brightness(1.15); } }
+.brain-side .card:first-child { margin-top: 0; }
+.signals { display: grid; gap: 6px; margin-top: 10px; }
+.signal { display: grid; grid-template-columns: 6.5em 1fr 2.2em; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); }
+.signal-val { text-align: right; font-variant-numeric: tabular-nums; }
+.meter { height: 8px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; min-width: 60px; }
+.meter span { display: block; height: 100%; background: var(--accent); border-radius: 6px; transition: width 0.6s ease; }
+.meter.low span { background: var(--bad); }
+.meter.sure span { background: var(--l-believe); }
+.meter.mem span { background: var(--l-remember); }
+.meter.sure { position: relative; flex: 1; height: 10px; }
+.meter.sure::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px dashed var(--muted); opacity: 0.6; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.tile { display: block; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--tc); border-radius: 12px;
+  box-shadow: var(--shadow); padding: 10px 12px; color: var(--ink); text-decoration: none; }
+.tile strong { display: block; font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tile span { font-size: 0.82rem; color: var(--muted); }
+.tile:hover { border-color: var(--tc); }
+.tile-wonder { --tc: var(--l-wonder); } .tile-want { --tc: var(--l-want); } .tile-remember { --tc: var(--l-remember); } .tile-habit { --tc: var(--l-habit); }
+.lobe-sec { border-top: 4px solid var(--lc); }
+.lobe-sec h2::before { background: var(--lc); }
+.lobe-sec h3 { font-size: 0.95rem; margin: 14px 0 4px; }
+.lobe-sec[data-lobe="wonder"] { --lc: var(--l-wonder); } .lobe-sec[data-lobe="believe"] { --lc: var(--l-believe); }
+.lobe-sec[data-lobe="want"] { --lc: var(--l-want); } .lobe-sec[data-lobe="feel"] { --lc: var(--l-feel); }
+.lobe-sec[data-lobe="remember"] { --lc: var(--l-remember); } .lobe-sec[data-lobe="habit"] { --lc: var(--l-habit); }
+.lobe-sec.flash { animation: sec-flash 1.4s ease; }
+@keyframes sec-flash { 0% { box-shadow: 0 0 0 4px var(--lc); } 100% { box-shadow: var(--shadow); } }
+.q-line { font-weight: 600; margin: 4px 0; }
+.mind .card ul.beliefs { list-style: none; padding: 0; }
+.belief { padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.belief:last-child { border-bottom: 0; }
+.belief-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.belief-text { font-weight: 600; }
+.belief-num { font-family: ui-monospace, Menlo, monospace; font-weight: 700; color: var(--l-believe); }
+.belief-row { display: flex; align-items: center; gap: 10px; margin: 4px 0 2px; }
+.sparkline { width: 84px; height: 24px; flex: none; }
+.sparkline .mid { stroke: var(--line); stroke-dasharray: 3 3; }
+.sparkline polyline { fill: none; stroke: var(--l-believe); stroke-width: 2; stroke-linejoin: round; }
+.mem-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mem-row .meter { width: 70px; flex: none; }
+@media (prefers-reduced-motion: reduce) { #brain .lobe.busy .lobe-body, .lobe-sec.flash { animation: none; } .meter span, #brain .lobe-body { transition: none; } }

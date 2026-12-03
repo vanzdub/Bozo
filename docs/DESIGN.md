@@ -696,3 +696,28 @@ pondering it) and his confusion drops a little. Leaving the computer logs his tr
 trail this time) and the 3D monitor shows the same page. The mind page lists what he read recently, with why, the
 badge and its drawing. Simulation (`python3 sim.py --days 60`): about 4 % of his time, the same share as
 wandering or pondering. He sometimes picks it up as a habit, and the need ranges are unchanged.
+
+## 27. His brain page and what he believes (added 2026-12-03 at the owner's request)
+The owner asked for his mind page to become a brain. Borrowed in spirit only (beliefs with a 0-1 sureness), not
+in look or words. `/mind` is now **Bozo's brain**: a code-drawn glass jar on his head with six lobes
+(Wondering, Believing, Wanting, Feeling, Remembering, Habits), a cable down to his battery gauge, and a section
+for each lobe below. How bright a lobe is comes from his real numbers (curiosity and doubts, how settled his
+beliefs are, open wishes, mood and loneliness, memories kept, habits). The lobe he is using right now (from his
+action: browsing and wandering = wondering, pondering/sorting/drawing = remembering, sky-watching = feeling,
+tinkering = wanting, a habit-driven move = habits) pulses and gets sparks from the battery; asleep, the brain
+dims. Tap or press Enter on a lobe to jump to its section. Reduced motion turns the pulses and sparks off. The
+caption says it is a picture of his program, not a real brain. Remembering shows his clearest memories and the
+ones going fuzzy, with their strength.
+
+**Beliefs** (`robot/beliefs.py`, state `beliefs`). Five fixed beliefs, all starting at 0.5 (no idea):
+people who visit me are kind (days with visitors in the last 14, presents, unkind messages thrown away);
+what visitors teach me is usually true (confirmed vs contradicted lessons in 30 days, needs 3+);
+my old body will keep going (wear and spare parts); Mars can be a gentle place (dust storms in 14 days, a storm
+now); I can hold on to what I learn (forgotten vs kept memories, needs 3+). Each night, from his third day,
+each sureness moves `BELIEF_STEP` (0.3) of the way toward what the evidence says, kept between 0.05 and 0.95.
+Words: doubts it / not so sure / half believes it / fairly sure / very sure. When the word changes and he is
+clearly past the line (`BELIEF_SAY_MARGIN`), he logs a change of mind with its cause, which the diary repeats.
+Beliefs are words only: they never change needs, memories, fuel or hidden progress, and none is about getting
+home. Simulation: 60 days of normal visitors ends with all five fairly or very sure; with bots sending nonsense,
+"what visitors teach me is usually true" falls to about 0.6; quiet weeks and storms pull the others down.
+`python3 sim.py --keep-db file.db` saves the simulated Bozo so the page can be looked at with `devserver.py`.

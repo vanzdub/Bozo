@@ -14,7 +14,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import body, config, engine, fuel, mars, moods, planner, safety, salvage, wants
+from . import beliefs, body, config, engine, fuel, mars, moods, planner, safety, salvage, wants
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
 from .chat import Chat
@@ -145,6 +145,18 @@ class App:
                 "kind='puzzle' AND forgotten_at IS NULL AND hidden=0", order="id DESC", limit=4)]
             today = engine.day_key(now)
             day_start = now - 86400
+            mems = self.store.memories(
+                "forgotten_at IS NULL AND hidden=0 AND superseded_by IS NULL AND racked_at IS NOT NULL "
+                "AND kind NOT IN ('puzzle','dream','belief')", limit=3000)
+            ranked = sorted(((engine.strength(m, now), m) for m in mems), key=lambda x: -x[0])
+            def mem(x):
+                st_, m = x
+                return {"text": m["text"], "topic": m["topic"], "strength": round(st_, 2),
+                        "how": "clear as day" if st_ > 0.8 else "still clear" if st_ > 0.5
+                        else "getting fuzzy" if st_ > 0.3 else "almost gone",
+                        "by": m.get("teacher_name") or "a visitor"}
+            fuzzy = [mem(x) for x in reversed(ranked[-3:]) if x[0] <= 0.5] if len(ranked) > 3 else []
+            clear = [mem(x) for x in ranked[:3]]
             shifts = [{"at": e["ts"], "text": e["text"]} for e in self.store.events_of("mood", now - 7 * 86400, 12)]
             arc = moods.arc(sorted([e for e in self.store.events_of("mood", day_start, 30)], key=lambda e: e["id"]))
             return {
@@ -154,6 +166,15 @@ class App:
                 "plan": [planner.VERBS.get(a, a) for a in plan.get("moves") or []],
                 "question": (s.get("question") or {}).get("text", ""),
                 "unsure": unsure, "puzzles": puzzles,
+                "beliefs": beliefs.public(s),
+                "belief_changes": [{"at": e["ts"], "text": e["text"]}
+                                   for e in self.store.events_of("belief", now - 30 * 86400, 6)],
+                "memory": {"kept": len(mems), "clear": clear, "fuzzy": fuzzy,
+                           "forgot_month": self.store.count_memories(
+                               "forgotten_at > ? AND kind NOT IN ('puzzle','dream','belief')", (now - 30 * 86400,)),
+                           "dreams": self.store.count_memories("kind='dream' AND forgotten_at IS NULL")},
+                "needs": {k: round(s.get(k, 0)) for k in ("battery", "curiosity", "confusion", "loneliness")},
+                "asleep": s["action"] == "sleep",
                 "wants": wants.public(s),
                 "habits": [{"line": h["line"], "since": h["since"]} for h in s.get("habits") or []],
                 "who": ["an old entertainment robot, built to sing and tell jokes for people",

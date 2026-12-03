@@ -3,64 +3,94 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bozo's mind</title>
+<title>Bozo's brain</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="mind">
 <header class="top">
   <div class="brand">
     <div>
-      <h1>What's on Bozo's mind</h1>
-      <p class="sub">What he's doing and why, what he wonders about, wants and feels. All of it comes from his rules and memory.</p>
+      <h1>Bozo's brain</h1>
+      <p class="sub">What he wonders, believes, wants, feels, remembers and does out of habit. Tap a part of his brain to look inside.</p>
     </div>
   </div>
-  <nav class="jump" aria-label="Sections">
-    <a href="/">Back to Bozo</a><a href="#wants-sec">Wants</a><a href="#feel-sec">Feelings</a>
-    <a href="#habits-sec">Habits</a><a href="#hoard-sec">His shelf</a>
+  <nav class="jump" aria-label="Parts of his brain">
+    <a href="/">Back to Bozo</a><a href="#wonder">Wondering</a><a href="#believe">Believing</a>
+    <a href="#want">Wanting</a><a href="#feel">Feeling</a><a href="#remember">Remembering</a><a href="#habit">Habits</a>
   </nav>
 </header>
 <main>
-  <section class="card" aria-live="polite">
-    <h2>Right now</h2>
-    <p id="now" class="now">...</p>
-    <p id="plan" class="muted" hidden></p>
-    <p id="question" class="muted" hidden></p>
-  </section>
+  <div class="brain-hero">
+    <figure class="brain-jar">
+      <svg id="brain" viewBox="0 0 360 300" role="group" aria-label="A drawing of Bozo's brain. Each part links to what is in it."></svg>
+      <figcaption id="brain-cap" class="muted">A picture of his program, not a real brain.</figcaption>
+    </figure>
+    <div class="brain-side">
+      <section class="card now-card" aria-live="polite">
+        <h2>Right now</h2>
+        <p id="now" class="now">...</p>
+        <p id="plan" class="muted" hidden></p>
+        <div id="signals" class="signals"></div>
+      </section>
+      <div id="tiles" class="tiles"></div>
+    </div>
+  </div>
+
   <div class="mind-grid">
-    <section class="card" id="unsure-sec">
-      <h2>Things he isn't sure about</h2>
+    <section class="card lobe-sec" id="wonder" data-lobe="wonder">
+      <h2>Wondering</h2>
+      <p id="question" class="q-line" hidden></p>
+      <h3>Things he isn't sure about</h3>
       <ul id="unsure"></ul>
       <p class="muted">Correct him on the main page if he got something wrong.</p>
-    </section>
-    <section class="card" id="wants-sec">
-      <h2>Things he wishes he had</h2>
-      <p class="muted">Each wish comes from something that really happened to him.</p>
-      <ul id="wants"></ul>
-    </section>
-    <section class="card" id="feel-sec">
-      <h2>How he has felt</h2>
-      <div id="arc" class="arc"></div>
-      <ul id="shifts"></ul>
-    </section>
-    <section class="card" id="habits-sec">
-      <h2>Who he is</h2>
-      <ul id="who"></ul>
-      <h3>Habits he has noticed in himself</h3>
-      <ul id="habits"></ul>
-      <p class="muted">He notices a habit after doing the same thing at the same time of day on 6 days in two weeks, and lets it go after 3 weeks without it.</p>
-    </section>
-    <section class="card" id="reading-sec">
-      <h2>What he read on his own computer</h2>
+      <h3>What he read on his own computer</h3>
       <p class="muted">When he wants some fun he browses Wikipedia and clicks links. Nobody taught him these, so they
         earn no fuel. If a page is about something a visitor taught him, he remembers that lesson a little better.</p>
       <p id="reading-today" class="muted"></p>
       <ul id="reading" class="reading-list"></ul>
     </section>
-    <section class="card" id="hoard-sec">
-      <h2>His shelf</h2>
+
+    <section class="card lobe-sec" id="believe" data-lobe="believe">
+      <h2>Believing</h2>
+      <p class="muted">He started with no idea about any of these (0.5). Every night he checks each one against what
+        really happened and moves a little toward it. 0 means he doesn't believe it at all, 1 means he's certain.</p>
+      <ul id="beliefs" class="beliefs"></ul>
+      <h3>Changes of mind</h3>
+      <ul id="changes"></ul>
+    </section>
+
+    <section class="card lobe-sec" id="want" data-lobe="want">
+      <h2>Wanting</h2>
+      <p class="muted">Each wish comes from something that really happened to him.</p>
+      <ul id="wants"></ul>
+      <ul id="told"></ul>
+    </section>
+
+    <section class="card lobe-sec" id="feel" data-lobe="feel">
+      <h2>Feeling</h2>
+      <div id="arc" class="arc"></div>
+      <ul id="shifts"></ul>
+    </section>
+
+    <section class="card lobe-sec" id="remember" data-lobe="remember">
+      <h2>Remembering</h2>
+      <p id="mem-line"></p>
+      <h3>Clearest memories</h3>
+      <ul id="clear"></ul>
+      <h3>Going fuzzy</h3>
+      <ul id="fuzzy"></ul>
+      <p class="muted">Memories fade unless he thinks about them or someone teaches him again.</p>
+      <h3>His shelf</h3>
       <p class="muted">Things visitors left lying around that he found and decided to keep.</p>
       <div id="hoard" class="hoard"></div>
-      <ul id="told"></ul>
+    </section>
+
+    <section class="card lobe-sec" id="habit" data-lobe="habit">
+      <h2>Habits and who he is</h2>
+      <ul id="who"></ul>
+      <h3>Habits he has noticed in himself</h3>
+      <ul id="habits"></ul>
+      <p class="muted">He notices a habit after doing the same thing at the same time of day on 6 days in two weeks, and lets it go after 3 weeks without it.</p>
     </section>
   </div>
 </main>
