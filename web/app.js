@@ -51,6 +51,11 @@ async function loadState() {
     chatLine("bozo", "oh! " + who + "! my creator is here! talk to me?");
   }
   $("thought").textContent = "“" + state.thought + "”";
+  const why = $("why"); why.textContent = "";
+  if (state.why) {
+    why.textContent = (ACTION_WORDS[state.action] || state.action) + (state.place ? " at " + state.place : "") + ", because " + state.why + ".";
+    if (state.chosen_by === "AI") why.appendChild(el("span", "by-ai", "AI chose this"));
+  }
   $("mood").textContent = "mood: " + state.mood;
   $("doing").textContent = ACTION_WORDS[state.action] || state.action;
   $("daytime").textContent = state.night ? "night on Mars" : "day on Mars";
@@ -349,3 +354,36 @@ setInterval(loadTable, 20000);
 // the 3D world loads after this script; send it the state once it is listening
 setTimeout(loadState, 1500);
 setInterval(() => loadWall(false), 30000);
+
+// ---------------------------------------------------------------- leave him something
+async function loadSalvage(fillForm) {
+  let d;
+  try { d = await (await fetch("/api/salvage")).json(); } catch (e) { return; }
+  if (fillForm) {
+    const k = $("leave-kind"), p = $("leave-place");
+    d.objects.forEach((o) => { const opt = el("option", null, o.text); opt.value = o.id; k.appendChild(opt); });
+    d.places.forEach((o) => { const opt = el("option", null, o.text); opt.value = o.id; p.appendChild(opt); });
+  }
+  const ul = $("left-list"); ul.textContent = "";
+  d.recent.slice(0, 6).forEach((r) => {
+    const li = el("li", null, r.thing + " " + r.place + ", from " + r.from + " · " + r.status_text);
+    if (r.note && r.status !== "waiting") li.appendChild(el("div", "bozo", "Bozo: " + r.note));
+    ul.appendChild(li);
+  });
+}
+$("leave").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector("button");
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/leave", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: $("leave-kind").value, place: $("leave-place").value, name: $("name").value.slice(0, 24) }) });
+    const res = await r.json();
+    $("leave-msg").textContent = res.message || "...";
+    loadSalvage(false);
+  } catch (err) {
+    $("leave-msg").textContent = "the wind blew it away. try again?";
+  } finally { btn.disabled = false; }
+});
+loadSalvage(true);
+setInterval(() => loadSalvage(false), 60000);

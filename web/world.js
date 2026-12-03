@@ -225,6 +225,34 @@ for (let i = 0; i < 6; i++) {
   p.visible = false; spareParts.push(p);
 }
 walls.push([13.5, 18.5, -7.5, -4.5]);
+// his shelf: things visitors left that he found and kept (up to 20)
+const shelf = new THREE.Group(); shelf.position.set(24, 0, -12.6); scene.add(shelf);
+[0.5, 1.2, 1.9].forEach((y) => mesh(new THREE.BoxGeometry(3, 0.08, 0.7), mat("#6d5a48"), 0, y, 0, shelf));
+[-1.45, 1.45].forEach((x) => mesh(new THREE.BoxGeometry(0.1, 2.1, 0.7), mat("#4b4038"), x, 1.05, 0, shelf));
+walls.push([22.4, 25.6, -13, -12.2]);
+const HOARD_LOOK = { bolt: ["#b9c0c6", 0], marble: ["#5fb3e6", 1], bottlecap: ["#d0453a", 2], button: ["#e3b341", 2],
+  spring: ["#9aa0a6", 3], toycar: ["#d44f8f", 0], shell: ["#f1dcc4", 1], key: ["#c9a13b", 3], crayon: ["#3f8fd2", 3],
+  bulb: ["#f6f0c8", 1], flag: ["#e85b4a", 3], pebble: ["#8a8079", 1] };
+const hoardItems = [];
+function hoardShape(kind) {
+  const [color, shape] = HOARD_LOOK[kind] || ["#aaa", 0];
+  const g = [new THREE.BoxGeometry(0.22, 0.16, 0.16), new THREE.SphereGeometry(0.12, 10, 8),
+    new THREE.CylinderGeometry(0.12, 0.12, 0.05, 12), new THREE.CylinderGeometry(0.04, 0.04, 0.3, 6)][shape];
+  return new THREE.Mesh(g, mat(color));
+}
+function showHoard(kinds) {
+  kinds = (kinds || []).slice(-20);
+  const key = kinds.join(",");
+  if (shelf.userData.key === key) return;
+  shelf.userData.key = key;
+  hoardItems.forEach((m) => shelf.remove(m)); hoardItems.length = 0;
+  kinds.forEach((k, i) => {
+    const m = hoardShape(k);
+    const row = Math.floor(i / 7), col = i % 7;
+    m.position.set(-1.2 + col * 0.4, 0.62 + row * 0.7, 0);
+    shelf.add(m); hoardItems.push(m);
+  });
+}
 
 // ---------------------------------------------------------------- Bozo
 const bozo = new THREE.Group(); scene.add(bozo);
@@ -338,6 +366,7 @@ addEventListener("bozo-state", (e) => {
   bubble.textContent = st.thought;
   const bd = st.body || {};
   spareParts.forEach((p, i) => (p.visible = i < (bd.parts || 0)));
+  showHoard(st.hoard);
   wornLean = { "in good shape": 0, "a bit squeaky": 0.02, "rattly": 0.05, "falling apart": 0.09 }[bd.condition] || 0;
   glitch = bd.glitch || "";
   const mr = st.mars || {};

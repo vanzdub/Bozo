@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bozo's mind</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="mind">
+<header class="top">
+  <div class="brand">
+    <div>
+      <h1>What's on Bozo's mind</h1>
+      <p class="sub">What he's doing and why, what he wonders about, wants and feels. All of it comes from his rules and memory.</p>
+    </div>
+  </div>
+  <nav class="jump" aria-label="Sections">
+    <a href="/">Back to Bozo</a><a href="#wants-sec">Wants</a><a href="#feel-sec">Feelings</a>
+    <a href="#habits-sec">Habits</a><a href="#hoard-sec">His shelf</a>
+  </nav>
+</header>
+<main>
+  <section class="card" aria-live="polite">
+    <h2>Right now</h2>
+    <p id="now" class="now">...</p>
+    <p id="plan" class="muted" hidden></p>
+    <p id="question" class="muted" hidden></p>
+  </section>
+  <div class="mind-grid">
+    <section class="card" id="unsure-sec">
+      <h2>Things he isn't sure about</h2>
+      <ul id="unsure"></ul>
+      <p class="muted">Correct him on the main page if he got something wrong.</p>
+    </section>
+    <section class="card" id="wants-sec">
+      <h2>Things he wishes he had</h2>
+      <p class="muted">Each wish comes from something that really happened to him.</p>
+      <ul id="wants"></ul>
+    </section>
+    <section class="card" id="feel-sec">
+      <h2>How he has felt</h2>
+      <div id="arc" class="arc"></div>
+      <ul id="shifts"></ul>
+    </section>
+    <section class="card" id="habits-sec">
+      <h2>Who he is</h2>
+      <ul id="who"></ul>
+      <h3>Habits he has noticed in himself</h3>
+      <ul id="habits"></ul>
+      <p class="muted">He notices a habit after doing the same thing at the same time of day on 6 days in two weeks, and lets it go after 3 weeks without it.</p>
+    </section>
+    <section class="card" id="hoard-sec">
+      <h2>His shelf</h2>
+      <p class="muted">Things visitors left lying around that he found and decided to keep.</p>
+      <div id="hoard" class="hoard"></div>
+      <ul id="told"></ul>
+    </section>
+  </div>
+</main>
+<footer><p id="honesty"></p></footer>
+<script src="/mind.js"></script>
+</body>
+</html>
