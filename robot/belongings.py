@@ -51,7 +51,9 @@ def give(robot, w, t, fresh=True):
     if key == "book":
         b["topic"] = w.get("topic") or w["text"].replace("a book about ", "", 1)[:40]
     have.append(b)
-    del have[:-30]
+    old_books = [x for x in have if x["key"] == "book"][:-config.BOOKS_KEEP]
+    if old_books:   # only the newest books stay on his desk; everything else he keeps for good
+        have[:] = [x for x in have if not any(x is o for o in old_books)]
     if fresh:
         if key == "parts_box":
             s["parts"] = min(config.MAX_PARTS, s["parts"] + config.PARTS_BOX_PARTS)

@@ -53,6 +53,16 @@ class Belongings(unittest.TestCase):
         self.assertEqual([b.get("topic") for b in r.s["belongings"]], ["volcanoes", "whales"])
         self.assertEqual(belongings.books(r.s), 2)
 
+    def test_lots_of_books_never_push_out_other_things(self):
+        _, r, _ = make()
+        give(r, "lamp")
+        for i in range(config.BOOKS_KEEP + 5):
+            give(r, "book", T0 + 1000 * (i + 1), topic="topic %d" % i)
+        keys = [b["key"] for b in r.s["belongings"]]
+        self.assertIn("lamp", keys)
+        self.assertEqual(keys.count("book"), config.BOOKS_KEEP)
+        self.assertEqual(r.s["belongings"][-1]["topic"], "topic %d" % (config.BOOKS_KEEP + 4))
+
     def test_effects_are_small_and_only_help_what_already_helps(self):
         _, r, _ = make()
         fx = config.ACTIONS["ponder"]["fx"]

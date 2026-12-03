@@ -203,6 +203,7 @@ TELESCOPE_SKY = 1.15       # loneliness eased while watching the sky
 RADIO_TINKER = -0.03       # extra loneliness eased per minute of tinkering
 BOOK_BROWSE = 0.04         # curiosity satisfied while browsing, per book ...
 BOOKS_MAX = 3              # ... counting at most this many books
+BOOKS_KEEP = 8             # he keeps this many books on his desk (older ones go back in the box)
 SHELF_EXTRA = 10           # more room on his shelf for found things
 
 # Habits (robot/habits.py): learned from repetition, plain rules.

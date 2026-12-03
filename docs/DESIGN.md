@@ -739,7 +739,7 @@ when he does the thing it is for. Each one has one small effect on one of his ow
 | second workbench | by his old terminal | sorting lessons clears confusion x1.1 |
 | telescope | on a tripod at his sky spot; he stands at it to look for Earth | watching the sky eases loneliness x1.15 |
 | stronger radio | on his bench, its light blinks while he tinkers | tinkering eases loneliness a little |
-| a book about X | stacked on his computer desk (one per book, up to 6 shown) | browsing satisfies curiosity +4% per book, 3 at most |
+| a book about X | stacked on his computer desk (he keeps the newest 8, up to 6 shown) | browsing satisfies curiosity +4% per book, 3 at most |
 | bigger shelf | beside his old shelf; found things spill onto it | room for 10 more found things |
 | lamp | a tall work lamp over his sorting spot; lights up at night while he works | sorting at night clears confusion x1.15 |
 
