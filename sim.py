@@ -9,7 +9,9 @@ progress levels, lookups per day and cache hit rate.
 """
 import argparse, collections, os, random, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from robot import config, fuel
+import json
+from robot import config, fuel, salvage
+from robot.llm import LLM
 from robot.engine import Robot, day_key
 from robot.lessons import Teacher
 from robot.research import FakeResearcher
@@ -32,11 +34,27 @@ def lesson_for(rng, i_topic, kind):
                        "I feel tired today"]) + " " + str(rng.randint(1, 50))
 
 
-def run(days, visitors, scenario, seed=1):
+def fake_ai(rng):
+    """A careless stand-in for a language model: picks random moves (sometimes illegal), sometimes babbles."""
+    def answer(prompt, max_tokens, temperature):
+        if "as data: " not in prompt:
+            return None          # it only plays the action-choosing part
+        menu = json.loads(prompt.split("as data: ", 1)[1])["menu"]
+        roll = rng.random()
+        if roll < 0.1:
+            return "hmm, maybe he should go outside?"
+        pool = list(config.ACTIONS) if roll < 0.25 else menu
+        moves = rng.sample(pool, min(len(pool), rng.randint(1, 3)))
+        return json.dumps({"moves": moves, "reason": "it feels right"})
+    return answer
+
+
+def run(days, visitors, scenario, seed=1, ai=False):
     rng = random.Random(seed)
     st = Store(os.path.join(tempfile.mkdtemp(), "sim.db"))
     t0 = time.mktime((2027, 1, 1, 0, 0, 0, 0, 0, -1))
-    r = Robot(st, rng=random.Random(seed), now=t0)
+    llm = LLM(st, key="fake", cap=config.LLM_DAILY_CAP, transport=fake_ai(random.Random(seed + 7))) if ai else None
+    r = Robot(st, llm=llm, rng=random.Random(seed), now=t0)
     res = FakeResearcher(synthetic(6000))
     teacher = Teacher(r, res)
     acts, moods = collections.Counter(), collections.Counter()
@@ -64,6 +82,8 @@ def run(days, visitors, scenario, seed=1):
                 else:
                     text = lesson_for(rng, 0, k)
                 plan.append((rng.uniform(8, 23) * 3600, who, text))
+            if rng.random() < 0.15:     # some visitors leave him a little something
+                plan.append((rng.uniform(8, 23) * 3600, who, "LEAVE"))
         if scenario == "bots":
             for i in range(200):   # one bot repeating, one bot with varied nonsense
                 plan.append((rng.uniform(0, 24) * 3600, "bot-repeat", "Thing1 is a city"))
@@ -74,9 +94,15 @@ def run(days, visitors, scenario, seed=1):
             t += 600
             while pi < len(plan) and t0 + d * 86400 + plan[pi][0] <= t:
                 _, who, text = plan[pi]
-                teacher.teach(text, "", who, t)
+                if text == "LEAVE":
+                    salvage.leave(st, rng.choice(list(salvage.OBJECTS)), rng.choice(list(salvage.PLACES)), who, "",
+                                  t, day_key(t))
+                else:
+                    teacher.teach(text, "", who, t)
                 pi += 1
             teacher.process_queue(t, 20)
+            if ai:
+                r.maybe_plan(t)
             r._step(t, 10)
             acts[r.s["action"]] += 1
             moods[r.mood(t)] += 1
@@ -99,12 +125,19 @@ def run(days, visitors, scenario, seed=1):
     events = collections.Counter(row["type"] for row in st.q("select type from events"))
     body = dict(storms=r.s.get("storms", 0), calls=r.s.get("calls", 0), glitches=r.s.get("glitches", 0), repairs=r.s.get("repairs_done", 0), parts=r.s["parts"],
                 wear_avg=sum(wears) / max(1, len(wears)), events=events)
-    return dict(body=body, acts=acts, moods=moods, lo=lo, hi=hi, monthly=monthly, look=look, hits=hits, miss=miss,
+    s = r.s
+    mind = dict(habits=[h["line"] for h in s.get("habits") or []], wants=collections.Counter(w["status"] for w in s.get("wants") or []),
+                want_kinds=collections.Counter(w["key"] for w in s.get("wants") or []),
+                salvage=collections.Counter(row["status"] for row in st.q("select status from salvage")),
+                hoard=len(salvage.hoard(st)), mood_shifts=s.get("mood_shifts", 0),
+                ai=dict(plans=s.get("plans_made", 0), failed=s.get("plans_failed", 0), picks=s.get("ai_picks", 0),
+                        refused=s.get("moves_refused", 0), calls=sum(row["value"] for row in st.q("select value from counters where name='llm_act'"))))
+    return dict(mind=mind, body=body, acts=acts, moods=moods, lo=lo, hi=hi, monthly=monthly, look=look, hits=hits, miss=miss,
                 fuel_by=fuel_by, lessons=st.count_memories(), rejected=st.q("select name, sum(value) v from counters where name like 'rejected_%' group by name"))
 
 
-def report(days, visitors, scenario):
-    out = run(days, visitors, scenario)
+def report(days, visitors, scenario, ai=False):
+    out = run(days, visitors, scenario, ai=ai)
     tot = sum(out["acts"].values())
     lines = ["Simulation: %d days, ~%d visitors/day, scenario=%s" % (days, visitors, scenario), "", "Action mix:"]
     lines += ["  %-11s %5.1f %%" % (a, 100 * n / tot) for a, n in out["acts"].most_common()]
@@ -124,6 +157,14 @@ def report(days, visitors, scenario):
             100 * out["hits"] / max(1, out["hits"] + out["miss"]))]
     if out["fuel_by"]:
         lines += ["", "Fuel earned: " + ", ".join("%s %.1f" % kv for kv in out["fuel_by"].items())]
+    mi = out["mind"]
+    lines += ["", "His mind: %d mood shifts (%.1f/day); habits now: %s" % (mi["mood_shifts"], mi["mood_shifts"] / days, "; ".join(mi["habits"]) or "none"),
+              "Wants: %s; kinds: %s" % (dict(mi["wants"]), dict(mi["want_kinds"])),
+              "Salvage: %s; on his shelf: %d" % (dict(mi["salvage"]), mi["hoard"])]
+    if ai:
+        a = mi["ai"]
+        lines += ["AI choices (fake careless model): %d calls (%.1f/day), %d plans, %d bad replies, %d moves used, %d refused by the world" % (
+            a["calls"], a["calls"] / days, a["plans"], a["failed"], a["picks"], a["refused"])]
     lines += ["Rejected: " + (", ".join("%s %d" % (r["name"][9:], r["v"]) for r in out["rejected"]) or "none")]
     return "\n".join(lines)
 
@@ -133,5 +174,6 @@ if __name__ == "__main__":
     ap.add_argument("--days", type=int, default=60)
     ap.add_argument("--visitors", type=int, default=15)
     ap.add_argument("--scenario", default="normal", choices=["normal", "bots"])
+    ap.add_argument("--ai", action="store_true", help="let a careless fake model choose actions from the menu")
     a = ap.parse_args()
-    print(report(a.days, a.visitors, a.scenario))
+    print(report(a.days, a.visitors, a.scenario, a.ai))
