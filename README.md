@@ -75,6 +75,8 @@ piece in the Blender window:
 ```
 
 Leave out `--watch` and add `--background` to build it in a few seconds without a window.
+There are two designs: the default (tank treads, bow tie) and `--style carnival`, an old
+fairground robot saved as `web/models/bozo-carnival.glb` (try it with `?model=bozo-carnival`).
 If the model is missing or fails to load, the page shows the old block robot.
 `?model=off` on the page shows the block robot; `?model=name` loads
 `web/models/name.glb` instead, so another model (for example one from Meshy) can be
