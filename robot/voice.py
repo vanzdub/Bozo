@@ -70,6 +70,15 @@ LINES = {
         "half of it matches what I found about {title}. I'll keep it, but carefully.",
         "I found {title}, and part of it fits. I'm putting it on a shelf marked 'probably'.",
     ],
+    # gentle corrections, added after the verdict line (see Teacher._gentle)
+    "set_right": ["you got {right} right!", "{right}: yes, that part checks out.", "you were right about {right}."],
+    "set_off": ["but I couldn't find {off} in what I read.", "I didn't see {off} anywhere, though.",
+                "the part about {off} I couldn't find."],
+    "set_read": ["here's what I read: \u201c{read}\u201d", "the archive says: \u201c{read}\u201d",
+                 "what I found: \u201c{read}\u201d"],
+    "set_about": ["(what I read about {title}: {about}.)", "(the archive calls {title} \u201c{about}\u201d.)"],
+    "set_kind": ["no harm done. I mix things up all the time!", "thank you for teaching me anyway!",
+                 "that's all right. now we both know!", "I'm still glad you told me."],
     "unclear": [
         "I found {title}, but I can't tell if that part is right. I'll keep it as unsure.",
         "the archive talks about {title}, but it doesn't say that exactly. I'll keep it with a question mark.",
@@ -207,7 +216,7 @@ REMINDS = ["that reminds me of {other}.", "I wonder if it has anything to do wit
            "I'll put it near {other} on the racks."]
 CLOSERS = ["what else do you know?", "teach me more?", "*happy beeps*", "my racks are growing!",
            "I'm going to draw that later."]
-PLAIN = {"rejected", "banned", "slow_down", "daily_limit", "global_limit", "answered_now",
+PLAIN = {"set_right", "set_off", "set_read", "set_about", "set_kind", "rejected", "banned", "slow_down", "daily_limit", "global_limit", "answered_now",
          "answered_later", "wondering", "fixed_prefix", "belief"}
 GOOD = {"confirmed", "partly", "fixed", "duplicate_new", "remembered", "checking", "story"}
 MAX_CHARS = 300

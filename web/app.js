@@ -103,6 +103,13 @@ function wallItem(l) {
   li.appendChild(who);
   if (l.answer_to) li.appendChild(el("div", "who", "answered Bozo's question: " + l.answer_to));
   if (l.reply) li.appendChild(el("div", "bozo", "Bozo: " + l.reply));
+  if (l.drawing && window.BozoDraw) {   // what he drew from the lesson and what he read
+    const c = document.createElement("canvas");
+    c.width = 240; c.height = 200; c.className = "wall-pic";
+    c.setAttribute("aria-label", "Bozo's drawing of what he was taught and what he read");
+    window.BozoDraw.drawSpec(c, l.drawing);
+    li.appendChild(c);
+  }
   return li;
 }
 async function loadWall(older) {

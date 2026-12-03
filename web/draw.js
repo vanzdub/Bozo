@@ -293,6 +293,14 @@ function drawSpec(canvas, spec) {
     }
     fn(ctx, o.x * w, o.y * h, o.r * size, rnd, { color: o.c, wobble: wobble * 3, size: o.r * size, passes: spec.style === "bright" ? 2 : 3, f: o.f, txt: o.txt });
     ctx.restore();
+    const R = o.r * size;
+    if (o.m === "x") {   // what he read says otherwise: crossed out
+      crayon(ctx, [[o.x * w - R, o.y * h - R], [o.x * w + R, o.y * h + R]], rnd, { color: "#c0392b", wobble: 2, size: R * 0.5, passes: 2, width: Math.max(3, R * 0.09) });
+      crayon(ctx, [[o.x * w + R, o.y * h - R], [o.x * w - R, o.y * h + R]], rnd, { color: "#c0392b", wobble: 2, size: R * 0.5, passes: 2, width: Math.max(3, R * 0.09) });
+    } else if (o.m === "q") {   // he couldn't find this part: a little question mark
+      ctx.save(); ctx.fillStyle = "rgba(183,134,42,0.9)"; ctx.font = "bold " + Math.round(R * 0.9) + "px 'Comic Sans MS', 'Chalkboard SE', cursive";
+      ctx.fillText("?", o.x * w + R * 0.6, o.y * h - R * 0.5); ctx.restore();
+    }
   });
   // confusion and uncertainty show up as scribbles over the picture
   for (let i = 0; i < (spec.scribbles || 0); i++) {

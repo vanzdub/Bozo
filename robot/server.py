@@ -193,15 +193,17 @@ class App:
         rows = self.store.q("SELECT * FROM lessons WHERE %s ORDER BY id DESC LIMIT ?" % where, tuple(args) + (limit,))
         out = []
         for l in rows:
-            src = None
+            src, pic = None, None
             if l.get("memory_id"):
                 m = self.store.memory(l["memory_id"])
                 if m and m.get("sources"):
                     src = m["sources"][0]
+                if m and not m.get("hidden") and l["status"] not in ("checking", "pending", "duplicate"):
+                    pic = m.get("drawing")     # his idea of what he was taught and looked up
             out.append({"id": l["id"], "text": l["text"], "name": l["name"] or "a visitor",
                         "status": l["status"], "badge": STATUS_TEXT.get(l["status"], l["status"]),
                         "reply": l.get("reply") or "", "at": l["received_at"], "source": src,
-                        "answer_to": l.get("answer_to") or ""})
+                        "answer_to": l.get("answer_to") or "", "drawing": pic})
         return out
 
     def table(self, now=None):
