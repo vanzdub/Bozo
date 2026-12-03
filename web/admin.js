@@ -81,6 +81,7 @@ async function loadWants() {
     const li = el("li");
     li.appendChild(el("div", "#" + w.id + " [" + w.status + "] " + w.text));
     li.appendChild(el("div", "because " + w.why + (w.note ? " · " + w.note : "")));
+    if (w.where) li.appendChild(el("div", (w.status === "open" ? "if you grant it, it appears " : "it's ") + w.where + " (" + w.does + ")"));
     if (w.status === "open") {
       const note = el("input"); note.placeholder = "what you did (optional)"; note.maxLength = 140;
       li.appendChild(note);

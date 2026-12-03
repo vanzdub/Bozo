@@ -10,7 +10,7 @@ progress levels, lookups per day and cache hit rate.
 import argparse, collections, os, random, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import json
-from robot import beliefs, config, fuel, salvage
+from robot import beliefs, config, fuel, salvage, wants
 from robot.llm import LLM
 from robot.engine import Robot, day_key
 from robot.lessons import Teacher
@@ -50,7 +50,7 @@ def fake_ai(rng):
     return answer
 
 
-def run(days, visitors, scenario, seed=1, ai=False, db=None):
+def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
     rng = random.Random(seed)
     st = Store(db or os.path.join(tempfile.mkdtemp(), "sim.db"))
     t0 = time.mktime((2027, 1, 1, 0, 0, 0, 0, 0, -1))
@@ -114,6 +114,10 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None):
                 lo[k] = min(lo.get(k, 100), r.s[k]); hi[k] = max(hi.get(k, 0), r.s[k])
             wears.append(r.s["wear"])
         r.s["last_ts"] = t
+        if grant:   # the owner grants every wish that has waited two days
+            for w in list(r.s.get("wants") or []):
+                if w["status"] == "open" and t - w["at"] > 2 * 86400:
+                    wants.grant(r, w["id"], t, "")
         for k, b in (r.s.get("beliefs") or {}).items():
             bel_lo[k] = min(bel_lo.get(k, 1), b["sure"]); bel_hi[k] = max(bel_hi.get(k, 0), b["sure"])
         if (d + 1) % 30 == 0 or d == days - 1:
@@ -135,7 +139,7 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None):
     mind = dict(habits=[h["line"] for h in s.get("habits") or []], wants=collections.Counter(w["status"] for w in s.get("wants") or []),
                 want_kinds=collections.Counter(w["key"] for w in s.get("wants") or []),
                 salvage=collections.Counter(row["status"] for row in st.q("select status from salvage")),
-                hoard=len(salvage.hoard(st)), mood_shifts=s.get("mood_shifts", 0),
+                hoard=len(salvage.hoard(st)), things=[b["key"] for b in s.get("belongings") or []], mood_shifts=s.get("mood_shifts", 0),
                 ai=dict(plans=s.get("plans_made", 0), failed=s.get("plans_failed", 0), picks=s.get("ai_picks", 0),
                         refused=s.get("moves_refused", 0), calls=sum(row["value"] for row in st.q("select value from counters where name='llm_act'"))))
     mind["beliefs"] = [(b["key"], b["sure"], b["words"], bel_lo.get(b["key"], 0.5), bel_hi.get(b["key"], 0.5))
@@ -148,8 +152,8 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None):
                 fuel_by=fuel_by, lessons=st.count_memories(), rejected=st.q("select name, sum(value) v from counters where name like 'rejected_%' group by name"))
 
 
-def report(days, visitors, scenario, ai=False, db=None):
-    out = run(days, visitors, scenario, ai=ai, db=db)
+def report(days, visitors, scenario, ai=False, db=None, grant=False):
+    out = run(days, visitors, scenario, ai=ai, db=db, grant=grant)
     tot = sum(out["acts"].values())
     lines = ["Simulation: %d days, ~%d visitors/day, scenario=%s" % (days, visitors, scenario), "", "Action mix:"]
     lines += ["  %-11s %5.1f %%" % (a, 100 * n / tot) for a, n in out["acts"].most_common()]
@@ -172,7 +176,8 @@ def report(days, visitors, scenario, ai=False, db=None):
     mi = out["mind"]
     lines += ["", "His mind: %d mood shifts (%.1f/day); habits now: %s" % (mi["mood_shifts"], mi["mood_shifts"] / days, "; ".join(mi["habits"]) or "none"),
               "Wants: %s; kinds: %s" % (dict(mi["wants"]), dict(mi["want_kinds"])),
-              "Salvage: %s; on his shelf: %d" % (dict(mi["salvage"]), mi["hoard"])]
+              "Salvage: %s; on his shelf: %d" % (dict(mi["salvage"]), mi["hoard"]),
+              "His things (granted wants): %s" % (", ".join(mi["things"]) or "none")]
     lines += ["Beliefs (now, range): " + "; ".join("%s %.2f %s (%.2f-%.2f)" % b for b in mi["beliefs"])
               + "; %d changes of mind" % b["events"].get("belief", 0)]
     rd = mi["reading"]
@@ -193,6 +198,7 @@ if __name__ == "__main__":
     ap.add_argument("--visitors", type=int, default=15)
     ap.add_argument("--scenario", default="normal", choices=["normal", "bots"])
     ap.add_argument("--ai", action="store_true", help="let a careless fake model choose actions from the menu")
+    ap.add_argument("--grant", action="store_true", help="the owner grants every wish that has waited two days")
     ap.add_argument("--keep-db", default=None, help="save the simulated Bozo to this file (to look at with devserver.py)")
     a = ap.parse_args()
-    print(report(a.days, a.visitors, a.scenario, a.ai, a.keep_db))
+    print(report(a.days, a.visitors, a.scenario, a.ai, a.keep_db, a.grant))

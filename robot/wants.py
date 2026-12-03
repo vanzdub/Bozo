@@ -4,10 +4,11 @@ Plain rules notice the cause (a dust storm, a nearly empty battery, a worn
 body with no spare parts, a long quiet stretch, a question nobody answered...)
 and he adds a want with "what brought it on". The owner can grant a want from
 the admin page, and he is told ("someone gave me a cover for my solar panel!").
-Nobody granting it for WANT_LET_GO_DAYS: he lets it go. Granting changes his
-mood and words only: no fuel, no progress, no change to the rules of his world.
+Nobody granting it for WANT_LET_GO_DAYS: he lets it go. A granted want becomes
+a real object in his world (robot/belongings.py) with one small effect that
+fits it. Still no fuel, no progress, no change to the rules of his world.
 """
-from . import config
+from . import belongings, config
 
 # key: what he wants ({topic} is filled in for book)
 CATALOGUE = {
@@ -53,6 +54,8 @@ def notice(robot, key, t, why, topic=""):
     s["want_seq"] = s.get("want_seq", 0) + 1
     w = {"id": s["want_seq"], "key": key, "text": text, "why": why[:160], "at": t, "status": "open",
          "sol": _sol(robot, t)}
+    if key == "book":
+        w["topic"] = (topic or "that")[:40]
     wants.append(w)
     del wants[:-40]
     robot.store.event(t, "want", "I wish I had %s. (%s)" % (text, why))
@@ -80,6 +83,7 @@ def grant(robot, wid, t, note=""):
     for w in s.get("wants") or []:
         if w["id"] == wid and w["status"] == "open":
             w["status"], w["done_at"], w["note"] = "granted", t, note[:140]
+            belongings.give(robot, w, t)
             for k, v in config.GRANT_FX.items():
                 s[k] = max(0.0, min(100.0, s[k] + v))
             line = robot.rng.choice(THANKS).format(thing=w["text"])
@@ -109,4 +113,6 @@ def public(s):
     order = {"open": 0, "granted": 1, "let go": 2}
     rows = sorted(s.get("wants") or [], key=lambda w: (order.get(w["status"], 3), -w["at"]))
     return [{"id": w["id"], "text": w["text"], "why": w["why"], "status": w["status"], "at": w["at"],
-             "sol": w.get("sol"), "note": w.get("note", ""), "done_at": w.get("done_at")} for w in rows[:15]]
+             "sol": w.get("sol"), "note": w.get("note", ""), "done_at": w.get("done_at"),
+             "where": belongings.THINGS.get(w["key"], ("", ""))[0],
+             "does": belongings.THINGS.get(w["key"], ("", ""))[1]} for w in rows[:15]]

@@ -6,7 +6,7 @@ action at that place; then he picks it up and decides, by plain rules, whether
 it goes on his shelf (his hoard) or stays where it was. Things nobody finds for
 SALVAGE_LOST_DAYS are covered by the sand. None of this earns fuel.
 """
-from . import config
+from . import belongings, config
 
 OBJECTS = {
     "bolt": "a shiny bolt", "marble": "a glass marble", "bottlecap": "a bottle cap", "button": "a button",
@@ -97,9 +97,10 @@ def decide(robot, row, t):
             score += 0.15
             break
     hoard = store.q("SELECT id, kind FROM salvage WHERE status='kept' ORDER BY found_at")
-    score -= 0.3 * len(hoard) / config.HOARD_MAX
+    room = belongings.hoard_max(s)
+    score -= 0.3 * len(hoard) / room
     keep = score > 0.4
-    if keep and len(hoard) >= config.HOARD_MAX:
+    if keep and len(hoard) >= room:
         tw = tastes(robot)
         worst = min(hoard, key=lambda h: tw.get(h["kind"], 0))
         if tw.get(worst["kind"], 0) < like:
@@ -128,8 +129,8 @@ def hoard(store):
     return [r["kind"] for r in store.q("SELECT kind FROM salvage WHERE status='kept' ORDER BY found_at")]
 
 
-def public(store, now):
-    kept = store.q("SELECT * FROM salvage WHERE status='kept' ORDER BY found_at DESC LIMIT ?", (config.HOARD_MAX,))
+def public(store, now, room=None):
+    kept = store.q("SELECT * FROM salvage WHERE status='kept' ORDER BY found_at DESC LIMIT ?", (room or config.HOARD_MAX,))
     recent = store.q("SELECT * FROM salvage ORDER BY id DESC LIMIT 12")
     word = {"waiting": "waiting to be found", "kept": "he found it and kept it", "left": "he found it and left it",
             "lost": "the sand covered it"}

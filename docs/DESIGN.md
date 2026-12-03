@@ -619,7 +619,7 @@ dictionary), more than 10 lessons waiting (a second workbench), Earth hidden by 
 blocking his radio (a stronger radio), a question nobody answered (a book about it, one at a time), working in
 the dark (a lamp), a full shelf (a bigger shelf). At most 5 open; unanswered for 30 days he lets one go. The
 owner grants a want on the admin page (with an optional note) and he is told: a thank-you, a mood lift, an
-event and a diary line. Words and mood only. The admin page can also "tell him something" (filtered, 140
+event and a diary line, and the thing appears in his world (section 28). The admin page can also "tell him something" (filtered, 140
 characters), which he hears as news from his creator.
 
 **His mind page** (`/mind`, `web/mind.html`). What he's doing, where and why (and the rest of an AI plan),
@@ -721,3 +721,31 @@ Beliefs are words only: they never change needs, memories, fuel or hidden progre
 home. Simulation: 60 days of normal visitors ends with all five fairly or very sure; with bots sending nonsense,
 "what visitors teach me is usually true" falls to about 0.6; quiet weeks and storms pull the others down.
 `python3 sim.py --keep-db file.db` saves the simulated Bozo so the page can be looked at with `devserver.py`.
+
+## 28. Things he was given (added 2026-12-03 at the owner's request)
+When the owner grants a want it becomes a real object in his 3D world (`robot/belongings.py`, stored in
+`state["belongings"]`, drawn in `web/world.js` from simple shapes). It goes where it makes sense and he uses it
+when he does the thing it is for. Each one has one small effect on one of his own activities (numbers in
+`config.py` under "Belongings"; set a multiplier to 1.0 to switch it off). No fuel, no progress, no memories.
+
+| Want | Where it goes | What it does |
+|---|---|---|
+| panel cover | rolled up by the solar panel; pulled over it in a dust storm | charging in a storm x1.25 |
+| bigger battery | a chunky pack by his charging dock (its gauge shows his battery) | all battery drain x0.9 |
+| box of spare parts | on the sand by his bench | 3 spare parts, once |
+| oil | a can on his bench | wear x0.85 |
+| someone to talk to | a little puppet friend on a crate at his sky spot | loneliness creeps up x0.9 |
+| dictionary | open on a reading stand at his thinking spot | pondering clears confusion x1.15 |
+| second workbench | by his old terminal | sorting lessons clears confusion x1.1 |
+| telescope | on a tripod at his sky spot; he stands at it to look for Earth | watching the sky eases loneliness x1.15 |
+| stronger radio | on his bench, its light blinks while he tinkers | tinkering eases loneliness a little |
+| a book about X | stacked on his computer desk (he keeps the newest 8, up to 6 shown) | browsing satisfies curiosity +4% per book, 3 at most |
+| bigger shelf | beside his old shelf; found things spill onto it | room for 10 more found things |
+| lamp | a tall work lamp over his sorting spot; lights up at night while he works | sorting at night clears confusion x1.15 |
+
+Effects only make something that already helps help a little more; they never add a new need change (except the
+radio's small comfort) and never touch `ACTIONS` itself. When a gift arrives he goes to look at it for
+`ADMIRE_MIN` minutes (in 3D only; his action and needs don't change). Wants granted before this change become
+objects on the next start, without the visit or the parts. Look at an object up close in 3D to read what it is,
+when he got it and what it does; the brain page and admin page say where each one is.
+`python3 sim.py --grant` grants every wish after two days, to compare with a run where nobody grants anything.

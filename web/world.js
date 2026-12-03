@@ -292,17 +292,158 @@ function hoardShape(kind) {
   return new THREE.Mesh(g, mat(color));
 }
 function showHoard(kinds) {
-  kinds = (kinds || []).slice(-20);
-  const key = kinds.join(",");
+  kinds = (kinds || []).slice(-(things.shelf && things.shelf.visible ? 30 : 21));
+  const key = kinds.join(",") + (things.shelf && things.shelf.visible ? "+" : "");
   if (shelf.userData.key === key) return;
   shelf.userData.key = key;
-  hoardItems.forEach((m) => shelf.remove(m)); hoardItems.length = 0;
+  hoardItems.forEach((m) => m.parent && m.parent.remove(m)); hoardItems.length = 0;
   kinds.forEach((k, i) => {
     const m = hoardShape(k);
-    const row = Math.floor(i / 7), col = i % 7;
+    const spill = i >= 21 && things.shelf && things.shelf.visible, j = spill ? i - 21 : i;
+    const row = Math.floor(j / 7), col = j % 7;
     m.position.set(-1.2 + col * 0.4, 0.62 + row * 0.7, 0);
-    shelf.add(m); hoardItems.push(m);
+    (spill ? things.shelf : shelf).add(m); hoardItems.push(m);
   });
+}
+
+// ---------------------------------------------------------------- his things (granted wants)
+// Each want the owner granted becomes an object where it makes sense (robot/belongings.py).
+// Simple shapes, built here; nothing is shown until he actually owns it.
+const things = {};          // key -> group (books: one group holding the stack)
+const thingWalls = {};      // key -> [xmin, xmax, zmin, zmax], only solid once he owns it
+const thingMeshes = [];     // for the look-at label
+const BOOK_COLORS = ["#8c2f39", "#2f5d8c", "#3f7a4a", "#b8862f", "#6b4a8c"];
+const tarpMat = mat("#c9a46a");
+function thingGroup(key, x, z, label) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.visible = false; g.userData = { key, label };
+  scene.add(g); things[key] = g; return g;
+}
+function tag(g) { g.traverse((o) => { if (o.isMesh) { o.userData.thing = g; thingMeshes.push(o); } }); }
+// panel cover: rolled up by the panel, pulled over it in a dust storm
+const coverRoll = thingGroup("panel_cover", 19, -5.2);
+mesh(new THREE.CylinderGeometry(0.25, 0.25, 2.8, 10), tarpMat, 0, 0.27, 0, coverRoll).rotation.x = Math.PI / 2;
+[-0.9, 0.9].forEach((z) => mesh(new THREE.TorusGeometry(0.27, 0.04, 6, 12), mat("#5a4a32"), 0, 0.27, z, coverRoll));
+const coverSheet = mesh(new THREE.BoxGeometry(5.2, 0.05, 3.2), tarpMat, 0, 1.82, 0, panel);
+coverSheet.rotation.x = -0.5; coverSheet.visible = false;
+tag(coverRoll);
+// a bigger battery: a chunky pack by his charging dock, with a cable
+const bigBat = thingGroup("battery", -10.6, -48.4);
+mesh(new THREE.BoxGeometry(1.3, 1.1, 0.9), mat("#2f3a40", { metalness: 0.3 }), 0, 0.55, 0, bigBat);
+mesh(new THREE.BoxGeometry(1.32, 0.15, 0.92), mat("#d9b02b"), 0, 0.85, 0, bigBat);
+[-0.35, 0.35].forEach((x, i) => mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.15, 8), mat(i ? "#e0455a" : "#222"), x, 1.17, 0, bigBat));
+const batGauge = mesh(new THREE.PlaneGeometry(0.8, 0.18), new THREE.MeshBasicMaterial({ color: "#7fe08a" }), 0, 0.45, 0.46, bigBat);
+mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 6), mat("#111"), -1.3, 0.05, 0.6, bigBat).rotation.z = Math.PI / 2;
+thingWalls.battery = [-11.3, -9.9, -48.9, -47.9];
+tag(bigBat);
+// a box of spare parts, on the sand by his bench
+const partsBox = thingGroup("parts_box", 21.9, -9.6);
+mesh(new THREE.BoxGeometry(0.9, 0.5, 0.6), mat("#4f6b3a"), 0, 0.25, 0, partsBox);
+mesh(new THREE.BoxGeometry(0.92, 0.06, 0.62), mat("#3c5230"), 0, 0.53, -0.18, partsBox).rotation.x = -0.9;
+[["#9aa0a6", -0.2], ["#b87333", 0.05], ["#6f7a80", 0.25]].forEach(([c, x]) =>
+  mesh(new THREE.TorusGeometry(0.08, 0.03, 6, 10), mat(c), x, 0.52, 0.05, partsBox));
+thingWalls.parts_box = [21.4, 22.4, -9.95, -9.25];
+tag(partsBox);
+// a can of oil, on his bench
+const oilCan = thingGroup("oil", 25.25, -10.35);
+mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.4, 12), mat("#c0392b", { metalness: 0.4, roughness: 0.5 }), 0, 1.38, 0, oilCan);
+mesh(new THREE.CylinderGeometry(0.02, 0.04, 0.4, 6), mat("#9aa0a6"), 0.15, 1.65, 0, oilCan).rotation.z = -0.8;
+tag(oilCan);
+// a stronger radio, on his bench (its little light blinks while he tinkers)
+const radio = thingGroup("radio", 22.85, -10.35);
+mesh(new THREE.BoxGeometry(0.6, 0.35, 0.3), mat("#5b4636"), 0, 1.35, 0, radio);
+mesh(new THREE.CircleGeometry(0.11, 12), mat("#2a2a2a"), -0.13, 1.35, 0.16, radio);
+mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.7, 4), mat("#ccc"), 0.22, 1.85, 0, radio).rotation.z = -0.3;
+const radioLight = mesh(new THREE.SphereGeometry(0.035, 6, 6), new THREE.MeshBasicMaterial({ color: "#3fdc6a" }), 0.16, 1.42, 0.16, radio);
+tag(radio);
+// someone to talk to: a little puppet friend, sitting on a crate at his sky spot
+const puppet = thingGroup("company", -6.6, 15.2);
+mesh(new THREE.BoxGeometry(0.7, 0.5, 0.7), mat("#7a5a3a"), 0, 0.25, 0, puppet);
+mesh(new THREE.ConeGeometry(0.25, 0.55, 10), mat("#2f5d8c"), 0, 0.78, 0, puppet);
+mesh(new THREE.SphereGeometry(0.17, 12, 10), mat("#f1dcc4"), 0, 1.15, 0, puppet);
+mesh(new THREE.SphereGeometry(0.05, 8, 6), mat("#e0455a"), 0, 1.13, 0.17, puppet);
+mesh(new THREE.ConeGeometry(0.14, 0.35, 10), mat("#f2c94c"), 0, 1.42, 0, puppet).rotation.z = 0.25;
+mesh(new THREE.SphereGeometry(0.05, 6, 6), mat("#e0455a"), -0.08, 1.6, 0, puppet);
+thingWalls.company = [-7, -6.2, 14.8, 15.6];
+tag(puppet);
+// a telescope on a tripod at his sky spot, pointing at where Earth rises
+const scope = thingGroup("telescope", -9.6, 13);
+const apex = new THREE.Vector3(0, 1.45, 0), UP = new THREE.Vector3(0, 1, 0);
+[0, 2.1, 4.2].forEach((a) => {   // three legs from the sand up to one point
+  const foot = new THREE.Vector3(Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45), d = apex.clone().sub(foot);
+  const leg = mesh(new THREE.CylinderGeometry(0.03, 0.03, d.length(), 5), mat("#3d4146"), 0, 0, 0, scope);
+  leg.position.copy(foot).addScaledVector(d, 0.5); leg.quaternion.setFromUnitVectors(UP, d.normalize());
+});
+const tube = new THREE.Group(); tube.position.copy(apex); scope.add(tube);
+mesh(new THREE.CylinderGeometry(0.1, 0.13, 1.3, 12), mat("#e8e2d4", { metalness: 0.2 }), 0, 0.3, 0, tube);
+mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.12, 12), mat("#c05a32"), 0, 0.92, 0, tube);
+tube.quaternion.setFromUnitVectors(UP, new THREE.Vector3(-0.45, 0.6, -0.65).normalize());   // toward where Earth shows at night
+thingWalls.telescope = [-10, -9.2, 12.6, 13.4];
+tag(scope);
+// a dictionary, open on a reading stand at his thinking spot
+const dict = thingGroup("dictionary", 1.5, -40.6);
+mesh(new THREE.CylinderGeometry(0.05, 0.08, 1.1, 6), mat("#4b4038"), 0, 0.55, 0, dict);
+const stand = mesh(new THREE.BoxGeometry(0.7, 0.05, 0.5), mat("#6d5a48"), 0, 1.12, 0, dict); stand.rotation.x = 0.5;
+[-0.17, 0.17].forEach((x, i) => { const p = mesh(new THREE.BoxGeometry(0.32, 0.08, 0.46), mat("#f4ead6"), x, 1.18, 0.02, dict); p.rotation.set(0.5, 0, i ? -0.08 : 0.08); });
+mesh(new THREE.BoxGeometry(0.68, 0.05, 0.48), mat("#2f3b6a"), 0, 1.14, 0.0, dict).rotation.x = 0.5;
+thingWalls.dictionary = [1.2, 1.8, -40.9, -40.3];
+tag(dict);
+// a second workbench, by his old terminal (lessons spread out on it)
+const bench2 = thingGroup("second_bench", 9.3, -48.3);
+mesh(new THREE.BoxGeometry(2.6, 0.12, 1.1), mat("#7a6a55"), 0, 1.0, 0, bench2);
+[[-1.2, -0.45], [1.2, -0.45], [-1.2, 0.45], [1.2, 0.45]].forEach(([x, z]) => mesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), mat("#3d4146"), x, 0.5, z, bench2));
+[-0.8, -0.2, 0.5].forEach((x, i) => mesh(new THREE.BoxGeometry(0.4, 0.01, 0.5), mat("#f4ead6"), x, 1.07 + i * 0.005, (i - 1) * 0.12, bench2).rotation.y = (i - 1) * 0.3);
+mesh(new THREE.BoxGeometry(0.5, 0.25, 0.3), mat("#c27c2c"), 1.0, 1.18, -0.3, bench2);
+thingWalls.second_bench = [7.9, 10.7, -48.9, -47.7];
+tag(bench2);
+// books he wished for, stacked on his computer desk (one per book)
+const bookStack = new THREE.Group(); bookStack.position.set(-0.95, 1.06, 0.25); bookStack.visible = false;
+bookStack.userData = { key: "book" }; desk.add(bookStack); things.book = bookStack;
+// a bigger shelf, next to his old one (the hoard spills onto it)
+const shelf2 = thingGroup("shelf", 20.6, -12.6);
+[0.5, 1.2, 1.9, 2.6].forEach((y) => mesh(new THREE.BoxGeometry(3, 0.08, 0.7), mat("#7a6450"), 0, y, 0, shelf2));
+[-1.45, 1.45].forEach((x) => mesh(new THREE.BoxGeometry(0.1, 2.8, 0.7), mat("#4b4038"), x, 1.4, 0, shelf2));
+thingWalls.shelf = [19, 22.2, -13, -12.2];
+tag(shelf2);
+// a lamp for the warehouse at night: a tall work lamp leaning over his sorting spot
+const lampG = thingGroup("lamp", 2.2, -31.2);
+mesh(new THREE.CylinderGeometry(0.35, 0.4, 0.1, 12), mat("#3d4146"), 0, 0.05, 0, lampG);
+mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.2, 6), mat("#d9b02b"), 0, 1.6, 0, lampG);
+mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 6), mat("#d9b02b"), -0.7, 3.1, 0, lampG).rotation.z = Math.PI / 2.4;
+const lampShade = mesh(new THREE.ConeGeometry(0.35, 0.4, 12, 1, true), mat("#2f3b33", { emissive: "#ffcf7a", emissiveIntensity: 0, side: THREE.DoubleSide }), -1.4, 2.85, 0, lampG);
+const lampBulb = mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: "#7a6a4a" }), -1.4, 2.7, 0, lampG);
+const lampLight = new THREE.PointLight("#ffcf7a", 0, 12, 1.5); lampLight.position.set(-1.4, 2.5, 0); lampG.add(lampLight);
+thingWalls.lamp = [1.8, 2.6, -31.6, -30.8];
+tag(lampG);
+
+// where he stands to look at (or use) each thing
+const THING_SPOTS = { panel_cover: [18.6, -3.8], battery: [-10.6, -46.9], parts_box: [21.9, -8.5], oil: [25.2, -8.8],
+  radio: [22.9, -8.8], company: [-6.6, 13.9], telescope: [-8.9, 13.9], dictionary: [1.5, -39.4], second_bench: [9.3, -47],
+  book: [-4.9, -47.1], shelf: [20.6, -11.4], lamp: [0.6, -31.4] };
+let owned = {};             // key -> belonging (books: a list)
+function showThings(list) {
+  list = list || [];
+  const key = list.map((b) => b.key + ":" + (b.topic || "")).join(",");
+  if (showThings.key === key) return;
+  showThings.key = key;
+  owned = {};
+  list.forEach((b) => { if (b.key === "book") (owned.book = owned.book || []).push(b); else owned[b.key] = b; });
+  Object.keys(things).forEach((k) => (things[k].visible = !!owned[k]));
+  // the book stack: one book per book he was given (newest on top)
+  while (bookStack.children.length) {
+    const m = bookStack.children.pop();
+    const i = thingMeshes.indexOf(m); if (i >= 0) thingMeshes.splice(i, 1);
+  }
+  (owned.book || []).slice(-6).forEach((b, i) => {
+    const m = mesh(new THREE.BoxGeometry(0.42 - (i % 2) * 0.04, 0.1, 0.3), mat(BOOK_COLORS[i % BOOK_COLORS.length]), 0, 0.05 + i * 0.105, 0, bookStack);
+    m.rotation.y = ((i * 37) % 7 - 3) * 0.06;
+    m.userData.thing = bookStack; m.userData.book = b; thingMeshes.push(m);
+  });
+}
+function thingText(obj) {
+  const g = obj.userData.thing, k = g.userData.key;
+  const b = obj.userData.book || owned[k];
+  if (!b || Array.isArray(b)) return "";
+  return b.text + "  · a gift on sol " + (b.sol || "?") + (b.note ? " (" + b.note + ")" : "") + "  · " + b.does;
 }
 
 // ---------------------------------------------------------------- Bozo
@@ -424,7 +565,8 @@ document.getElementById("find-bozo").addEventListener("click", () => {
 
 function blocked(x, z) {
   const r = 0.45;
-  return walls.some((w) => x > w[0] - r && x < w[1] + r && z > w[2] - r && z < w[3] + r) ||
+  const hit = (w) => x > w[0] - r && x < w[1] + r && z > w[2] - r && z < w[3] + r;
+  return walls.some(hit) || Object.keys(thingWalls).some((k) => things[k].visible && hit(thingWalls[k])) ||
     Math.hypot(x - bozo.position.x, z - bozo.position.z) < 1.3 || Math.hypot(x, z) > 120;
 }
 
@@ -456,13 +598,17 @@ addEventListener("bozo-state", (e) => {
   bubble.textContent = st.thought;
   const bd = st.body || {};
   spareParts.forEach((p, i) => (p.visible = i < (bd.parts || 0)));
+  showThings(st.belongings);
   showHoard(st.hoard);
+  if (owned.telescope && st.action === "watch_sky") target.set(THING_SPOTS.telescope[0], 0, THING_SPOTS.telescope[1]);
+  admireKey = st.admiring && things[st.admiring] && st.action !== "sleep" && !(st.work && st.work.working) ? st.admiring : "";
+  if (admireKey) target.set(THING_SPOTS[admireKey][0], 0, THING_SPOTS[admireKey][1]);
   wornLean = { "in good shape": 0, "a bit squeaky": 0.02, "rattly": 0.05, "falling apart": 0.09 }[bd.condition] || 0;
   glitch = bd.glitch || "";
   const mr = st.mars || {};
   storm = mr.storm ? mr.storm_strength || 0.5 : 0;
 });
-let wornLean = 0, glitch = "", storm = 0, workId = 0, workT0 = 0, lastBlink = 0;
+let admireKey = "", wornLean = 0, glitch = "", storm = 0, workId = 0, workT0 = 0, lastBlink = 0;
 const DUST = new THREE.Color("#8a5a3a");
 
 // ---------------------------------------------------------------- racks with drawings
@@ -493,8 +639,13 @@ const ray = new THREE.Raycaster(), label = document.getElementById("rack-label")
 let lookedAt = null;
 function showLabel() {
   ray.setFromCamera({ x: 0, y: 0 }, camera);
+  const own = ray.intersectObjects(thingMeshes).filter((h) => h.object.userData.thing.visible)[0];
   const hit = ray.intersectObjects(loader)[0];
-  if (hit && hit.distance < 6) {
+  if (own && own.distance < 6 && (!hit || own.distance < hit.distance)) {
+    lookedAt = null;
+    label.textContent = thingText(own.object);
+    label.hidden = !label.textContent;
+  } else if (hit && hit.distance < 6) {
     const m = hit.object.userData;
     lookedAt = hit.object;
     label.textContent = m.text + "  [" + m.badge + "]  taught by " + m.by + "  · click for the story";
@@ -628,6 +779,21 @@ function frame() {
     const faceTo = { draw: Math.PI, research: Math.PI, browse: Math.PI, tinker: Math.PI, sort_racks: Math.PI, recharge: Math.PI * 0.75, watch_sky: Math.PI * 1.2 }[a];
     if (faceTo != null) { let dr = faceTo - bozo.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); bozo.rotation.y += dr * Math.min(1, dt * 2); }
   }
+  if (!moving && admireKey) {   // a new gift: he turns to look at it
+    things[admireKey].getWorldPosition(tmp);
+    let dr = Math.atan2(tmp.x - bozo.position.x, tmp.z - bozo.position.z) - bozo.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+    bozo.rotation.y += dr * Math.min(1, dt * 2);
+    head.rotation.x = -0.1; arms[0].rotation.z = -0.6 + Math.sin(t * 3) * 0.15;
+  }
+  if (things.lamp.visible) {    // his lamp: on at night while he works on the racks
+    const on = !!(st && st.night && (a === "sort_racks" || working));
+    lampLight.intensity += ((on ? 22 : 0) - lampLight.intensity) * Math.min(1, dt * 3);
+    lampShade.material.emissiveIntensity = on ? 0.9 : 0; lampBulb.material.color.set(on ? "#fff2c8" : "#7a6a4a");
+  }
+  radioLight.visible = things.radio.visible && a === "tinker" && Math.sin(t * 4) > -0.3;
+  const covered = things.panel_cover.visible && storm > 0;
+  coverSheet.visible = covered; coverRoll.visible = things.panel_cover.visible && !covered;
+  if (things.battery.visible && st) { const b2 = (st.needs.battery || 0) / 100; batGauge.scale.x = Math.max(0.05, b2); batGauge.position.x = -0.4 * (1 - b2); }
   screen.material.emissiveIntensity = a === "research" || (working && t - workT0 < 18) ? 0.6 + Math.sin(t * 10) * 0.3 : 0.45;
   pcScreen.material.emissiveIntensity = a === "browse" ? 0.35 : 0.15;
   deskLamp.material.emissiveIntensity = a === "browse" && st && st.night ? 1.2 : 0;
