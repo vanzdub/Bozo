@@ -36,7 +36,8 @@ function safeLink(src) {
 
 // ---------------------------------------------------------------- state
 const ACTION_WORDS = { recharge: "recharging", sleep: "sleeping", sort_racks: "sorting racks", draw: "drawing",
-  research: "researching", ponder: "pondering", wander: "wandering the dunes", watch_sky: "watching the sky", tinker: "tinkering" };
+  research: "researching", ponder: "pondering", wander: "wandering the dunes", watch_sky: "watching the sky", tinker: "tinkering",
+  browse: "browsing Wikipedia" };
 const NEED_WORDS = { battery: "battery", curiosity: "curiosity", confusion: "confusion", loneliness: "loneliness" };
 
 async function loadState() {
@@ -85,6 +86,49 @@ async function loadState() {
   $("ask-text").textContent = state.question || "";
   window.dispatchEvent(new CustomEvent("bozo-state", { detail: state }));
   showWork(state.work || {});
+  showComputer(state.computer);
+}
+
+// ---------------------------------------------------------------- his own computer (a Wikipedia-only browser)
+function wikiUrl(url) {
+  return typeof url === "string" && /^https:\/\/en\.wikipedia\.org\/wiki\//.test(url) ? url : null;
+}
+function showComputer(c) {
+  if (!c) return;
+  const sec = $("pc-sec");
+  sec.classList.toggle("on", !!c.on);
+  const p = c.page;
+  $("pc-url").textContent = p && wikiUrl(p.url) ? p.url.replace("https://", "")
+    : c.on ? "en.wikipedia.org  ·  searching…" : "his computer is asleep";
+  let status = "";
+  if (c.on && c.searching) status = "searching Wikipedia for “" + c.query + "”…";
+  else if (c.on && c.note === "no signal") status = "no signal right now. he'll try again in a bit.";
+  else if (c.on && p) status = "reading now, because " + c.why + ".";
+  else if (p) status = "last time he read this, because " + c.why + ".";
+  else status = "he hasn't used his computer yet. he will when he feels like having some fun.";
+  if (c.pages_today) status += "  (" + c.pages_today + " page" + (c.pages_today > 1 ? "s" : "") + " today)";
+  $("pc-status").textContent = status;
+  $("pc-page").hidden = !p;
+  if (p) {
+    const t = $("pc-title"); t.textContent = "";
+    const href = wikiUrl(p.url);
+    if (href) { const a = el("a", null, p.title); a.href = href; a.rel = "noopener noreferrer"; a.target = "_blank"; t.appendChild(a); }
+    else t.textContent = p.title;
+    $("pc-desc").textContent = p.description || "";
+    $("pc-text").textContent = p.text || "";
+    const ul = $("pc-links"); ul.textContent = "";
+    (p.links || []).forEach((l) => ul.appendChild(el("li", null, l)));
+    $("pc-links-label").hidden = !(p.links || []).length;
+  }
+  const ol = $("pc-trail"); ol.textContent = "";
+  $("pc-trail-label").hidden = !(c.trail || []).length;
+  (c.trail || []).forEach((x, i) => {
+    const li = el("li", i === (c.trail.length - 1) ? "here" : null);
+    const href = wikiUrl(x.url);
+    if (href) { const a = el("a", null, x.title); a.href = href; a.rel = "noopener noreferrer"; a.target = "_blank"; li.appendChild(a); }
+    else li.textContent = x.title;
+    ol.appendChild(li);
+  });
 }
 
 

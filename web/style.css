@@ -289,3 +289,30 @@ form select { flex: 1; min-width: 0; font: inherit; color: inherit; background: 
 .hoard { display: flex; flex-wrap: wrap; gap: 6px; }
 .hoard .pill { font-size: 0.85rem; }
 .wall-pic { display: block; width: 160px; max-width: 60%; height: auto; margin-top: 8px; border-radius: 8px; border: 1px solid var(--line); }
+
+/* ---------------- his own computer: a little Wikipedia-only browser (2026-12-03) */
+.pc { margin-top: 12px; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
+.pc-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--line); font-size: 0.82rem; min-width: 0; }
+.pc-dots { display: flex; gap: 4px; flex: none; }
+.pc-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); opacity: 0.5; }
+.pc.on .pc-dots i:nth-child(1) { background: #e0455a; opacity: 1; }
+.pc.on .pc-dots i:nth-child(2) { background: #f2c94c; opacity: 1; }
+.pc.on .pc-dots i:nth-child(3) { background: #3fdc6a; opacity: 1; }
+.pc-nav { color: var(--muted); flex: none; letter-spacing: 2px; }
+.pc-url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--card);
+  border-radius: 999px; padding: 2px 10px; font-family: ui-monospace, Menlo, monospace; }
+.pc-body { padding: 10px 14px; }
+.pc-status { margin: 0 0 6px; color: var(--muted); font-size: 0.88rem; font-style: italic; }
+.pc h3 { margin: 4px 0 0; font-family: Georgia, "Times New Roman", serif; font-weight: 600; font-size: 1.2rem; }
+.pc h3 a { color: inherit; }
+.pc-desc { margin: 0 0 6px; color: var(--muted); font-size: 0.85rem; }
+#pc-text { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 0.95rem; }
+.pc-links-label { margin: 8px 0 2px; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.pc-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.88rem; }
+.pc-links li { color: #3366cc; text-decoration: underline; }
+@media (prefers-color-scheme: dark) { .pc-links li { color: #8fb4ff; } }
+.pc-trail { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; font-size: 0.82rem; color: var(--muted); }
+.pc-trail li + li::before { content: "→ "; }
+.pc-trail li.here { font-weight: 600; color: var(--ink); }
+.pc-note { margin: 10px 0 0; font-size: 0.78rem; color: var(--muted); }
+.reading-list li .pill { margin-left: 4px; }

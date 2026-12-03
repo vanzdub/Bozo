@@ -14,6 +14,7 @@ from robot import config, fuel, salvage
 from robot.llm import LLM
 from robot.engine import Robot, day_key
 from robot.lessons import Teacher
+from robot.computer import Computer
 from robot.research import FakeResearcher
 from robot.store_sqlite import Store
 from tests.fixtures import synthetic
@@ -57,6 +58,7 @@ def run(days, visitors, scenario, seed=1, ai=False):
     r = Robot(st, llm=llm, rng=random.Random(seed), now=t0)
     res = FakeResearcher(synthetic(6000))
     teacher = Teacher(r, res)
+    comp = Computer(r, res)
     acts, moods = collections.Counter(), collections.Counter()
     lo = {k: 100 for k in config.NEEDS}; hi = {k: 0 for k in config.NEEDS}
     monthly = []
@@ -104,6 +106,7 @@ def run(days, visitors, scenario, seed=1, ai=False):
             if ai:
                 r.maybe_plan(t)
             r._step(t, 10)
+            comp.tick(t)
             acts[r.s["action"]] += 1
             moods[r.mood(t)] += 1
             for k in config.NEEDS + ("wear",):
@@ -132,6 +135,10 @@ def run(days, visitors, scenario, seed=1, ai=False):
                 hoard=len(salvage.hoard(st)), mood_shifts=s.get("mood_shifts", 0),
                 ai=dict(plans=s.get("plans_made", 0), failed=s.get("plans_failed", 0), picks=s.get("ai_picks", 0),
                         refused=s.get("moves_refused", 0), calls=sum(row["value"] for row in st.q("select value from counters where name='llm_act'"))))
+    pages = [st.counter_get("browse_pages", k) for k in days_keys]
+    mind["reading"] = dict(pages=st.count_readings(), reminded=st.count_readings("reminded IS NOT NULL"),
+                           clicked=st.count_readings("came_from != ''"), sessions=s.get("browse_seq", 0),
+                           max_day=max(pages or [0]))
     return dict(mind=mind, body=body, acts=acts, moods=moods, lo=lo, hi=hi, monthly=monthly, look=look, hits=hits, miss=miss,
                 fuel_by=fuel_by, lessons=st.count_memories(), rejected=st.q("select name, sum(value) v from counters where name like 'rejected_%' group by name"))
 
@@ -161,6 +168,10 @@ def report(days, visitors, scenario, ai=False):
     lines += ["", "His mind: %d mood shifts (%.1f/day); habits now: %s" % (mi["mood_shifts"], mi["mood_shifts"] / days, "; ".join(mi["habits"]) or "none"),
               "Wants: %s; kinds: %s" % (dict(mi["wants"]), dict(mi["want_kinds"])),
               "Salvage: %s; on his shelf: %d" % (dict(mi["salvage"]), mi["hoard"])]
+    rd = mi["reading"]
+    lines += ["His computer: %d sessions, %d pages read (%.1f/day, max %d in a day, cap %d), %d by clicking a link, "
+              "%d reminded him of a lesson" % (rd["sessions"], rd["pages"], rd["pages"] / days, rd["max_day"],
+                                                config.BROWSE_PAGES_PER_DAY, rd["clicked"], rd["reminded"])]
     if ai:
         a = mi["ai"]
         lines += ["AI choices (fake careless model): %d calls (%.1f/day), %d plans, %d bad replies, %d moves used, %d refused by the world" % (

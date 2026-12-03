@@ -19,7 +19,7 @@ LINKS = {"bolt": "metal tool", "marble": "glass toy", "bottlecap": "bottle drink
          "crayon": "colour drawing art", "bulb": "light electricity", "flag": "country", "pebble": "rock stone"}
 # place: (words, actions that bring him there)
 PLACES = {
-    "door": ("by the warehouse door", ("sort_racks", "research", "ponder", "draw")),
+    "door": ("by the warehouse door", ("sort_racks", "research", "ponder", "draw", "browse")),
     "dunes": ("out in the dunes", ("wander",)),
     "panel": ("under the solar panel", ("recharge",)),
     "sky": ("at his sky-watching spot", ("watch_sky",)),

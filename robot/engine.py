@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import body, config, diary, drawing, fuel, habits, mars, moods, planner, questions, salvage, voice, wants
+from . import body, computer, config, diary, drawing, fuel, habits, mars, moods, planner, questions, salvage, voice, wants
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -154,6 +154,8 @@ class Robot:
     def _start_work(self, now):
         s = self.s
         m = self.store.memory(s["work"][0])
+        if s["action"] == "browse":
+            computer.end_session(self, now)      # a lesson arrived: he leaves his computer for work
         s["action"], s["streak"], s["working"] = "sort_racks", 0, True
         s["why"], s["chosen_by"] = "a lesson arrived on his terminal", "rules"
         if is_night(now):
@@ -182,6 +184,10 @@ class Robot:
             "sort_racks": 0.1 + co / 100 * 0.9 + min(inbox, 10) * 0.05,
             "draw": 0.05 + cu / 100 * 0.35 + (0.1 if have_mem else -0.2),
             "research": 0.15 + cu / 100 * 0.6 + min(queue, 5) * 0.1,
+            # his own computer, for fun: stronger with an open question or a book he wished for
+            "browse": (0.07 + cu / 100 * 0.55 + (0.1 if s.get("question") or any(
+                w.get("key") == "book" and w.get("status") == "open" for w in s.get("wants") or []) else 0))
+            if b >= config.BROWSE_MIN_BATTERY else -9,
             "ponder": (0.15 + co / 100 * 0.5) if have_mem else -9,
             "wander": 0.15 + cu / 100 * 0.6,
             "watch_sky": 0.1 + lo / 100 * 0.9 + (0.15 if night else 0),
@@ -221,6 +227,8 @@ class Robot:
             pick = max(scores, key=lambda a: scores[a])
             why, by = planner.rule_why(self, pick, now, info), "rules"
         s["streak"] = s["streak"] + 1 if pick == s["action"] else 0
+        if s["action"] == "browse":
+            computer.end_session(self, now)
         s["action"] = pick
         s["why"], s["chosen_by"] = why, by
         if by == "AI":
@@ -229,8 +237,10 @@ class Robot:
         s["left"] = self.rng.randint(lo_, hi_)
         s["topic"] = self._pick_topic()
         s["thought"] = self._thought(pick, now)
+        if pick == "browse":
+            computer.start_session(self, now)
         s["action_counts"][pick] = s["action_counts"].get(pick, 0) + 1
-        if pick in ("ponder", "watch_sky", "wander", "research"):
+        if pick in ("ponder", "watch_sky", "wander", "research", "browse"):
             self.maybe_ask(now)
 
     def maybe_plan(self, now):
