@@ -302,11 +302,6 @@ function useModel(root) {
     if (newEyes.length) { newEyes.forEach((e) => (e.material = eyeMat)); eyes.length = 0; eyes.push(...newEyes); }
     if (part("Bulb")) { part("Bulb").material = bulb.material; bulb = part("Bulb"); }
     if (part("Chest")) { part("Chest").material = chest.material; chest = part("Chest"); }
-    if (part("BoltRow")) {   // a body shaped differently says where his repair bolts go
-      root.updateMatrixWorld(true);
-      const at = part("BoltRow").getWorldPosition(new THREE.Vector3());
-      bolts.forEach((b, i) => b.position.set(at.x + (i - 2) * 0.1, at.y, at.z));
-    }
   } else {
     // a whole-body model: stand it on the ground, about as tall as he is, facing forward
     const box3 = new THREE.Box3().setFromObject(root), size = box3.getSize(new THREE.Vector3());

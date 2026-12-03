@@ -5,8 +5,6 @@ Watch him being built, piece by piece, in the Blender window:
     /Applications/Blender.app/Contents/MacOS/Blender --factory-startup \
         --python tools/bozo_model.py -- web/models/bozo.glb --watch
 
-Add --style carnival for the second design (an old fairground robot).
-
 Or build it without a window (a few seconds):
 
     /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
@@ -22,7 +20,6 @@ Node names the page looks for (anything else is just body):
     Eye_R / Eye_L   eyes (colour follows his mood, they flicker when he glitches)
     Bulb            antenna bulb (gold when proud)
     Chest           battery bar on his chest (shrinks as the battery runs down)
-    BoltRow         optional: where the repair bolts sit (default: lower front of the classic body)
 """
 import math
 import os
@@ -33,17 +30,9 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-
-
-def opt(flag, default=""):
-    return argv[argv.index(flag) + 1] if flag in argv and argv.index(flag) + 1 < len(argv) else default
-
-
-_values = {opt("--preview"), opt("--style")}
-OUT = next((a for a in argv if not a.startswith("--") and a not in _values), "web/models/bozo.glb")
+OUT = next((a for a in argv if not a.startswith("--")), "web/models/bozo.glb")
 WATCH = "--watch" in argv and not bpy.app.background
-PREVIEW = opt("--preview")
-STYLE = opt("--style", "classic")   # classic (tank treads) or carnival (old fairground robot)
+PREVIEW = argv[argv.index("--preview") + 1] if "--preview" in argv else ""
 
 
 # ------------------------------------------------------------------ helpers
@@ -59,7 +48,7 @@ def S(x, y, z):
 MATS = {}
 
 
-def mat(name, color, metal=0.1, rough=0.75, glow=0.0, alpha=1.0):
+def mat(name, color, metal=0.1, rough=0.75, glow=0.0):
     if name in MATS:
         return MATS[name]
     m = bpy.data.materials.new(name)
@@ -70,8 +59,6 @@ def mat(name, color, metal=0.1, rough=0.75, glow=0.0, alpha=1.0):
     bsdf.inputs["Base Color"].default_value = lin
     bsdf.inputs["Metallic"].default_value = metal
     bsdf.inputs["Roughness"].default_value = rough
-    if alpha < 1:
-        bsdf.inputs["Alpha"].default_value = alpha
     if glow:
         bsdf.inputs["Emission Color"].default_value = lin
         bsdf.inputs["Emission Strength"].default_value = glow
@@ -124,20 +111,6 @@ def cyl(name, r, depth, pos, material, parent, axis="y", r2=None, segs=16):
         bmesh.ops.create_cone(bm, cap_ends=True, segments=segs, radius1=r,
                               radius2=r if r2 is None else r2, depth=depth, matrix=AXIS[axis])
     return make(name, b, P(*pos), material, parent, smooth=True)
-
-
-def striped(name, r, depth, pos, mats, parent, r2=None, segs=16):
-    """A cone/cylinder whose side faces alternate between the given materials (painted stripes)."""
-    def b(bm):
-        bmesh.ops.create_cone(bm, cap_ends=True, segments=segs, radius1=r,
-                              radius2=r if r2 is None else r2, depth=depth)
-    obj = make(name, b, P(*pos), mats[0], parent)
-    for m in mats[1:]:
-        obj.data.materials.append(m)
-    side = [f for f in obj.data.polygons if len(f.vertices) == 4]
-    for i, f in enumerate(side):
-        f.material_index = i % len(mats)
-    return obj
 
 
 def ball(name, r, pos, material, parent, squash=(1, 1, 1), segs=14):
@@ -259,113 +232,9 @@ def step_arms():
             box("Pincer", (0.04, 0.14, 0.08), (p * 0.05, -0.88, 0), STEEL, arm, bevel=0.01)
 
 
-CLASSIC = [("treads", step_treads), ("body", step_torso), ("chest, bulbs and bow tie", step_chest),
-           ("rust and repairs", step_wear), ("head and eyes", step_head), ("antenna", step_antenna),
-           ("arms", step_arms)]
-
-
-# ------------------------------------------------------------------ carnival style
-# An old fairground robot: a striped skirt on three castors, a barrel body with a coin slot,
-# a dome-topped head with telescope eyes, bellows arms, one white glove and one salvaged claw.
-TEAL = mat("FadedTeal", "#4f8f8a", 0.3, 0.6)
-CREAM = mat("Cream", "#e8dcc0", 0.1, 0.7)
-RED = mat("CircusRed", "#b5483d", 0.1, 0.8)
-BRASS = mat("Brass", "#c9a04a", 0.8, 0.35)
-GLASS = mat("DomeGlass", "#bfe3ea", 0.0, 0.05, alpha=0.35)
-GLOVE = mat("Glove", "#f2efe6", 0.0, 0.9)
-TAPE = mat("DuctTape", "#a7a9ab", 0.4, 0.5)
-
-
-def c_skirt():
-    root = ROOT["bozo"]
-    for a in (0, 2.09, 4.19):
-        x, z = math.sin(a) * 0.42, math.cos(a) * 0.42
-        cyl("CastorFork", 0.05, 0.16, (x, 0.2, z), STEEL, root, segs=8)
-        cyl("Castor", 0.12, 0.08, (x, 0.12, z), DARK, root, axis="x")
-    striped("Skirt", 0.72, 0.4, (0, 0.42, 0), [RED, CREAM], root, r2=0.56, segs=20)
-    cyl("SkirtRim", 0.74, 0.05, (0, 0.24, 0), BRASS, root, segs=24)
-
-
-def c_barrel():
-    root = ROOT["bozo"]
-    cyl("Barrel", 0.55, 1.0, (0, 1.12, 0), TEAL, root, segs=24)
-    for y in (0.66, 1.58):
-        cyl("BarrelBand", 0.57, 0.07, (0, y, 0), BRASS, root, segs=24)
-    cyl("Shoulders", 0.6, 0.06, (0, 1.64, 0), CREAM, root, segs=24)
-    box("FrontPlate", (0.5, 0.26, 0.12), (0, 0.74, 0.5), CREAM, root, bevel=0.015)
-    empty("BoltRow", (0, 0.74, 0.57), root)   # where the repair bolts go (the page moves them here)
-
-
-def c_chest():
-    root = ROOT["bozo"]
-    box("ChestFrame", (0.52, 0.3, 0.12), (0, 1.22, 0.5), FACE, root, bevel=0.015)
-    box("Chest", (0.42, 0.18, 0.01), (0, 1.22, 0.565), CHEST, root)
-    box("CoinSlot", (0.16, 0.06, 0.08), (0, 0.98, 0.52), BRASS, root)
-    box("CoinSlotHole", (0.1, 0.015, 0.02), (0, 0.98, 0.565), DARK, root)
-    for s in (-1, 1):
-        cyl("Porthole", 0.1, 0.04, (s * 0.38, 1.0, 0.4), BRASS, root, axis="z", segs=14)
-        cyl("PortholeGlass", 0.07, 0.05, (s * 0.38, 1.0, 0.41), FACE, root, axis="z", segs=14)
-    for i in range(8):   # marquee lights round the shoulders, two dead
-        a = -1.1 + i * 0.32
-        ball("Marquee", 0.035, (math.sin(a) * 0.6, 1.68, math.cos(a) * 0.6), DEAD if i in (2, 6) else GOLD, root, segs=8)
-
-
-def c_wear():
-    root = ROOT["bozo"]
-    box("TapeA", (0.3, 0.06, 0.01), (-0.3, 1.38, 0.47), TAPE, root)
-    tape = box("TapeB", (0.3, 0.06, 0.01), (-0.3, 1.38, 0.475), TAPE, root)
-    tape.rotation_euler = Euler((0.0, 0.9, 0.0))
-    box("RustPatch", (0.01, 0.3, 0.22), (0.55, 0.9, -0.1), RUST2, root)
-    box("MissingStripe", (0.16, 0.3, 0.01), (0.35, 0.42, 0.55), DARK, root)
-    wire = cyl("LooseWire", 0.012, 0.35, (0.45, 0.45, 0.35), RED, root, segs=6)
-    wire.rotation_euler = Euler((0.5, 0.0, 0.3))
-
-
-def c_head():
-    root = ROOT["bozo"]
-    cyl("Neck", 0.12, 0.3, (0, 1.75, 0), STEEL, root, segs=12)
-    head = ROOT["head"] = empty("Head", (0, 1.95, 0), root)
-    box("HeadShell", (0.9, 0.62, 0.7), (0, 0, 0), CREAM, head, bevel=0.14)
-    box("Brow", (0.92, 0.07, 0.72), (0, 0.22, 0), RED, head, bevel=0.03)
-    for s in (-1, 1):   # telescope eyes on little tubes
-        cyl("EyeTube", 0.1, 0.16, (s * 0.2, 0.04, 0.4), BRASS, head, axis="z", segs=14)
-        ball("Eye_L" if s > 0 else "Eye_R", 0.085, (s * 0.2, 0.04, 0.49), EYE, head, squash=(1, 1, 0.6))
-        cyl("Ear", 0.09, 0.1, (s * 0.48, 0.02, 0), BRASS, head, axis="x", segs=12)
-    for i in range(4):   # a grille mouth
-        box("Mouth", (0.05, 0.08, 0.02), (-0.09 + i * 0.06, -0.17, 0.355), FACE, head)
-    ball("Dome", 0.28, (0, 0.3, 0), GLASS, head, squash=(1, 0.8, 1))
-    cyl("Gear", 0.13, 0.04, (0, 0.38, 0), BRASS, head, axis="z", segs=10)
-    ball("GearPin", 0.04, (0, 0.38, 0.03), RED, head, segs=8)
-
-
-def c_antenna():
-    head = ROOT["head"]
-    for i in range(6):   # a little spring with the bulb on top
-        cyl("Spring", 0.05, 0.02, (0.02 * (i % 2), 0.56 + i * 0.05, 0), STEEL, head, segs=8)
-    ball("Bulb", 0.08, (0, 0.9, 0), BULB, head)
-
-
-def c_arms():
-    root = ROOT["bozo"]
-    for s, name in ((-1, "Arm_R"), (1, "Arm_L")):
-        arm = empty(name, (s * 0.68, 1.4, 0), root)
-        ball("Shoulder", 0.13, (0, 0, 0), BRASS, arm)
-        for i in range(6):   # bellows
-            cyl("Bellows", 0.085 if i % 2 else 0.065, 0.1, (0, -0.15 - i * 0.1, 0), CREAM if i % 2 else DARK, arm, segs=10)
-        if s < 0:   # the white glove he performed with
-            ball("Glove", 0.11, (0, -0.84, 0), GLOVE, arm, squash=(1, 1.1, 0.7))
-            for f in (-1, 0, 1):
-                cyl("Finger", 0.028, 0.12, (f * 0.05, -0.97, 0), GLOVE, arm, segs=6)
-        else:       # and a claw he salvaged later
-            cyl("Wrist", 0.07, 0.06, (0, -0.8, 0), STEEL, arm)
-            for p in (-1, 1):
-                box("Pincer", (0.04, 0.14, 0.08), (p * 0.05, -0.9, 0), STEEL, arm, bevel=0.01)
-
-
-CARNIVAL = [("castors and striped skirt", c_skirt), ("barrel body", c_barrel), ("chest, coin slot and lights", c_chest),
-            ("tape, rust and a loose wire", c_wear), ("head, dome and telescope eyes", c_head),
-            ("spring antenna", c_antenna), ("bellows arms, glove and claw", c_arms)]
-STEPS = CARNIVAL if STYLE == "carnival" else CLASSIC
+STEPS = [("treads", step_treads), ("body", step_torso), ("chest, bulbs and bow tie", step_chest),
+         ("rust and repairs", step_wear), ("head and eyes", step_head), ("antenna", step_antenna),
+         ("arms", step_arms)]
 
 
 # ------------------------------------------------------------------ scene
