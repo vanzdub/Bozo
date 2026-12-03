@@ -70,6 +70,7 @@ async function loadState() {
     d.appendChild(el("div", null, NEED_WORDS[k]));
     const bar = el("div", "bar"); const fill = el("span");
     fill.style.width = Math.max(2, state.needs[k]) + "%";
+    if (k === "battery" && state.needs[k] < 25) d.classList.add("low");
     bar.appendChild(fill); d.appendChild(bar); needs.appendChild(d);
   });
   const ev = $("events"); ev.textContent = "";
@@ -86,7 +87,8 @@ async function loadState() {
 let wallOldest = null;
 function wallItem(l) {
   const li = el("li");
-  const top = el("div");
+  li.dataset.status = String(l.status).replace(/[^a-z]/g, "");
+  const top = el("div", "said");
   top.appendChild(el("span", null, l.text));
   top.appendChild(badge(l.status, l.badge));
   li.appendChild(top);
@@ -213,7 +215,7 @@ async function loadRacks() {
     if (rows.length) rackOldest = rows[rows.length - 1].id;
     if (rows.length < 12) {
       rackDone = true;
-      $("rack-sentinel").textContent = rackOldest ? "that's every rack so far." : "the racks are empty. teach him something!";
+      $("rack-sentinel").textContent = rackOldest ? "that's every rack so far." : ($("table-wrap").hidden ? "the racks are empty. teach him something!" : "nothing on the racks yet. he's still sorting.");
     }
   } finally { rackBusy = false; }
 }

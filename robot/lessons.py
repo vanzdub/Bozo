@@ -376,7 +376,7 @@ class Teacher:
         verdict = v["verdict"]
         who = lesson["contributor"]
         topic = m["topic"]
-        title = (res or {}).get("title") or topic
+        title = (res or {}).get("title") or lesson.get("topic") or topic
 
         if verdict == "contradicted":
             # not stored as fact: a short-lived puzzle note, and he asks about it
