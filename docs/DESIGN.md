@@ -574,3 +574,12 @@ Working changes no fuel, verdicts or limits.
 - Confusion scribbles moved to a small corner so they no longer cover the picture.
 - `drawing.VERSION` (now 2). On start, memories drawn by older code are redrawn once with the skill they had
   (dreams keep their look). Bump VERSION when the drawing code improves again.
+
+## 23. Opinions still get looked up
+An opinion ("Michael Jackson, one of the best musicians to exist") can't be verified, so it stays
+hearsay with verdict `uncheckable` and earns no extra fuel. But its subject is now pulled out cleanly
+(`classify.subject`: a name, an "about X", or plain words without feelings and chatter like "hey bozo")
+and queued for a normal lookup. When it comes back he adds what he read to the memory's facts and
+sources, redraws it, and replies "I can't check if that's true for everyone, but I looked up X: ...".
+The wall shows "opinion · looking it up", then "opinion · looked it up". Offline, it retries later.
+Opinions taught before this change are re-filed and looked up once on start.

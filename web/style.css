@@ -38,9 +38,9 @@ button.ghost { background: transparent; color: var(--accent); border: 1px solid 
 .badge { display: inline-block; font-size: 0.75rem; border-radius: 999px; padding: 1px 8px; margin-left: 6px;
   border: 1px solid currentColor; white-space: nowrap; }
 .b-confirmed, .b-correction, .b-remembered { color: var(--ok); }
-.b-partly, .b-unclear, .b-unverified, .b-checking, .b-pending { color: var(--warn); }
+.b-partly, .b-unclear, .b-unverified, .b-checking, .b-pending, .b-looking { color: var(--warn); }
 .b-contradicted { color: var(--bad); }
-.b-uncheckable, .b-belief, .b-dream, .b-duplicate, .b-question, .b-greeting { color: var(--soft); }
+.b-uncheckable, .b-lookedup, .b-belief, .b-dream, .b-duplicate, .b-question, .b-greeting { color: var(--soft); }
 .racks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .rack { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
 .rack canvas { width: 100%; height: auto; border-radius: 8px; display: block; }
