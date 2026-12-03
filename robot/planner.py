@@ -22,11 +22,13 @@ PLACES = {
     "recharge": "the solar panel", "sleep": "his charging dock", "sort_racks": "the racks",
     "draw": "his easel", "research": "his terminal", "ponder": "the racks", "wander": "the dunes",
     "watch_sky": "his sky-watching spot", "tinker": "his tinker bench",
+    "browse": "his own computer",
 }
 VERBS = {
     "recharge": "recharge", "sleep": "sleep", "sort_racks": "sort his racks", "draw": "draw",
     "research": "look things up", "ponder": "think things over", "wander": "wander",
     "watch_sky": "look for Earth", "tinker": "tinker",
+    "browse": "read Wikipedia on his own computer",
 }
 
 
@@ -60,6 +62,8 @@ def rule_why(robot, pick, now, info):
         if info.get("queue"):
             return "there are things waiting to be looked up"
         return "he is curious and wants to read"
+    if pick == "browse":
+        return "he wants to entertain himself" if cu > 50 else "he feels like reading something fun"
     if pick == "draw":
         return "he wants to draw something he remembers"
     if pick == "ponder":

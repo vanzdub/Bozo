@@ -18,6 +18,7 @@ from . import body, config, engine, fuel, mars, moods, planner, safety, salvage,
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
 from .chat import Chat
+from .computer import Computer, public_reading
 from .llm import LLM
 from .research import WikiResearcher
 from .store_sqlite import Store, make_backup
@@ -58,6 +59,7 @@ class App:
         self.robot = Robot(self.store, self.llm, now=now)
         self.teacher = Teacher(self.robot, researcher or WikiResearcher(allow_call=self._allow), self.llm)
         self.chat = Chat(self.teacher)
+        self.computer = Computer(self.robot, self.teacher.researcher)
         self.lock = threading.RLock()
         self.salt = load_salt()
         self.admin_token = os.environ.get("BOZO_ADMIN_TOKEN") or secrets.token_urlsafe(18)
@@ -73,6 +75,7 @@ class App:
             self.robot.advance(now)
             self.robot.maybe_ask_idle(now)
             self.teacher.process_queue(now)
+            self.computer.tick(now)
             self.robot.maybe_llm_thought(now)
             self.robot.maybe_plan(now)
             if self.robot.s.get("needs_backup") or now - self.last_backup > 6 * 3600:
@@ -117,6 +120,7 @@ class App:
                 "why": s.get("why", ""), "chosen_by": s.get("chosen_by", "rules"),
                 "place": planner.PLACES.get(s["action"], ""),
                 "hoard": salvage.hoard(self.store),
+                "computer": self.computer.view(now),
                 "brain": "rules + AI" if self.llm.enabled else "rules",
                 "honesty": HONESTY % (AI_NOTE if self.llm.enabled else ""),
                 "now": now,
@@ -158,6 +162,8 @@ class App:
                 "mood_today": arc, "mood_line": moods.arc_line(arc), "shifts": shifts,
                 "told": [{"at": e["ts"], "text": e["text"]} for e in self.store.events_of("told", now - 30 * 86400, 5)],
                 "salvage": salvage.public(self.store, now),
+                "reading": [public_reading(x) for x in self.store.readings(limit=8)],
+                "reading_today": self.computer.pages_today(now),
                 "brain": "rules + AI" if self.llm.enabled else "rules",
                 "honesty": HONESTY % (AI_NOTE if self.llm.enabled else ""),
                 "day": today,

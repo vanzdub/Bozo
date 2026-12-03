@@ -48,6 +48,26 @@ def empty_result(topic):
             "extract": "", "wikidata": None, "disambiguation": False}
 
 
+def empty_page(title):
+    return {"title": title, "found": False, "url": "", "description": "", "extract": "", "links": []}
+
+
+def good_links(titles, extract, n=12):
+    """Article links worth following: clean, safe, not lists or dates; ones named in the lead first."""
+    lead = (extract or "").lower()
+    out, seen = [], set()
+    for t in titles:
+        t = clean_text(t, 80)
+        key = t.lower()
+        if not t or key in seen or ":" in t or key.startswith(("list of", "outline of", "index of")) \
+                or t.replace(" ", "").isdigit() or check_research_text(t) != t:
+            continue
+        seen.add(key)
+        out.append(t)
+    out.sort(key=lambda t: t.lower() not in lead)    # stable: lead links first
+    return out[:n]
+
+
 MAX_RESPONSE = 4_000_000   # bytes; bigger answers are refused, not cut off
 CLAIMS_BATCH = 10          # entities per request when their claims are needed
 
@@ -116,6 +136,36 @@ class WikiResearcher:
         if qid and str(qid)[1:].isdigit():
             res["wikidata"] = self._wikidata(str(qid))
         return res
+
+    def browse(self, title=None, query=None):
+        """One page for his own computer: a Wikipedia summary plus the article links on it.
+
+        `query` is a search (his own topic, sent as a parameter); `title` is a link he
+        followed from a Wikipedia page he already read. Only Wikipedia endpoints.
+        """
+        if not title:
+            data = self._get(WIKI_API, {"action": "query", "list": "search", "srsearch": (query or "")[:100],
+                                        "srlimit": 1, "format": "json", "formatversion": 2})
+            hits = ((data or {}).get("query") or {}).get("search") or []
+            if not hits:
+                return empty_page(query or "")
+            title = hits[0].get("title", "")
+        title = clean_text(title, 200)
+        summ = self._get(WIKI_SUMMARY + urllib.parse.quote(title.replace(" ", "_"), safe=""))
+        if not summ or summ.get("type") == "disambiguation":
+            return empty_page(title)
+        page = empty_page(title)
+        page["found"] = True
+        page["title"] = clean_text(summ.get("title", title), 200)
+        page["description"] = check_research_text(summ.get("description", ""))[:200]
+        page["extract"] = check_research_text(summ.get("extract", ""))
+        page["url"] = "https://en.wikipedia.org/wiki/" + urllib.parse.quote(page["title"].replace(" ", "_"))
+        data = self._get(WIKI_API, {"action": "query", "prop": "links", "titles": page["title"], "plnamespace": 0,
+                                    "pllimit": 200, "format": "json", "formatversion": 2})
+        pages = ((data or {}).get("query") or {}).get("pages") or []
+        raw = [l.get("title", "") for p in pages[:1] for l in (p.get("links") or [])]
+        page["links"] = good_links(raw, page["extract"])
+        return page
 
     def _entities(self, ids, props="claims|labels|aliases", batch=50):
         """Fetch entities. Countries and the like are huge with claims, so callers
@@ -197,6 +247,24 @@ class FakeResearcher:
         self.pages = {k.lower(): v for k, v in (pages or {}).items()}
         self.fail = fail
         self.calls = 0
+
+    def browse(self, title=None, query=None):
+        self.calls += 3
+        if self.fail:
+            raise ResearchUnavailable("network: fake")
+        key = (title or query or "").lower().strip()
+        p = None
+        for k in (key, key.rstrip("s"), key + "s"):
+            if k in self.pages:
+                p = self.pages[k]
+                break
+        if not p:
+            return empty_page(title or query or "")
+        page = empty_page(p.get("title", key))
+        page.update({k: p[k] for k in ("title", "url", "description", "extract") if k in p})
+        page["found"] = True
+        page["links"] = good_links(p.get("links") or [], page["extract"])
+        return page
 
     def lookup(self, topic):
         self.calls += 3  # search + summary + wikidata, roughly like the real one

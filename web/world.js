@@ -190,6 +190,56 @@ function drawScreen(w, blink) {
 }
 drawScreen(null, false);
 mesh(new THREE.BoxGeometry(1.8, 1.0, 0.3), mat("#3b4652"), 13, 1.9, -48.75);
+// his own computer: a little desk by the back wall where he browses Wikipedia for fun
+const desk = new THREE.Group(); desk.position.set(-4, 0, -48.6); scene.add(desk);
+mesh(new THREE.BoxGeometry(2.6, 0.12, 1.2), mat("#6d5a48"), 0, 1.0, 0, desk);
+[[-1.2, -0.5], [1.2, -0.5], [-1.2, 0.5], [1.2, 0.5]].forEach(([x, z]) => mesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), mat("#4b4038"), x, 0.5, z, desk));
+mesh(new THREE.BoxGeometry(1.3, 1.0, 0.8), mat("#d8cfbf"), 0, 1.56, -0.1, desk);        // an old beige monitor
+mesh(new THREE.BoxGeometry(1.1, 0.06, 0.35), mat("#cfc6b6"), 0, 1.09, 0.35, desk);      // keyboard
+mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 6), mat("#555"), 1.0, 1.36, -0.2, desk); // lamp
+const deskLamp = mesh(new THREE.ConeGeometry(0.2, 0.22, 10), mat("#c05a32", { emissive: "#f2c94c", emissiveIntensity: 0 }), 1.0, 1.7, -0.15, desk);
+walls.push([-5.4, -2.6, -49.3, -47.9]);
+const pcCanvas = document.createElement("canvas"); pcCanvas.width = 384; pcCanvas.height = 288;
+const pcTex = new THREE.CanvasTexture(pcCanvas);
+const pcScreen = mesh(new THREE.PlaneGeometry(1.1, 0.82), new THREE.MeshStandardMaterial({ color: "#ffffff", map: pcTex,
+  emissive: "#ffffff", emissiveMap: pcTex, emissiveIntensity: 0.5 }), 0, 1.58, 0.31, desk);
+function wrapText(c, text, x, y, w, lh, maxLines) {
+  const words = String(text || "").split(/\s+/); let line = "", n = 0;
+  for (const wd of words) {
+    const test = line ? line + " " + wd : wd;
+    if (c.measureText(test).width > w && line) { c.fillText(line, x, y + n * lh); line = wd; if (++n >= maxLines) return; }
+    else line = test;
+  }
+  if (line) c.fillText(line, x, y + n * lh);
+}
+function drawPc(pc) {
+  const c = pcCanvas.getContext("2d");
+  const on = pc && pc.on;
+  if (!on) {   // asleep: a dim screen saver
+    c.fillStyle = "#101418"; c.fillRect(0, 0, 384, 288);
+    c.fillStyle = "#3a4650"; c.font = "bold 26px serif"; c.textAlign = "center"; c.fillText("W", 192, 140);
+    c.font = "14px monospace"; c.fillText("zzz", 192, 170); c.textAlign = "left";
+    pcTex.needsUpdate = true; return;
+  }
+  c.fillStyle = "#ffffff"; c.fillRect(0, 0, 384, 288);
+  c.fillStyle = "#dcdcdc"; c.fillRect(0, 0, 384, 30);                  // browser bar
+  ["#e0455a", "#f2c94c", "#3fdc6a"].forEach((col, i) => { c.fillStyle = col; c.beginPath(); c.arc(12 + i * 14, 15, 4, 0, 7); c.fill(); });
+  c.fillStyle = "#fff"; c.fillRect(56, 6, 320, 18);
+  c.fillStyle = "#444"; c.font = "12px monospace";
+  const p = pc.page;
+  c.fillText((p ? "en.wikipedia.org/wiki/" + p.title.replace(/ /g, "_") : "en.wikipedia.org  searching...").slice(0, 44), 60, 19);
+  if (!p) { c.fillStyle = "#222"; c.font = "18px serif"; c.fillText("Search: " + String(pc.query || "").slice(0, 26), 16, 80);
+    pcTex.needsUpdate = true; return; }
+  c.fillStyle = "#111"; c.font = "bold 24px serif"; c.fillText(p.title.slice(0, 26), 14, 62);
+  c.fillStyle = "#a2a9b1"; c.fillRect(14, 70, 356, 1);
+  c.fillStyle = "#54595d"; c.font = "italic 13px sans-serif"; c.fillText(String(p.description || "").slice(0, 50), 14, 88);
+  c.fillStyle = "#202122"; c.font = "15px serif"; wrapText(c, p.text, 14, 112, 356, 19, 6);
+  c.fillStyle = "#3366cc"; c.font = "14px sans-serif";
+  (p.links || []).slice(0, 4).forEach((l, i) => { const x = 14 + (i % 2) * 180, y = 248 + Math.floor(i / 2) * 20;
+    c.fillText(l.slice(0, 20), x, y); c.fillRect(x, y + 2, Math.min(170, c.measureText(l.slice(0, 20)).width), 1); });
+  pcTex.needsUpdate = true;
+}
+drawPc(null);
 const dock = mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.2, 20), mat("#3c3c44", { emissive: "#1a3550", emissiveIntensity: 0.5 }), -13, 0.1, -47.5);
 
 // ---------------------------------------------------------------- outside: panel, antenna, bench
@@ -316,7 +366,7 @@ function useModel(root) {
 
 // where he goes for each action
 const SPOTS = {
-  recharge: [14, -3.5], sleep: [-13, -47.5], sort_racks: [0, -32], draw: [-12, -18.6], research: [13, -47.6],
+  recharge: [14, -3.5], sleep: [-13, -47.5], sort_racks: [0, -32], draw: [-12, -18.6], research: [13, -47.6], browse: [-4, -47.1],
   ponder: [0, -40], wander: [24, 16], watch_sky: [-8, 14], tinker: [24, -8.5],
 };
 bozo.position.set(0, 0, -10);
@@ -387,6 +437,8 @@ addEventListener("bozo-state", (e) => {
   if (wk.working && wk.id !== workId) { workId = wk.id; workT0 = clock.elapsedTime; }
   if (!wk.working) workId = 0;
   drawScreen(wk, true);
+  const pcKey = JSON.stringify([st.computer && st.computer.on, st.computer && st.computer.page && st.computer.page.title, st.computer && st.computer.query]);
+  if (pcKey !== drawPc.key) { drawPc.key = pcKey; drawPc(st.computer); }
   const spot = (SPOTS[st.action] || [0, -10]).slice();
   if (st.action === "wander") { wanderSeed++; spot[0] = 20 + Math.sin(wanderSeed) * 8; spot[1] = 14 + Math.cos(wanderSeed) * 8; }
   target.set(spot[0], 0, spot[1]);
@@ -565,7 +617,7 @@ function frame() {
   const a = st ? st.action : "";
   body.position.y = moving ? Math.abs(Math.sin(t * 8)) * 0.05 : 0;
   body.rotation.z = wornLean + (glitch === "stutter" ? Math.sin(t * 40) * 0.04 : 0);
-  head.rotation.x = a === "sleep" ? 0.35 : a === "watch_sky" && !moving ? -0.5 : a === "research" || a === "sort_racks" ? 0.15 : 0;
+  head.rotation.x = a === "sleep" ? 0.35 : a === "watch_sky" && !moving ? -0.5 : a === "research" || a === "sort_racks" || a === "browse" ? 0.15 : 0;
   head.rotation.y = glitch === "spin" ? t * 6 : a === "ponder" && !moving ? Math.sin(t * 0.7) * 0.4 : 0;
   eyes.forEach((e) => (e.visible = glitch === "eyes" || glitch === "static" ? Math.sin(t * 25) > 0 : true));
   arms[1].rotation.x = !moving && (a === "draw" || a === "tinker") ? -1.1 + Math.sin(t * 6) * 0.3 :
@@ -573,10 +625,13 @@ function frame() {
   arms[0].rotation.z = st && st.mood === "lonely" && !moving ? -2.4 + Math.sin(t * 5) * 0.3 : 0;
   // face the work when he is there
   if (!moving) {
-    const faceTo = { draw: Math.PI, research: Math.PI, tinker: Math.PI, sort_racks: Math.PI, recharge: Math.PI * 0.75, watch_sky: Math.PI * 1.2 }[a];
+    const faceTo = { draw: Math.PI, research: Math.PI, browse: Math.PI, tinker: Math.PI, sort_racks: Math.PI, recharge: Math.PI * 0.75, watch_sky: Math.PI * 1.2 }[a];
     if (faceTo != null) { let dr = faceTo - bozo.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); bozo.rotation.y += dr * Math.min(1, dt * 2); }
   }
   screen.material.emissiveIntensity = a === "research" || (working && t - workT0 < 18) ? 0.6 + Math.sin(t * 10) * 0.3 : 0.45;
+  pcScreen.material.emissiveIntensity = a === "browse" ? 0.35 : 0.15;
+  deskLamp.material.emissiveIntensity = a === "browse" && st && st.night ? 1.2 : 0;
+  if (a === "browse" && !moving) arms[1].rotation.x = -0.9 + Math.sin(t * 14) * 0.08;   // typing and clicking
   dock.material.emissiveIntensity = a === "sleep" ? 0.8 + Math.sin(t * 2) * 0.3 : 0.3;
   beacon.visible = Math.sin(t * 3) > 0;
 

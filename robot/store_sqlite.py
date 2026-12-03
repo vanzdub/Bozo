@@ -46,6 +46,10 @@ CREATE TABLE IF NOT EXISTS diary (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL,
 CREATE TABLE IF NOT EXISTS salvage (id INTEGER PRIMARY KEY AUTOINCREMENT, left_at REAL, day TEXT, kind TEXT,
   place TEXT, contributor TEXT, name TEXT, status TEXT, found_at REAL, note TEXT);
 CREATE INDEX IF NOT EXISTS salv_status ON salvage(status, place);
+CREATE TABLE IF NOT EXISTS readings (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, session INTEGER,
+  title TEXT, description TEXT, extract TEXT, url TEXT, came_from TEXT, why TEXT, links TEXT, drawing TEXT,
+  reminded INTEGER);
+CREATE INDEX IF NOT EXISTS read_title ON readings(title);
 CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, action TEXT, target TEXT);
 """
 
@@ -140,6 +144,31 @@ class Store:
 
     def prune_events(self, keep=5000):
         self.x("DELETE FROM events WHERE id < (SELECT MAX(id) FROM events) - ?", (keep,))
+
+    # ------------------------------------------------------------ his own reading (robot/computer.py)
+    def add_reading(self, **r):
+        for k in ("links", "drawing"):
+            if k in r and not isinstance(r[k], str):
+                r[k] = json.dumps(r[k])
+        return self.x("INSERT INTO readings (%s) VALUES (%s)" % (",".join(r), ",".join("?" * len(r))),
+                      tuple(r.values()))
+
+    def update_reading(self, rid, **fields):
+        for k in ("links", "drawing"):
+            if k in fields and not isinstance(fields[k], str):
+                fields[k] = json.dumps(fields[k])
+        self.x("UPDATE readings SET %s WHERE id=?" % ",".join("%s=?" % k for k in fields),
+               tuple(fields.values()) + (rid,))
+
+    def readings(self, where="1=1", args=(), limit=20):
+        # links and drawing are JSON fields, decoded by _row like the memories' ones
+        return self.q("SELECT * FROM readings WHERE %s ORDER BY id DESC LIMIT ?" % where, tuple(args) + (limit,))
+
+    def count_readings(self, where="1=1", args=()):
+        return self.one("SELECT COUNT(*) AS n FROM readings WHERE %s" % where, args)["n"]
+
+    def prune_readings(self, keep=500):
+        self.x("DELETE FROM readings WHERE id < (SELECT MAX(id) FROM readings) - ?", (keep,))
 
     # ------------------------------------------------------------ memories
     def add_memory(self, m):

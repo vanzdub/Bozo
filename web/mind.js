@@ -56,6 +56,22 @@ async function load() {
   d.salvage.hoard.forEach((h) => { const p = el("span", "pill", h.thing); p.title = "from " + h.from + " · " + (h.note || ""); hoard.appendChild(p); });
   list("told", d.told, (t) => { const li = el("li", null, t.text); li.appendChild(el("div", "muted", ago(t.at))); return li; }, "");
   if (!d.told.length) $("told").textContent = "";
+  $("reading-today").textContent = d.reading_today ? "Pages he read today: " + d.reading_today + "." : "";
+  list("reading", d.reading || [], (r) => {
+    const li = el("li");
+    const href = typeof r.url === "string" && /^https:\/\/en\.wikipedia\.org\/wiki\//.test(r.url) ? r.url : null;
+    if (href) { const a = el("a", null, r.title); a.href = href; a.rel = "noopener noreferrer"; a.target = "_blank"; li.appendChild(a); }
+    else li.appendChild(el("span", null, r.title));
+    li.appendChild(el("span", "badge b-confirmed", r.badge));
+    if (r.text) li.appendChild(el("div", null, r.text));
+    li.appendChild(el("div", "muted", (r.came_from ? "he clicked a link on the " + r.came_from + " page" : "because " + r.why)
+      + (r.reminded ? " · it reminded him of something he was taught" : "") + " · " + ago(r.at)));
+    if (r.drawing && window.BozoDraw) {
+      const c = el("canvas", "wall-pic"); c.width = 240; c.height = 200; c.setAttribute("aria-hidden", "true");
+      window.BozoDraw.drawSpec(c, r.drawing); li.appendChild(c);
+    }
+    return li;
+  }, "nothing yet. he hasn't felt like browsing.");
   $("honesty").textContent = d.honesty;
 }
 load();

@@ -24,6 +24,7 @@ DOING = {
     "wander": ("goes wandering in the dunes", "go wandering in the dunes"),
     "watch_sky": ("watches the sky for Earth", "watch the sky for Earth"),
     "tinker": ("tinkers at his bench", "tinker at my bench"),
+    "browse": ("browses Wikipedia on his own computer", "browse Wikipedia on my computer"),
 }
 SKIP = ("sleep", "sort_racks", "recharge")   # set by the clock, visitors and the sun, not by character
 

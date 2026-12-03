@@ -51,6 +51,8 @@ ACTIONS = {
     "wander":     {"dur": (15, 45),  "fx": {"curiosity": -0.3, "battery": -0.06, "loneliness": 0.01}},
     "watch_sky":  {"dur": (10, 40),  "fx": {"loneliness": -0.12, "curiosity": -0.05}},
     "tinker":     {"dur": (15, 40),  "fx": {"curiosity": -0.12, "battery": -0.03, "confusion": -0.04}},
+    # his own computer: reading Wikipedia for fun, following links (robot/computer.py)
+    "browse":     {"dur": (15, 40),  "fx": {"curiosity": -0.3, "confusion": -0.02, "loneliness": -0.01, "battery": -0.05}},
 }
 
 # questions he asks visitors (robot/questions.py)
@@ -214,3 +216,14 @@ PLAN_EXPIRES_MIN = 180     # an unused plan goes stale
 PLAN_AHEAD_MIN = 3         # ask for a plan when his current action has this many minutes left
 LLM_ACT_EVERY_MIN = 20     # at most one action-choice call this often
 LLM_ACT_SHARE = 0.3        # at most this share of the daily cap goes to choosing actions
+
+# His own computer (robot/computer.py, added 2026-12-03 at the owner's request).
+# Wikipedia only (owner's choice 2026-12-03): search + page summary + the article links on it.
+BROWSE_PAGE_EVERY_MIN = 4  # he reads one page, then maybe clicks a link, about this often
+BROWSE_PAGES_PER_SESSION = 6
+BROWSE_PAGES_PER_DAY = 40  # his own cap (lookups also count toward LOOKUPS_PER_DAY)
+BROWSE_MIN_BATTERY = 15    # below this he won't sit at the computer
+BROWSE_CACHE_DAYS = 30
+BROWSE_REMIND_FX = {"confusion": -2}   # reading about something he was taught helps it make sense
+STARTER_TOPICS = ["Mars", "Earth", "robot", "circus", "juggling", "song", "joke", "Sun", "Moon", "dust storm",
+                  "solar panel", "radio", "theatre", "music box", "Olympus Mons", "rover", "clown", "puppet"]

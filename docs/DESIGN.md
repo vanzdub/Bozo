@@ -663,3 +663,36 @@ or two (partly, unclear, didn't check out) drawable things from what he read. Pa
 reading doesn't back up get a small "?"; when a lesson didn't check out, the wrong part is crossed out in
 red next to what he read (dog, wolf, crossed-out horse). Contradicted lessons now get a drawing too, and
 the teach-me wall shows each lesson's drawing under his reply. Old pictures are redrawn once on start.
+
+## 26. His own computer (added 2026-12-03 at the owner's request)
+A little desk with an old beige monitor at the back of the warehouse (`robot/computer.py`, table `readings`).
+It is separate from the terminal where visitors' lessons arrive. **Owner's choice (2026-12-03): Wikipedia only.**
+We looked at open-web browsing, Google and YouTube. Google's Custom Search JSON API closes for everyone on
+2027-01-01 and search grounding through Gemini may be billed. YouTube's Data API is free with its own key, and
+the owner can ask for it later.
+
+**Choosing it.** `browse` is an ordinary action in `config.ACTIONS`, scored by the rules (curiosity, plus a
+little more when he has an open question or wishes for a book; never below `BROWSE_MIN_BATTERY`). The AI picker
+can choose it only from the rules' menu, like every other move. Lessons arriving still pull him to work at once.
+When he sits down, `start_session` picks what to read with plain rules: his open question, the book he wished
+for, a link he saved last time, something a visitor taught him, or one of a few starter wonders
+(`STARTER_TOPICS`). Things read in the last 3 days are skipped. The reason is kept and shown.
+
+**Browsing.** In the server loop, `Computer.tick` reads one page every `BROWSE_PAGE_EVERY_MIN` while he is at the
+computer: a Wikipedia search for his topic first, then a link he clicks on the page he just read. He prefers links
+named in the page's lead, and never follows lists, categories or bare years. Each page uses only the fixed
+endpoints in `research.py` (search, page summary, the page's article links): 3 requests, cached for 30 days,
+counted in the normal lookup caps, plus his own caps (`BROWSE_PAGES_PER_SESSION`, `BROWSE_PAGES_PER_DAY`). No
+reading while catching up after downtime, and no visitor-supplied URLs. Page text is untrusted data: cleaned,
+word-filtered, length-capped, stored, and shown escaped. It never changes what he does.
+
+**What it does to him.** Curiosity falls while he reads (action effects). Each page becomes a *reading* with a
+drawing made by code from its text, badged "read it myself on Wikipedia". Readings are not memories: no fuel, no
+racks, no hidden progress. If a page is about something a visitor taught him, that memory is refreshed (like
+pondering it) and his confusion drops a little. Leaving the computer logs his trail
+("browsed Wikipedia: Dog → Horse").
+
+**On the page.** The main page has a small browser window (address bar, the page he is reading, its links, his
+trail this time) and the 3D monitor shows the same page. The mind page lists what he read recently, with why, the
+badge and its drawing. Simulation (`python3 sim.py --days 60`): about 4 % of his time, the same share as
+wandering or pondering. He sometimes picks it up as a habit, and the need ranges are unchanged.
