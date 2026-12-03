@@ -60,7 +60,14 @@ def compose(events, sol, mood, signal_minutes, conjunction, lost=0, dreamed=Fals
     if by.get("found"):
         n = len(by["found"])
         out.append("I found %s people left for me." % ("something" if n == 1 else "%d things" % n))
-    if by.get("habit"):
+    on = [t for t in by.get("whatson", []) if ": " in t]
+    if on:
+        out.append("what was on today: %s." % on[0].split(": ", 1)[0])
+    if any(t.startswith("kept a promise") for t in by.get("promise", [])):
+        out.append("I kept a promise to a visitor.")
+    if by.get("character"):
+        out.append(by["character"][-1])
+    elif by.get("habit"):
         out.append(by["habit"][-1])
     if by.get("belief"):
         out.append(by["belief"][-1])

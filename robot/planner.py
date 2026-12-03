@@ -48,6 +48,11 @@ def rule_why(robot, pick, now, info):
     b, cu, co, lo = s["battery"], s["curiosity"], s["confusion"], s["loneliness"]
     if info.get("habit") == pick:
         return "it's what he usually does at this time of day"
+    if info.get("whatson") == pick:
+        from . import whatson
+        key, ev = whatson.current(now)
+        if key:
+            return "it's on today: %s" % whatson.low(ev[0])
     if pick == "recharge":
         return "his battery is low and the sun is up" if b < 50 else "the sun is up, so he tops up his battery"
     if pick == "sleep":
@@ -62,6 +67,8 @@ def rule_why(robot, pick, now, info):
         if info.get("queue"):
             return "there are things waiting to be looked up"
         return "he is curious and wants to read"
+    if pick == "browse" and any(p["status"] == "open" for p in s.get("promises") or []):
+        return "he promised a visitor he'd look something up"
     if pick == "browse":
         return "he wants to entertain himself" if cu > 50 else "he feels like reading something fun"
     if pick == "draw":

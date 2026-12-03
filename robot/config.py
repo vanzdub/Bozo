@@ -253,3 +253,50 @@ BROWSE_CACHE_DAYS = 30
 BROWSE_REMIND_FX = {"confusion": -2}   # reading about something he was taught helps it make sense
 STARTER_TOPICS = ["Mars", "Earth", "robot", "circus", "juggling", "song", "joke", "Sun", "Moon", "dust storm",
                   "solar panel", "radio", "theatre", "music box", "Olympus Mons", "rover", "clown", "puppet"]
+
+# ------------------------------------------------------------------ Pino-inspired, part 2 (added 2026-12-03 at the owner's request)
+# None of these earn fuel or show progress. They are plain rules and work with no key.
+
+# Pip, his little scrap drone (robot/pet.py). Its own needs, 0..100, per minute.
+PET_NAME = "Pip"
+PET_CHARGE_FLY = -0.12     # charge used while flying about
+PET_CHARGE_SUN = 0.6       # charge gained resting on the solar panel in daylight
+PET_CHARGE_NAP = 0.3       # charge gained napping on Bozo's dock
+PET_DUST_SCOUT = 0.08      # dust picked up scouting the dunes
+PET_DUST_STORM = 0.04      # ... and in a dust storm (x storm strength)
+PET_DUST_AIR = 0.005       # a little dust always settles
+PET_CLEAN = -1.5           # Bozo cleans Pip while he tinkers (when Pip is dusty)
+PET_CLEAN_FROM = 30        # dust above this: Bozo notices and cleans
+PET_ZOOM = 0.08            # wanting to zoom about grows by itself
+PET_ZOOM_PLAY = -0.6       # playing uses it up
+PET_ZOOM_SCOUT = -0.4      # so does scouting
+PET_MINUTES = (10, 40)     # how long Pip keeps doing one thing
+PET_COMFORT = -0.02        # Bozo's loneliness per minute while Pip keeps him company or plays near him
+PET_FETCH_CHANCE = 0.3     # a scouting trip may bring back something a visitor left in the dunes
+PET_LOG_KEEP = 30          # Pip's nightly log lines kept
+
+# Promises to visitors (robot/promises.py): "I'll look that up for you".
+PROMISES_PER_VISITOR = 2   # open promises to one visitor at a time
+PROMISES_MAX_OPEN = 10     # open promises in all
+PROMISE_DROP_DAYS = 7      # not kept in this long: he says sorry and lets it go
+PROMISE_TELL_DAYS = 30     # a kept promise waits this long for the visitor to come back
+PROMISE_BROWSE_PULL = 0.08 # an open promise makes his computer a little more tempting
+
+# Familiar faces (robot/faces.py). Days on which the same (hashed) visitor did something.
+FAMILIAR_DAYS = 3          # a familiar face
+OLD_FRIEND_DAYS = 10       # an old friend
+FAMILIAR_SALVAGE_PER_DAY = 5   # familiar faces may leave this many things a day
+
+# What's on (robot/whatson.py): small scheduled happenings in his world.
+WHATSON_CHANCE = 0.45      # chance a day has something on (about 3 a week)
+WHATSON_SEED = "bozo-whats-on"
+
+# Weekly letter (robot/letter.py): every 7 nights. Shown on the site only, never emailed.
+LETTER_EVERY_NIGHTS = 7
+LETTER_MAX_CHARS = 1400
+
+# Character sheet (robot/character.py): lines he writes about himself from his habits.
+CHARACTER_MIN_DAYS = 7     # he doesn't judge himself in his first week
+CHARACTER_WINDOW_DAYS = 14 # evidence from this many days
+CHARACTER_FORGET_NIGHTS = 30   # a line with no evidence for this long is crossed out
+CHARACTER_MAX_LINES = 8

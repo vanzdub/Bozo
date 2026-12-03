@@ -50,6 +50,9 @@ CREATE TABLE IF NOT EXISTS readings (id INTEGER PRIMARY KEY AUTOINCREMENT, ts RE
   title TEXT, description TEXT, extract TEXT, url TEXT, came_from TEXT, why TEXT, links TEXT, drawing TEXT,
   reminded INTEGER);
 CREATE INDEX IF NOT EXISTS read_title ON readings(title);
+CREATE TABLE IF NOT EXISTS visits (hash TEXT, day TEXT, PRIMARY KEY (hash, day));
+CREATE TABLE IF NOT EXISTS letters (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, sol INTEGER, week INTEGER,
+  text TEXT, by_ai INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, action TEXT, target TEXT);
 """
 

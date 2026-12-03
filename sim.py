@@ -10,7 +10,7 @@ progress levels, lookups per day and cache hit rate.
 import argparse, collections, os, random, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import json
-from robot import beliefs, config, fuel, salvage, wants
+from robot import beliefs, character, config, faces, fuel, pet, promises, salvage, wants
 from robot.llm import LLM
 from robot.engine import Robot, day_key
 from robot.lessons import Teacher
@@ -66,6 +66,9 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
     bel_lo, bel_hi = {}, {}
     t = t0
     known_topics = 0
+    told = [0]
+    pet_lo = {k: 100 for k in ("charge", "dust", "zoom")}; pet_hi = {k: 0 for k in ("charge", "dust", "zoom")}
+    pet_doing = collections.Counter()
     for d in range(days):
         # who visits today (some quiet weeks)
         quiet = (d // 7) % 9 == 8
@@ -87,6 +90,10 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
                 plan.append((rng.uniform(8, 23) * 3600, who, text))
             if rng.random() < 0.15:     # some visitors leave him a little something
                 plan.append((rng.uniform(8, 23) * 3600, who, "LEAVE"))
+            if rng.random() < 0.08:     # some ask him to look something up for them
+                plan.append((rng.uniform(8, 23) * 3600, who, "ASK"))
+            if rng.random() < 0.3:      # and some come back and see the page (he tells them his news)
+                plan.append((rng.uniform(8, 23) * 3600, who, "LOOK"))
         if scenario == "bots":
             for i in range(200):   # one bot repeating, one bot with varied nonsense
                 plan.append((rng.uniform(0, 24) * 3600, "bot-repeat", "Thing1 is a city"))
@@ -98,8 +105,14 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
             while pi < len(plan) and t0 + d * 86400 + plan[pi][0] <= t:
                 _, who, text = plan[pi]
                 if text == "LEAVE":
-                    salvage.leave(st, rng.choice(list(salvage.OBJECTS)), rng.choice(list(salvage.PLACES)), who, "",
-                                  t, day_key(t))
+                    lv = faces.level(st, who)
+                    objs, places = salvage.allowed(lv)
+                    if salvage.leave(st, rng.choice(objs), rng.choice(places), who, "", t, day_key(t), lv)[0]:
+                        faces.note(r, who, t)
+                elif text == "ASK":
+                    promises.make(r, who, "", "Thing%d" % rng.randint(0, 5999), t)
+                elif text == "LOOK":
+                    told[0] += len(promises.told(r, who, t))
                 else:
                     teacher.teach(text, "", who, t)
                 pi += 1
@@ -113,6 +126,10 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
             for k in config.NEEDS + ("wear",):
                 lo[k] = min(lo.get(k, 100), r.s[k]); hi[k] = max(hi.get(k, 0), r.s[k])
             wears.append(r.s["wear"])
+            p_ = r.s["pet"]
+            pet_doing[p_["doing"]] += 1
+            for k in pet_lo:
+                pet_lo[k] = min(pet_lo[k], p_[k]); pet_hi[k] = max(pet_hi[k], p_[k])
         r.s["last_ts"] = t
         if grant:   # the owner grants every wish that has waited two days
             for w in list(r.s.get("wants") or []):
@@ -123,6 +140,7 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
         if (d + 1) % 30 == 0 or d == days - 1:
             monthly.append((d + 1, r.active_count(), st.count_memories(), st.count_memories("forgotten_at IS NOT NULL"),
                             {k: round(v, 2) for k, v in fuel.levels(r.s["stocks"]).items()}))
+    r.save()     # so --keep-db shows the simulated Bozo as he ended up
     # traffic and cache numbers over the last day with traffic
     days_keys = sorted({row["day"] for row in st.q("select day from counters where name='lookups'")})
     look = [st.counter_get("lookups", k) for k in days_keys]
@@ -148,6 +166,16 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
     mind["reading"] = dict(pages=st.count_readings(), reminded=st.count_readings("reminded IS NOT NULL"),
                            clicked=st.count_readings("came_from != ''"), sessions=s.get("browse_seq", 0),
                            max_day=max(pages or [0]))
+    levels = collections.Counter(faces.level(st, row["hash"]) for row in st.q("select distinct hash from visits"))
+    mind["extra"] = dict(
+        pet=dict(doing=pet_doing, lo=pet_lo, hi=pet_hi, cleaned=s["pet"]["cleaned"], fetched=s["pet"]["fetched"],
+                 flat=s["pet"]["flat"], log=(s["pet"]["log"] or [{}])[-1].get("text", "")),
+        promises=collections.Counter(p_["status"] for p_ in s.get("promises") or []), told=told[0],
+        faces=levels, character=[c["line"] for c in s.get("character") or []],
+        character_events=[e["text"] for e in st.q("select text from events where type='character' order by id")],
+        letters=st.one("select count(*) n from letters")["n"],
+        last_letter=(st.one("select text from letters order by id desc limit 1") or {}).get("text", ""),
+        whatson=[e["text"] for e in st.q("select text from events where type='whatson' and text like '%:%'")])
     return dict(mind=mind, body=body, acts=acts, moods=moods, lo=lo, hi=hi, monthly=monthly, look=look, hits=hits, miss=miss,
                 fuel_by=fuel_by, lessons=st.count_memories(), rejected=st.q("select name, sum(value) v from counters where name like 'rejected_%' group by name"))
 
@@ -188,6 +216,21 @@ def report(days, visitors, scenario, ai=False, db=None, grant=False):
         a = mi["ai"]
         lines += ["AI choices (fake careless model): %d calls (%.1f/day), %d plans, %d bad replies, %d moves used, %d refused by the world" % (
             a["calls"], a["calls"] / days, a["plans"], a["failed"], a["picks"], a["refused"])]
+    x = mi["extra"]
+    pt = sum(x["pet"]["doing"].values())
+    lines += ["", "Pip: " + ", ".join("%s %.0f %%" % (k, 100 * n / pt) for k, n in x["pet"]["doing"].most_common())
+              + "; charge %d-%d, dust %d-%d, zoom %d-%d; cleaned %d, fetched %d, ran flat %d" % (
+                  x["pet"]["lo"]["charge"], x["pet"]["hi"]["charge"], x["pet"]["lo"]["dust"], x["pet"]["hi"]["dust"],
+                  x["pet"]["lo"]["zoom"], x["pet"]["hi"]["zoom"], x["pet"]["cleaned"], x["pet"]["fetched"], x["pet"]["flat"]),
+              "Pip's last log: " + x["pet"]["log"],
+              "Promises: %s, told on a later visit: %d" % (dict(x["promises"]), x["told"]),
+              "Visitors by familiarity: %s" % dict(x["faces"]),
+              "What's on: %d events (%s)" % (len(x["whatson"]), ", ".join(sorted(collections.Counter(
+                  w.split(":")[0] for w in x["whatson"]))) or "none"),
+              "Character sheet now: %s" % ("; ".join(x["character"]) or "empty"),
+              "Character changes: %d (%d new, %d crossed out)" % (len(x["character_events"]),
+                  sum(1 for e in x["character_events"] if "new" in e), sum(1 for e in x["character_events"] if "crossed" in e)),
+              "Weekly letters: %d. Last one:" % x["letters"], "  " + x["last_letter"]]
     lines += ["Rejected: " + (", ".join("%s %d" % (r["name"][9:], r["v"]) for r in out["rejected"]) or "none")]
     return "\n".join(lines)
 

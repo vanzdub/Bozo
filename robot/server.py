@@ -14,7 +14,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import beliefs, belongings, body, config, engine, fuel, mars, moods, planner, safety, salvage, wants
+from . import beliefs, belongings, body, character, config, engine, faces, fuel, letter, mars, moods, pet, planner, promises, safety, salvage, wants, whatson
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
 from .chat import Chat
@@ -122,6 +122,7 @@ class App:
                 "hoard": salvage.hoard(self.store),
                 "belongings": belongings.public(s), "admiring": belongings.admiring(s, now),
                 "computer": self.computer.view(now),
+                "pet": pet.public(s), "whats_on": whatson.public(now),
                 "brain": "rules + AI" if self.llm.enabled else "rules",
                 "honesty": HONESTY % (AI_NOTE if self.llm.enabled else ""),
                 "now": now,
@@ -178,9 +179,8 @@ class App:
                 "asleep": s["action"] == "sleep",
                 "wants": wants.public(s), "belongings": belongings.public(s),
                 "habits": [{"line": h["line"], "since": h["since"]} for h in s.get("habits") or []],
-                "who": ["an old entertainment robot, built to sing and tell jokes for people",
-                        "stranded on Mars, far from his people on Earth",
-                        "learning about Earth from whoever visits"],
+                "who": character.FIXED, "character": character.public(s),
+                "promises": promises.public(s), "pet": pet.public(s),
                 "mood_today": arc, "mood_line": moods.arc_line(arc), "shifts": shifts,
                 "told": [{"at": e["ts"], "text": e["text"]} for e in self.store.events_of("told", now - 30 * 86400, 5)],
                 "salvage": salvage.public(self.store, now, belongings.hoard_max(s)),
@@ -190,6 +190,19 @@ class App:
                 "honesty": HONESTY % (AI_NOTE if self.llm.enabled else ""),
                 "day": today,
             }
+
+    def hello(self, who, now=None):
+        """On page load: how well he knows this visitor (by hash only) and any promise he kept for them.
+        Only looking at the page doesn't count as a visit; telling them the news does mark it as told."""
+        now = now or time.time()
+        with self.lock:
+            lv = faces.level(self.store, who) if not self.store.is_banned(who) else "new"
+            news = [promises.report_line(p) for p in promises.told(self.robot, who, now)] if who else []
+            if news:
+                self.robot.save()
+            objs, places = salvage.allowed(lv)
+            return {"level": lv, "level_text": faces.WORDS[lv], "days": faces.days(self.store, who),
+                    "news": news, "objects": objs, "places": places}
 
     def work_view(self):
         """His workbench: lessons arriving on his terminal, being drawn and racked."""
@@ -297,6 +310,10 @@ class Handler(BaseHTTPRequestHandler):
                 return fwd.split(",")[0].strip()
         return self.client_address[0]
 
+    def _who(self):
+        from .safety import contributor_hash
+        return contributor_hash(self.app.salt, self._client_ip(), self.headers.get("User-Agent", ""))
+
     def _is_admin(self):
         local = self.client_address[0] in ("127.0.0.1", "::1")
         token = self.headers.get("X-Admin-Token", "")
@@ -368,6 +385,21 @@ class Handler(BaseHTTPRequestHandler):
                                         for d in rows])
             if path == "/api/mind":
                 return self._send(200, app.mind())
+            if path == "/api/hello":       # who is this visitor to him, and does he have news for them?
+                return self._send(200, app.hello(self._who()))
+            if path == "/api/you":         # what he remembers about this visitor, for this visitor only
+                with app.lock:
+                    return self._send(200, faces.about(app.robot, self._who(), time.time()))
+            if path == "/api/letters":
+                b = q.get("before") or ""
+                with app.lock:
+                    return self._send(200, letter.public(app.store, int(b) if b.isdigit() else None))
+            if path == "/api/whatson":
+                now = time.time()
+                with app.lock:
+                    d = whatson.public(now)
+                    d["recent"] = [{"at": e["ts"], "text": e["text"]} for e in app.store.events_of("whatson", now - 14 * 86400, 8)]
+                return self._send(200, d)
             if path == "/api/salvage":
                 with app.lock:
                     return self._send(200, salvage.public(app.store, time.time()))
@@ -431,7 +463,10 @@ class Handler(BaseHTTPRequestHandler):
                 name = safety.check_name(body.get("name") if isinstance(body.get("name"), str) else "")
                 with app.lock:
                     ok, msg = salvage.leave(app.store, str(body.get("kind", ""))[:20], str(body.get("place", ""))[:20],
-                                            who, name, now, day_key(now))
+                                            who, name, now, day_key(now), faces.level(app.store, who))
+                    if ok:
+                        faces.note(app.robot, who, now)
+                        app.robot.save()
                 return self._send(200, {"ok": ok, "message": msg})
             if path.startswith("/api/admin/"):
                 if not self._is_admin():

@@ -12,11 +12,17 @@ OBJECTS = {
     "bolt": "a shiny bolt", "marble": "a glass marble", "bottlecap": "a bottle cap", "button": "a button",
     "spring": "a little spring", "toycar": "a toy car", "shell": "a seashell", "key": "an old key",
     "crayon": "a crayon", "bulb": "a light bulb", "flag": "a tiny flag", "pebble": "a smooth pebble",
+    # only familiar faces (robot/faces.py) can leave these
+    "musicbox": "a tiny music box", "postcard": "a postcard of Earth", "kite": "a paper kite",
+    "harmonica": "a harmonica",
 }
+FAMILIAR_ONLY = ("musicbox", "postcard", "kite", "harmonica")
+FRIEND_PLACES = ("dock",)     # only old friends
 # words that link an object to things he may have learned about
 LINKS = {"bolt": "metal tool", "marble": "glass toy", "bottlecap": "bottle drink", "button": "clothes shirt",
          "spring": "metal machine", "toycar": "car vehicle", "shell": "sea ocean beach", "key": "door lock",
-         "crayon": "colour drawing art", "bulb": "light electricity", "flag": "country", "pebble": "rock stone"}
+         "crayon": "colour drawing art", "bulb": "light electricity", "flag": "country", "pebble": "rock stone",
+         "musicbox": "music song", "postcard": "earth city", "kite": "wind sky", "harmonica": "music instrument"}
 # place: (words, actions that bring him there)
 PLACES = {
     "door": ("by the warehouse door", ("sort_racks", "research", "ponder", "draw", "browse")),
@@ -24,6 +30,7 @@ PLACES = {
     "panel": ("under the solar panel", ("recharge",)),
     "sky": ("at his sky-watching spot", ("watch_sky",)),
     "bench": ("on his tinker bench", ("tinker",)),
+    "dock": ("by his charging dock", ("sleep",)),
 }
 KEEP_WHY = {
     "taste": "I like {pl}.", "link": "it reminds me of {topic}.", "lonely": "somebody thought of me.",
@@ -36,24 +43,41 @@ LEAVE_WHY = {"full": "my shelf is full.", "meh": "I don't know what it's for, so
 def plural(kind):
     w = OBJECTS[kind].split(" ", 1)[1]
     w = w.replace("shiny ", "").replace("glass ", "").replace("little ", "").replace("old ", "") \
-         .replace("tiny ", "").replace("smooth ", "")
+         .replace("tiny ", "").replace("smooth ", "").replace("paper ", "").replace(" of Earth", "")
     return w + ("es" if w.endswith("sh") else "s")
 
 
 def tastes(robot):
     """He likes some things more than others (picked once, from his own random seed)."""
     s = robot.s
-    if not s.get("tastes"):
-        s["tastes"] = {k: round(robot.rng.uniform(-1, 1), 2) for k in OBJECTS}
-    return s["tastes"]
+    t = s.setdefault("tastes", {})
+    for k in OBJECTS:          # things added in newer versions get a taste too
+        if k not in t:
+            t[k] = round(robot.rng.uniform(-1, 1), 2)
+    return t
 
 
-def leave(store, kind, place, who, name, now, day):
+def allowed(level):
+    """(objects, places) a visitor at this familiarity level may use."""
+    from . import faces
+    r = faces.rank(level)
+    objs = [k for k in OBJECTS if r >= 1 or k not in FAMILIAR_ONLY]
+    places = [k for k in PLACES if r >= 2 or k not in FRIEND_PLACES]
+    return objs, places
+
+
+def leave(store, kind, place, who, name, now, day, level="new"):
     """A visitor leaves something. Returns (ok, message)."""
     if kind not in OBJECTS or place not in PLACES:
         return False, "pick something from the lists."
+    objs, places = allowed(level)
+    if kind not in objs:
+        return False, "he only takes that from a familiar face. come back on a few more days!"
+    if place not in places:
+        return False, "only old friends can leave things there."
     mine = store.one("SELECT COUNT(*) AS n FROM salvage WHERE contributor=? AND day=?", (who, day))["n"]
-    if mine >= config.SALVAGE_PER_VISITOR_PER_DAY:
+    per_day = config.FAMILIAR_SALVAGE_PER_DAY if level != "new" else config.SALVAGE_PER_VISITOR_PER_DAY
+    if mine >= per_day:
         return False, "you've left him plenty today. come back tomorrow?"
     if store.one("SELECT COUNT(*) AS n FROM salvage WHERE day=?", (day,))["n"] >= config.SALVAGE_PER_DAY:
         return False, "lots of people left things today. try again tomorrow."
@@ -141,5 +165,5 @@ def public(store, now, room=None):
                 "status": r["status"], "status_text": word.get(r["status"], r["status"]),
                 "note": r["note"] or ""}
     return {"hoard": [row(r) for r in kept], "recent": [row(r) for r in recent],
-            "objects": [{"id": k, "text": v} for k, v in OBJECTS.items()],
-            "places": [{"id": k, "text": v[0]} for k, v in PLACES.items()]}
+            "objects": [{"id": k, "text": v, "familiar": k in FAMILIAR_ONLY} for k, v in OBJECTS.items()],
+            "places": [{"id": k, "text": v[0], "friend": k in FRIEND_PLACES} for k, v in PLACES.items()]}
