@@ -43,6 +43,9 @@ CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL
 CREATE TABLE IF NOT EXISTS counters (name TEXT, day TEXT, value REAL, PRIMARY KEY (name, day));
 CREATE TABLE IF NOT EXISTS diary (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, sol INTEGER, text TEXT,
   signal_minutes REAL, held INTEGER DEFAULT 0, by_ai INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS salvage (id INTEGER PRIMARY KEY AUTOINCREMENT, left_at REAL, day TEXT, kind TEXT,
+  place TEXT, contributor TEXT, name TEXT, status TEXT, found_at REAL, note TEXT);
+CREATE INDEX IF NOT EXISTS salv_status ON salvage(status, place);
 CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, action TEXT, target TEXT);
 """
 
@@ -119,6 +122,9 @@ class Store:
 
     def recent_events(self, n=15):
         return self.q("SELECT * FROM events ORDER BY id DESC LIMIT ?", (n,))
+
+    def events_of(self, type_, since, limit=50):
+        return self.q("SELECT * FROM events WHERE type=? AND ts > ? ORDER BY id DESC LIMIT ?", (type_, since, limit))
 
     def events_since(self, ts, limit=500):
         return self.q("SELECT * FROM events WHERE ts > ? ORDER BY id ASC LIMIT ?", (ts, limit))
