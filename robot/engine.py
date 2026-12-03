@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import beliefs, body, computer, config, diary, drawing, fuel, habits, mars, moods, planner, questions, salvage, voice, wants
+from . import beliefs, belongings, body, computer, config, diary, drawing, fuel, habits, mars, moods, planner, questions, salvage, voice, wants
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -84,7 +84,7 @@ def new_state(now):
         "wear": 15.0, "parts": 1, "glitch": None, "last_glitch_event": 0,
         "storm": None,
         "why": "he just woke up and everything is new", "chosen_by": "rules", "plan": None,
-        "wants": [], "habits": [],
+        "wants": [], "habits": [], "belongings": [],
         "beliefs": beliefs.fresh(), "storm_starts": [],
     }
 
@@ -99,6 +99,7 @@ class Robot:
         self.s = store.get("state") or new_state(now)
         for k, v in new_state(now).items():   # add fields from newer versions
             self.s.setdefault(k, v)
+        belongings.catch_up(self, now)
         self.redraw_old()
 
     def redraw_old(self):
@@ -318,7 +319,7 @@ class Robot:
     def _step(self, t, minutes):
         s = self.s
         for k, v in config.PASSIVE.items():
-            s[k] += v * minutes
+            s[k] += belongings.passive(s, k, v) * minutes
         if s["action"] == "sleep":
             s["battery"] += 0.05 * minutes   # sleeping saves most of the drain
             if s.get("storm"):
@@ -334,11 +335,12 @@ class Robot:
                 fx["battery"] = fx.get("battery", 0) * mars.solar_factor(s["storm"])
             else:   # he can't see Earth through thick dust
                 fx["loneliness"] = fx.get("loneliness", 0) * (1 - storm)
+        fx = belongings.adjust_fx(s, s["action"], fx, is_night(t), storm)
         for k, v in fx.items():
             s[k] += v * minutes
         s["battery"] -= s["wear"] / 100 * config.WEAR_BATTERY_COST * minutes
         s["wear"] = clamp(s["wear"] + body.wear_rate(s["action"], fuel.level(s["stocks"].get("repairs", 0)),
-                                                     self.storm_strength(t)) * minutes)
+                                                     self.storm_strength(t)) * belongings.wear_factor(s) * minutes)
         for k in config.NEEDS:
             s[k] = clamp(s[k])
         self._maybe_glitch(t, minutes)

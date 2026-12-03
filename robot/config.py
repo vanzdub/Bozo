@@ -187,6 +187,24 @@ WANT_LET_GO_DAYS = 30      # an open want nobody granted: he lets it go after th
 WANT_AGAIN_DAYS = 30       # after letting go he may wish for the same thing again after this long
 GRANT_FX = {"loneliness": -15, "curiosity": -5}   # being given something he wanted (no fuel)
 
+# Belongings (robot/belongings.py, added 2026-12-03 at the owner's request): a granted want
+# becomes an object in his world, with one small effect on one of his own activities.
+# Multipliers on an action's per-minute effects (1.15 = 15% stronger). Set any to 1.0 to switch it off.
+ADMIRE_MIN = 10            # after a gift arrives he goes to look at it for this long (3D only)
+PANEL_COVER_STORM = 1.25   # charging in a dust storm
+BIG_BATTERY_DRAIN = 0.9    # all battery drain (actions and the always-on drift)
+PARTS_BOX_PARTS = 3        # spare parts that come in the box (once)
+OIL_WEAR = 0.85            # wear per minute
+COMPANY_LONELY = 0.9       # loneliness creeping up
+DICTIONARY_PONDER = 1.15   # confusion cleared while pondering
+SECOND_BENCH_SORT = 1.1    # confusion cleared while sorting lessons
+LAMP_NIGHT_SORT = 1.15     # ... and again at night with the lamp
+TELESCOPE_SKY = 1.15       # loneliness eased while watching the sky
+RADIO_TINKER = -0.03       # extra loneliness eased per minute of tinkering
+BOOK_BROWSE = 0.04         # curiosity satisfied while browsing, per book ...
+BOOKS_MAX = 3              # ... counting at most this many books
+SHELF_EXTRA = 10           # more room on his shelf for found things
+
 # Habits (robot/habits.py): learned from repetition, plain rules.
 HABIT_MIN_MINUTES = 20     # minutes of an action in one time slot that count as "did it that day"
 HABIT_DAYS = 6             # ... on this many days ...

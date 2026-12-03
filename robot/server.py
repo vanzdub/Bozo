@@ -14,7 +14,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import beliefs, body, config, engine, fuel, mars, moods, planner, safety, salvage, wants
+from . import beliefs, belongings, body, config, engine, fuel, mars, moods, planner, safety, salvage, wants
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
 from .chat import Chat
@@ -120,6 +120,7 @@ class App:
                 "why": s.get("why", ""), "chosen_by": s.get("chosen_by", "rules"),
                 "place": planner.PLACES.get(s["action"], ""),
                 "hoard": salvage.hoard(self.store),
+                "belongings": belongings.public(s), "admiring": belongings.admiring(s, now),
                 "computer": self.computer.view(now),
                 "brain": "rules + AI" if self.llm.enabled else "rules",
                 "honesty": HONESTY % (AI_NOTE if self.llm.enabled else ""),
@@ -175,14 +176,14 @@ class App:
                            "dreams": self.store.count_memories("kind='dream' AND forgotten_at IS NULL")},
                 "needs": {k: round(s.get(k, 0)) for k in ("battery", "curiosity", "confusion", "loneliness")},
                 "asleep": s["action"] == "sleep",
-                "wants": wants.public(s),
+                "wants": wants.public(s), "belongings": belongings.public(s),
                 "habits": [{"line": h["line"], "since": h["since"]} for h in s.get("habits") or []],
                 "who": ["an old entertainment robot, built to sing and tell jokes for people",
                         "stranded on Mars, far from his people on Earth",
                         "learning about Earth from whoever visits"],
                 "mood_today": arc, "mood_line": moods.arc_line(arc), "shifts": shifts,
                 "told": [{"at": e["ts"], "text": e["text"]} for e in self.store.events_of("told", now - 30 * 86400, 5)],
-                "salvage": salvage.public(self.store, now),
+                "salvage": salvage.public(self.store, now, belongings.hoard_max(s)),
                 "reading": [public_reading(x) for x in self.store.readings(limit=8)],
                 "reading_today": self.computer.pages_today(now),
                 "brain": "rules + AI" if self.llm.enabled else "rules",

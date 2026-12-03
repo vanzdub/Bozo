@@ -220,6 +220,7 @@ function render(d) {
     const li = el("li", w.status === "open" ? "want-open" : "want-done", w.text);
     const sub = w.status === "open" ? "because " + w.why + " · " + ago(w.at)
       : w.status === "granted" ? "he got it! " + ago(w.done_at) + (w.note ? " · " + w.note : "")
+        + (w.where ? " · it's " + w.where + " in his world: " + w.does : "")
       : "he let this wish go";
     li.appendChild(el("div", "muted", sub));
     return li;

@@ -31,7 +31,7 @@ python3 lostrobot.py
 
 Open http://localhost:8000. The terminal prints an **admin token**; open
 http://localhost:8000/admin (only works from the same computer) and paste it to
-review, hide, wipe or re-judge memories, ban a visitor, grant his wants, tell him
+review, hide, wipe or re-judge memories, ban a visitor, grant his wants (each becomes an object in his world), tell him
 news, and back up or restore. http://localhost:8000/mind shows what's on his
 mind: why he's doing what he does, what he's unsure of, wants, feels and keeps.
 Stop with Ctrl+C. When you start him again he catches up on the time he was off.
