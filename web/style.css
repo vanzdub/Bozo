@@ -391,3 +391,72 @@ form select { flex: 1; min-width: 0; font: inherit; color: inherit; background: 
 .mem-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .mem-row .meter { width: 70px; flex: none; }
 @media (prefers-reduced-motion: reduce) { #brain .lobe.busy .lobe-body, .lobe-sec.flash { animation: none; } .meter span, #brain .lobe-body { transition: none; } }
+
+/* character sheet (brain page) */
+.mind .card ul.sheet { list-style: none; padding: 0; }
+.sheet li { padding: 6px 10px; border-left: 3px solid var(--line); margin: 6px 0; }
+.sheet li.fixed { border-left-color: var(--muted); }
+.sheet li.own { border-left-color: var(--accent); }
+
+/* ---------------------------------------------------------------- the way in */
+.entrance { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px;
+  background: radial-gradient(900px 500px at 50% 30%, #4a2621 0%, #1b1216 70%); color: #f6ece0; overflow-y: auto; }
+.entrance[hidden] { display: none; }
+.ent-card { max-width: 440px; width: 100%; text-align: center; }
+.ent-card h2 { justify-content: center; font-size: 1.9rem; margin: 6px 0 6px; }
+.ent-card h2::before { display: none; }
+.ent-kicker { margin: 0; color: #e0a37f; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.ent-sub { color: rgba(246, 236, 224, 0.8); margin: 0 0 18px; }
+.marquee { display: inline-flex; gap: 10px; padding: 12px 16px; border-radius: 14px; background: #2b1b17;
+  border: 2px solid #8a5a32; box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6); }
+.marquee .bulb { width: 30px; height: 30px; min-width: 0; padding: 0; border-radius: 50%; border: 2px solid #6b4a2a;
+  background: radial-gradient(circle at 35% 35%, #7a6a52, #3d3328); cursor: pointer; transition: background 0.2s, box-shadow 0.2s; }
+.marquee .bulb.lit { background: radial-gradient(circle at 35% 35%, #fff6c8, #f2c94c 60%, #c9902a);
+  box-shadow: 0 0 14px 3px rgba(242, 201, 76, 0.7); }
+.marquee .bulb.dead { background: radial-gradient(circle at 35% 35%, #4a3f36, #241d18); }
+.ent-hint { font-size: 0.82rem; color: rgba(246, 236, 224, 0.65); min-height: 1.3em; margin: 8px 0 14px; }
+.ent-now { font-style: italic; min-height: 3em; margin: 0 0 6px; }
+.ent-now .dots i { font-style: normal; animation: blink 1.2s infinite; }
+.ent-now .dots i:nth-child(2) { animation-delay: 0.2s; } .ent-now .dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+.ent-on { color: #f2c94c; font-size: 0.9rem; margin: 0 0 12px; }
+.ent-go { font-size: 1.1rem; padding: 12px 36px; border-radius: 999px; margin-top: 6px; }
+.ent-honest { font-size: 0.78rem; color: rgba(246, 236, 224, 0.55); margin-top: 16px; }
+@media (prefers-reduced-motion: reduce) { .ent-now .dots i { animation: none; } .marquee .bulb { transition: none; } }
+
+/* ---------------------------------------------------------------- minimap */
+.world canvas.minimap { position: absolute; left: 12px; top: 12px; width: 120px; height: 120px; border-radius: 12px; z-index: 2;
+  background: rgba(43, 36, 32, 0.55); border: 1px solid rgba(255, 255, 255, 0.25); cursor: pointer; }
+@media (max-width: 520px) { .world canvas.minimap { width: 84px; height: 84px; left: 8px; top: 56px; } }
+
+/* ---------------------------------------------------------------- Pip */
+.pip { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.pip-head { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; flex-wrap: wrap; }
+.pip-head .muted { color: var(--muted); }
+.pip-icon { width: 18px; height: 12px; border-radius: 6px 6px 4px 4px; background: #9aa0a6; position: relative; flex: none; }
+.pip-icon::before, .pip-icon::after { content: ""; position: absolute; top: -4px; width: 8px; height: 2px; background: #6d7377; }
+.pip-icon::before { left: -3px; } .pip-icon::after { right: -3px; }
+.pip-needs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 12px; margin-top: 6px; font-size: 0.8rem; }
+.pip-needs .need .bar { height: 7px; }
+.pip-log { list-style: none; padding: 0; margin: 6px 0 0; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.8rem; }
+.pip-log li { padding: 4px 0; border-bottom: 1px dashed var(--line); color: var(--muted); }
+.small-h { font-size: 0.95rem; margin: 16px 0 6px; }
+
+/* ---------------------------------------------------------------- news, what's on, you, letters */
+.news { border-left: 4px solid var(--ok); }
+.news ul, .you-says, .on-list, .on-recent { list-style: none; padding: 0; margin: 6px 0 0; }
+.news li, .you-says li { font-style: italic; padding: 6px 0; }
+.on-now { background: var(--bg); border-radius: 12px; padding: 8px 12px; margin: 10px 0 0; font-weight: 600; }
+.on-list li { padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 0.92rem; }
+.on-list li.on { border-left: 3px solid var(--ok); padding-left: 10px; }
+.on-list .said { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.on-list .who, #you-sec .who { color: var(--muted); font-size: 0.82rem; }
+.on-recent { font-size: 0.85rem; color: var(--muted); }
+.on-recent li { padding: 3px 0; }
+.you-level { font-weight: 650; margin: 10px 0 0; }
+#you-sec ul:not(.you-says) { padding-left: 18px; font-size: 0.9rem; }
+#you-sec .bozo { color: var(--muted); font-style: italic; font-size: 0.88rem; }
+#you-sec summary { cursor: pointer; color: var(--accent); margin-top: 8px; }
+.letters .letter { white-space: pre-wrap; line-height: 1.55; }
+.diary.letters li { font-family: inherit; }
+.letters .bozo.letter { font-style: normal; color: var(--ink); font-size: 0.95rem; }

@@ -749,3 +749,35 @@ radio's small comfort) and never touch `ACTIONS` itself. When a gift arrives he 
 objects on the next start, without the visit or the parts. Look at an object up close in 3D to read what it is,
 when he got it and what it does; the brain page and admin page say where each one is.
 `python3 sim.py --grant` grants every wish after two days, to compare with a run where nobody grants anything.
+
+## 29. Pip, promises, familiar faces, what's on, letters, character sheet (added 2026-12-03 at the owner's request)
+More ideas borrowed in spirit (never look or words) from another autonomous-character site. All plain rules, all
+work with no key, none earns fuel or shows progress. Numbers are in `config.py` under "Pino-inspired, part 2".
+
+- **Pip** (`robot/pet.py`): a little scrap drone he built. Its own needs (charge, dust, zoom) and doings (follow, stay
+  close when he is lonely, play loops around him, scout the dunes, sun on the panel, nap on his dock). Tiny effects on
+  him only: company eases loneliness a little (`PET_COMFORT`), he cleans it while tinkering, a scouting trip may carry
+  home something a visitor left in the dunes (he still decides). One drone-shorthand log line a night. Shown in 3D,
+  as three small bars under his needs, and as "Pip's log".
+- **Promises** (`robot/promises.py`): in chat, "can you look up X?" or a question about something he doesn't know
+  makes a promise, tied to the visitor's salted hash, never their typed name. An open promise is the first thing he
+  reads on his computer (and makes the computer a little more tempting, `PROMISE_BROWSE_PULL`). On that visitor's
+  next visit (page load or chat) he tells them what he read. Not kept in 7 days: he says sorry. The brain page lists
+  promises without names.
+- **Familiar faces** (`robot/faces.py`, table `visits`): days on which the same hash taught, chatted or left
+  something. 3 days = a familiar face (4 more things to leave, 5 a day), 10 = an old friend (also "by his charging
+  dock"). The "You" card shows a visitor what he remembers about them, only to them. No new personal data.
+- **What's on** (`robot/whatson.py`): about 3 small events a week (meteor shower evening, Phobos crossing, dust
+  devils, drawing day, reading morning, bulb check, rack tidying) from a hash of the date, so the calendar is the
+  same for everyone and can't be moved. While on, one fitting action gets a small pull; 3D shows meteors, dust
+  devils or Phobos.
+- **Weekly letter** (`robot/letter.py`, table `letters`): every 7th night, a rules-written summary of his week
+  (optional AI rewording inside the speech cap, same filter). Shown on the site only, never emailed.
+- **Character sheet** (`robot/character.py`): three fixed lines by his maker plus lines he writes himself at night
+  from the last 14 days (share of waking time per activity, what he keeps, promises, visitors, Pip, repairs, calls).
+  Contradicting lines replace each other; a line with no evidence for 30 nights is crossed out.
+- **Entrance and minimap**: a one-per-visit welcome screen (his old show bulbs to tap, one has always been out, what
+  he is doing now and what's on today), and a top-down map in the 3D view (tap it to go to Bozo).
+
+Simulation, 60 days: action mix within about 2 points of before (browsing about 8 % vs 7 %), same need and mood
+ranges, fuel unchanged by any of it.

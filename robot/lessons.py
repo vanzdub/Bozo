@@ -12,7 +12,7 @@ an instruction; it is only cleaned, compared, stored and shown escaped.
 """
 import time
 
-from . import classify as C
+from . import faces, classify as C
 from . import config, drawing, factcheck, fuel, novelty, questions, safety, tour, voice
 from .voice import Voice
 from .engine import day_key, rack_state, strength
@@ -118,6 +118,7 @@ class Teacher:
             return {"ok": False, "status": "rejected", "reason": why,
                     "reply": self.say("rejected")}
         name = safety.check_name(name)
+        faces.note(self.robot, who, now)
         cls = C.classify(clean)
         topic = cls["topic"] or "something"
         r = self.robot

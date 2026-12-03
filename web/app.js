@@ -84,10 +84,160 @@ async function loadState() {
   $("honesty").textContent = state.honesty;
   $("ask").hidden = !state.question;
   $("ask-text").textContent = state.question || "";
+  showPip(state.pet);
+  showOn(state.whats_on);
+  entranceState(state);
   window.dispatchEvent(new CustomEvent("bozo-state", { detail: state }));
   showWork(state.work || {});
   showComputer(state.computer);
 }
+
+// ---------------------------------------------------------------- Pip, his scrap drone
+const PIP_WORDS = { charge: "charge", dust: "dust", zoom: "wants to zoom" };
+let pipLogKey = "";
+function showPip(p) {
+  $("pip").hidden = !p;
+  if (!p) return;
+  $("pip-name").textContent = p.name;
+  $("pip-doing").textContent = p.doing_text;
+  const box = $("pip-needs"); box.textContent = "";
+  Object.keys(PIP_WORDS).forEach((k) => {
+    const d = el("div", "need");
+    d.appendChild(el("div", null, PIP_WORDS[k]));
+    const bar = el("div", "bar"); const fill = el("span");
+    fill.style.width = Math.max(2, p.needs[k]) + "%";
+    if ((k === "charge" && p.needs[k] < 25) || (k === "dust" && p.needs[k] > 60)) d.classList.add("low");
+    bar.appendChild(fill); d.appendChild(bar); box.appendChild(d);
+  });
+  const key = (p.log || []).map((l) => l.at).join(",");
+  if (key === pipLogKey) return;
+  pipLogKey = key;
+  const ul = $("pip-log"); ul.textContent = "";
+  if (!(p.log || []).length) ul.appendChild(el("li", "who", "nothing yet. Pip writes after its first night."));
+  (p.log || []).forEach((l) => { const li = el("li", "bozo", l.text); ul.appendChild(li); });
+}
+
+// ---------------------------------------------------------------- what's on
+function showOn(w) {
+  const now = w && w.now;
+  $("on-now").hidden = !now;
+  if (now) $("on-now").textContent = "On now: " + now.name + ". " + now.what;
+}
+async function loadOn() {
+  let d;
+  try { d = await (await fetch("/api/whatson")).json(); } catch (e) { return; }
+  const ul = $("on-list"); ul.textContent = "";
+  if (!d.upcoming.length) ul.appendChild(el("li", "who", "nothing on this week. a quiet week on Mars."));
+  d.upcoming.forEach((x) => {
+    const li = el("li", x.state === "on now" ? "on" : null);
+    const top = el("div", "said"); top.appendChild(el("b", null, x.name));
+    if (x.state) top.appendChild(badge(x.state === "on now" ? "confirmed" : "pending", x.state));
+    li.appendChild(top);
+    li.appendChild(el("div", "who", x.when + " (his time)"));
+    li.appendChild(el("div", null, x.what));
+    ul.appendChild(li);
+  });
+  const r = $("on-recent"); r.textContent = "";
+  if (!d.recent.length) r.appendChild(el("li", "who", "nothing yet."));
+  d.recent.forEach((e) => r.appendChild(el("li", null, ago(e.at) + " · " + e.text)));
+  if (d.upcoming[0] && d.upcoming[0].state && d.upcoming[0].state !== "earlier today") {
+    const x = d.upcoming[0];
+    $("ent-on").hidden = false;
+    $("ent-on").textContent = (x.state === "on now" ? "On now: " : "Today: ") + x.name + ", " + x.when.replace("today, ", "") + ".";
+  }
+}
+
+// ---------------------------------------------------------------- the way in (once per visit)
+const ACTION_INTRO = { recharge: "sitting at his solar panel", sleep: "asleep on his charging dock", sort_racks: "sorting his racks",
+  draw: "drawing at his easel", research: "reading at his old terminal", ponder: "thinking among his racks",
+  wander: "out wandering the dunes", watch_sky: "looking up at the sky for Earth", tinker: "tinkering at his bench",
+  browse: "reading Wikipedia on his own computer" };
+const entrance = (() => {
+  let seen = false;
+  try { seen = sessionStorage.getItem("bozo_entered") === "1"; } catch (e) { /* private mode */ }
+  const box = $("entrance");
+  if (seen || new URLSearchParams(location.search).has("skip")) return { state() {} };
+  box.hidden = false; document.body.classList.add("touring");
+  const bulbs = Array.from(box.querySelectorAll(".bulb"));
+  let lit = 0;
+  bulbs.forEach((b) => b.addEventListener("click", () => {
+    if (b.classList.contains("dead")) { $("ent-bulbs").textContent = "that one has been out for as long as he can remember."; return; }
+    b.classList.toggle("lit");
+    lit = bulbs.filter((x) => x.classList.contains("lit")).length;
+    $("ent-bulbs").textContent = lit === bulbs.length - 1 ? "all the bulbs that still work are lit. showtime!"
+      : "tap the bulbs to light up his old show sign";
+  }));
+  function go() {
+    box.hidden = true; document.body.classList.remove("touring");
+    try { sessionStorage.setItem("bozo_entered", "1"); } catch (e) { /* ignore */ }
+  }
+  $("ent-go").addEventListener("click", go);
+  document.addEventListener("keydown", (e) => { if (!box.hidden && e.key === "Escape") go(); });
+  setTimeout(() => { if (!box.hidden) $("ent-go").focus(); }, 50);
+  return {
+    state(st) {
+      if (box.hidden) return;
+      $("ent-sol").textContent = "sol " + ((st.mars || {}).sol || 1);
+      $("ent-now").textContent = "right now he is " + (ACTION_INTRO[st.action] || "busy") + (st.why ? ", because " + st.why : "") + ".";
+    },
+  };
+})();
+function entranceState(st) { entrance.state(st); }
+
+// ---------------------------------------------------------------- you: how well he knows you, and his news for you
+let hello = null;
+const helloReady = (async () => {
+  try { hello = await (await fetch("/api/hello")).json(); } catch (e) { hello = null; }
+  if (hello && hello.news && hello.news.length) {
+    $("news").hidden = false;
+    const ul = $("news-list"); ul.textContent = "";
+    hello.news.forEach((n) => ul.appendChild(el("li", "bozo", "Bozo: " + n)));
+  }
+  return hello;
+})();
+function showNews(lines) {
+  if (!lines || !lines.length) return;
+  $("news").hidden = false;
+  lines.forEach((n) => $("news-list").appendChild(el("li", "bozo", "Bozo: " + n)));
+}
+async function loadYou() {
+  let d;
+  try { d = await (await fetch("/api/you")).json(); } catch (e) { return; }
+  $("you-level").textContent = d.days ? "You're " + d.level_text + " (" + d.days + " day" + (d.days === 1 ? "" : "s") + " with him" +
+    (d.first_day ? ", since " + d.first_day : "") + ")." : "He hasn't met you yet.";
+  const says = $("you-says"); says.textContent = "";
+  d.says.forEach((l) => says.appendChild(el("li", "bozo", "Bozo: " + l)));
+  const fill = (id, rows, make, empty) => {
+    const ul = $(id); ul.textContent = "";
+    if (!rows.length) ul.appendChild(el("li", "who", empty));
+    rows.forEach((r) => ul.appendChild(make(r)));
+  };
+  fill("you-lessons", d.lessons, (l) => { const li = el("li", null, l.text + " "); li.appendChild(badge(l.status)); li.appendChild(el("div", "who", ago(l.at))); return li; }, "nothing yet.");
+  fill("you-things", d.things, (x) => { const li = el("li", null, x.thing + " " + x.place + " · " + x.status_text);
+    if (x.note && x.status !== "waiting") li.appendChild(el("div", "bozo", "Bozo: " + x.note)); return li; }, "nothing yet.");
+  fill("you-promises", d.promises, (p) => { const li = el("li", null, p.topic + " · " + ({ open: "not done yet", kept: "he found something, he'll tell you", told: "he told you", dropped: "he never got to it", untold: "he looked it up" }[p.status] || p.status));
+    if (p.found) li.appendChild(el("div", "bozo", "he read: " + p.found)); return li; }, "nothing yet. ask him about something he doesn't know in the chat.");
+  $("you-more").hidden = !d.days;
+}
+
+// ---------------------------------------------------------------- weekly letters
+let letterOldest = null;
+async function loadLetters(older) {
+  let rows;
+  try { rows = await (await fetch("/api/letters" + (older && letterOldest ? "?before=" + letterOldest : ""))).json(); } catch (e) { return; }
+  const ul = $("letters");
+  if (!older) ul.textContent = "";
+  if (!rows.length && !older) ul.appendChild(el("li", "who", "no letters yet. he writes one every seventh night."));
+  rows.forEach((d) => {
+    const li = el("li");
+    li.appendChild(el("div", "who", "letter " + d.week + " · sol " + d.sol + " · " + ago(d.at) + (d.by_ai ? " · worded with AI help" : "")));
+    li.appendChild(el("div", "bozo letter", d.text));
+    ul.appendChild(li);
+  });
+  if (rows.length) letterOldest = rows[rows.length - 1].id;
+  $("more-letters").hidden = rows.length < 4;
+}
+$("more-letters").addEventListener("click", () => loadLetters(true));
 
 // ---------------------------------------------------------------- his own computer (a Wikipedia-only browser)
 function wikiUrl(url) {
@@ -342,7 +492,7 @@ $("teach").addEventListener("submit", async (e) => {
       body: JSON.stringify({ text: $("lesson").value.slice(0, 280), name: $("name").value.slice(0, 24) }) });
     const res = await r.json();
     $("reply").textContent = "Bozo: " + (res.reply || "...");
-    if (res.ok) { $("lesson").value = ""; loadWall(false); loadState(); loadTable(); }
+    if (res.ok) { $("lesson").value = ""; loadWall(false); loadState(); loadTable(); loadYou(); }
   } catch (err) {
     $("reply").textContent = "Bozo: *static* ...I couldn't hear you. try again?";
   } finally { btn.disabled = false; }
@@ -371,8 +521,11 @@ $("chat").addEventListener("submit", async (e) => {
     const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text, name: $("name").value.slice(0, 24) }) });
     const res = await r.json();
-    chatLine("bozo", res.reply || "...", res.learned ? "noted as a lesson: " + (res.badge || "checking...") : "");
+    (res.news || []).forEach((n) => chatLine("bozo", n, "a promise he kept"));
+    showNews(res.news);
+    chatLine("bozo", res.reply || "...", res.learned ? "noted as a lesson: " + (res.badge || "checking...") : res.promised ? "he promised" : "");
     if (res.learned) { loadWall(false); loadState(); loadTable(); }
+    loadYou();
   } catch (err) {
     chatLine("bozo", "*static* ...I couldn't hear you. try again?");
   } finally { btn.disabled = false; box.focus(); }
@@ -394,7 +547,9 @@ $("ask-answer").addEventListener("click", () => {
 new IntersectionObserver((ents) => { if (ents.some((x) => x.isIntersecting)) loadRacks(); })
   .observe($("rack-sentinel"));
 
-loadState(); loadWall(false); loadDiary(false);
+loadState(); loadWall(false); loadDiary(false); loadOn(); loadYou(); loadLetters(false);
+setInterval(loadOn, 300000);
+setInterval(() => loadLetters(false), 900000);
 setInterval(() => loadDiary(false), 300000);
 // every 15 s, or every 3 s while he is working so visitors can watch
 (function tick() {
@@ -411,9 +566,19 @@ async function loadSalvage(fillForm) {
   let d;
   try { d = await (await fetch("/api/salvage")).json(); } catch (e) { return; }
   if (fillForm) {
+    const h = await helloReady;
+    const okObj = new Set((h && h.objects) || d.objects.filter((o) => !o.familiar).map((o) => o.id));
+    const okPlace = new Set((h && h.places) || d.places.filter((o) => !o.friend).map((o) => o.id));
     const k = $("leave-kind"), p = $("leave-place");
-    d.objects.forEach((o) => { const opt = el("option", null, o.text); opt.value = o.id; k.appendChild(opt); });
-    d.places.forEach((o) => { const opt = el("option", null, o.text); opt.value = o.id; p.appendChild(opt); });
+    k.textContent = ""; p.textContent = "";
+    d.objects.forEach((o) => { const opt = el("option", null, o.text + (okObj.has(o.id) ? "" : " (for familiar faces)"));
+      opt.value = o.id; opt.disabled = !okObj.has(o.id); k.appendChild(opt); });
+    d.places.forEach((o) => { const opt = el("option", null, o.text + (okPlace.has(o.id) ? "" : " (for old friends)"));
+      opt.value = o.id; opt.disabled = !okPlace.has(o.id); p.appendChild(opt); });
+    const lv = h ? h.level : "new";
+    $("leave-lock").textContent = lv === "old friend" ? "You're an old friend: everything is open to you, even the spot by his charging dock."
+      : lv === "familiar" ? "You're a familiar face, so you can leave him more kinds of things. Old friends can also leave things by his charging dock."
+      : "Come back on a few different days and he'll know you as a familiar face. Then you can leave him more kinds of things.";
   }
   const ul = $("left-list"); ul.textContent = "";
   d.recent.slice(0, 6).forEach((r) => {
@@ -431,7 +596,7 @@ $("leave").addEventListener("submit", async (e) => {
       body: JSON.stringify({ kind: $("leave-kind").value, place: $("leave-place").value, name: $("name").value.slice(0, 24) }) });
     const res = await r.json();
     $("leave-msg").textContent = res.message || "...";
-    loadSalvage(false);
+    loadSalvage(false); loadYou();
   } catch (err) {
     $("leave-msg").textContent = "the wind blew it away. try again?";
   } finally { btn.disabled = false; }

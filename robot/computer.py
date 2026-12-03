@@ -53,6 +53,10 @@ def options(robot, now):
     s, store = robot.s, robot.store
     recent = _recent_titles(store, now)
     out = []
+    from . import promises
+    pr = promises.next_topic(s)
+    if pr:      # a promise to a visitor comes first, even if he read about it lately
+        return [(9.0, pr["topic"], "he promised a visitor he'd look up %s" % pr["topic"], pr["id"])]
     q = s.get("question") or {}
     if q.get("topic"):
         out.append((3.0, q["topic"], "he wants to find out about %s himself" % q["topic"]))
@@ -75,10 +79,12 @@ def start_session(robot, now):
     """He sits down at his computer. Decide what to look up. Returns the reason."""
     s = robot.s
     opts = options(robot, now)
-    weight, topic, why = robot.rng.choices(opts, [o[0] for o in opts])[0]
+    pick = robot.rng.choices(opts, [o[0] for o in opts])[0]
+    weight, topic, why = pick[:3]
     s["browse_seq"] = s.get("browse_seq", 0) + 1
     s["browse"] = {"session": s["browse_seq"], "query": clean_text(topic, 60), "why": why[:120], "trail": [],
-                   "next_at": now + 60, "pages": 0, "done": False, "note": "", "at": now}
+                   "next_at": now + 60, "pages": 0, "done": False, "note": "", "at": now,
+                   "promise": pick[3] if len(pick) > 3 else 0}
     if topic in (s.get("browse_next") or []):
         s["browse_next"].remove(topic)
     return why
@@ -167,6 +173,9 @@ class Computer:
                 b["done"] = True
                 s["thought"] = _line(r, "nothing", q=query)
                 self.store.event(now, "browse", "searched Wikipedia for “%s” and found nothing" % query)
+                if b.get("promise"):
+                    from . import promises
+                    promises.keep(r, b["promise"], {}, now)
             else:     # a dead link: forget it and try another one next time
                 b["trail"][-1]["links"] = [l for l in b["trail"][-1].get("links") or [] if l != title]
                 b["next_at"] = now + 60
@@ -201,6 +210,10 @@ class Computer:
         else:
             s["thought"] = _line(r, "read", t=t, d=(desc or "huh").rstrip(".") + ".")
             self.store.event(now, "browse", "looked up “%s” on his computer and read about %s" % (b["query"], t))
+            if b.get("promise"):
+                from . import promises
+                if promises.keep(r, b["promise"], page, now):
+                    s["thought"] = ("found it! I'll tell them about %s next time they visit." % t)[:160]
         if reminded:
             self.store.event(now, "browse", "reading about %s reminded him of what %s taught him" % (
                 t, reminded.get("teacher_name") or "a visitor"))

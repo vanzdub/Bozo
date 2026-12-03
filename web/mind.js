@@ -253,7 +253,18 @@ function render(d) {
   d.salvage.hoard.forEach((h) => { const p = el("span", "pill", h.thing); p.title = "from " + h.from + " · " + (h.note || ""); hoard.appendChild(p); });
 
   // habits
-  list("who", d.who, (w) => el("li", null, w), "");
+  list("who", d.who, (w) => { const li = el("li", "fixed", w); li.appendChild(el("div", "muted", "written by his maker")); return li; }, "");
+  const ch = d.character || { own: [] };
+  list("own", ch.own, (c) => {
+    const li = el("li", "own", "he " + c.line);
+    li.appendChild(el("div", "muted", "he wrote this on sol " + c.sol + (c.last_sol > c.sol ? " · still true on sol " + c.last_sol : "")));
+    return li;
+  }, "he hasn't written anything about himself yet. he starts after his first week.");
+  list("promises", d.promises || [], (p) => {
+    const li = el("li", null, p.topic + (p.title && p.title.toLowerCase() !== p.topic.toLowerCase() ? " (" + p.title + ")" : ""));
+    li.appendChild(el("div", "muted", p.status_text + " · " + ago(p.at)));
+    return li;
+  }, "no promises right now.");
   list("habits", d.habits, (h) => { const li = el("li", null, "he " + h.line); li.appendChild(el("div", "muted", "noticed " + ago(h.since))); return li; },
     "none yet. he's still finding his routine.");
   $("honesty").textContent = d.honesty;

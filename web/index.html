@@ -7,6 +7,23 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<div id="entrance" class="entrance" role="dialog" aria-modal="true" aria-labelledby="ent-title" hidden>
+  <div class="ent-card">
+    <p class="ent-kicker">a warehouse on Mars · <span id="ent-sol">sol ?</span></p>
+    <h2 id="ent-title">Bozo the Lost Robot</h2>
+    <p class="ent-sub">An old entertainment robot, stranded far from home, learning about Earth from whoever visits.</p>
+    <div class="marquee" aria-label="His old show lights. Tap the bulbs to light them.">
+      <button type="button" class="bulb" aria-label="bulb 1"></button><button type="button" class="bulb" aria-label="bulb 2"></button>
+      <button type="button" class="bulb" aria-label="bulb 3"></button><button type="button" class="bulb dead" aria-label="bulb 4"></button>
+      <button type="button" class="bulb" aria-label="bulb 5"></button><button type="button" class="bulb" aria-label="bulb 6"></button>
+    </div>
+    <p id="ent-bulbs" class="ent-hint">tap the bulbs to light up his old show sign</p>
+    <p id="ent-now" class="ent-now" aria-live="polite">warming up his circuits<span class="dots"><i>.</i><i>.</i><i>.</i></span></p>
+    <p id="ent-on" class="ent-on" hidden></p>
+    <button id="ent-go" type="button" class="ent-go">Go in</button>
+    <p class="ent-honest">Bozo is a computer program (rules and memory). The lost-robot story is fiction.</p>
+  </div>
+</div>
 <header class="top">
   <div class="brand">
     <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
@@ -24,8 +41,8 @@
   </div>
   <nav class="jump" aria-label="Sections">
     <a href="#teach-sec">Teach</a><a href="#wall-sec">Wall</a><a href="#pc-sec">His computer</a><a href="#warehouse-sec">Warehouse</a>
-    <a href="#leave-sec">Leave something</a><a href="/mind">His mind</a>
-    <a href="#earth-sec">Transmissions</a><a href="#lately-sec">Lately</a>
+    <a href="#leave-sec">Leave something</a><a href="#on-sec">What's on</a><a href="#you-sec">You</a><a href="/mind">His mind</a>
+    <a href="#letters-sec">Letters</a><a href="#earth-sec">Transmissions</a><a href="#lately-sec">Lately</a>
   </nav>
 </header>
 
@@ -35,6 +52,8 @@
       <div id="bubble3d" class="bubble3d" hidden></div>
       <div id="rack-label" class="rack-label" hidden></div>
       <div id="stick" class="stick" aria-hidden="true"><span></span></div>
+      <canvas id="minimap" class="minimap" width="160" height="160" role="img" tabindex="0"
+        aria-label="A map of his base from above: you, Bozo and Pip. Tap it to go to Bozo."></canvas>
       <div class="view-tools">
         <button id="find-bozo" type="button">find Bozo</button>
         <button id="view-smaller" type="button" aria-label="Make the view smaller">−</button>
@@ -66,6 +85,11 @@
       <span id="creator" class="pill creator" hidden>he knows you: his creator</span>
     </div>
     <div class="needs" id="needs" aria-label="How Bozo is doing"></div>
+    <div id="pip" class="pip" hidden>
+      <div class="pip-head"><span class="pip-icon" aria-hidden="true"></span><b id="pip-name">Pip</b>
+        <span id="pip-doing" class="muted"></span></div>
+      <div id="pip-needs" class="pip-needs" aria-label="How Pip is doing"></div>
+    </div>
     <div id="pc-sec" class="pc" aria-label="His own computer">
       <div class="pc-head">
         <span class="pc-dots" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -91,6 +115,10 @@
   </section>
 
   <div class="side">
+  <section id="news" class="card news" hidden aria-live="polite">
+    <h2>Bozo has something for you</h2>
+    <ul id="news-list"></ul>
+  </section>
   <section class="teach" id="teach-sec">
     <div class="card">
     <h2>Teach Bozo something</h2>
@@ -140,7 +168,35 @@
       <div class="row"><button type="submit">Leave it</button></div>
       <p id="leave-msg" class="reply" aria-live="polite"></p>
     </form>
+    <p id="leave-lock" class="hint"></p>
     <ul id="left-list" class="left-list"></ul>
+    </div>
+  </section>
+
+  <section id="on-sec">
+    <div class="card">
+    <h2>What's on</h2>
+    <p class="hint">Little happenings in his world, on a fixed calendar that's the same for everyone. Nobody can add one or hurry it along.</p>
+    <p id="on-now" class="on-now" hidden></p>
+    <ul id="on-list" class="on-list"></ul>
+    <h3 class="small-h">Lately</h3>
+    <ul id="on-recent" class="on-recent"></ul>
+    </div>
+  </section>
+
+  <section id="you-sec">
+    <div class="card">
+    <h2>You</h2>
+    <p class="hint">What Bozo remembers about you. Only you can see this. He knows you by a scrambled code made from your
+      connection, never by the name you type, so on a new network or device he may not recognise you.</p>
+    <p id="you-level" class="you-level"></p>
+    <ul id="you-says" class="you-says"></ul>
+    <details id="you-more">
+      <summary>what you taught him, left him and asked him</summary>
+      <h3 class="small-h">You taught him</h3><ul id="you-lessons"></ul>
+      <h3 class="small-h">You left him</h3><ul id="you-things"></ul>
+      <h3 class="small-h">You asked him to look up</h3><ul id="you-promises"></ul>
+    </details>
     </div>
   </section>
 
@@ -163,11 +219,21 @@
     <div id="rack-sentinel" class="sentinel">...</div>
   </section>
 
+  <section id="letters-sec">
+    <h2>Weekly letter</h2>
+    <p class="hint">Once a week he sums up his week in a letter to Earth. It's only shown here; nothing is emailed.</p>
+    <ul id="letters" class="diary letters"></ul>
+    <button id="more-letters" class="ghost" hidden>older letters</button>
+  </section>
+
   <section id="earth-sec">
     <h2>Transmissions to Earth</h2>
     <p class="hint">Every night Bozo writes a short diary and sends it toward Earth. Radio takes minutes to cross the gap. Nobody has answered yet.</p>
     <ul id="diary" class="diary"></ul>
     <button id="more-diary" class="ghost" hidden>older transmissions</button>
+    <h3 class="small-h">Pip's log</h3>
+    <p class="hint">Pip is the little scrap drone Bozo built. It writes one line a night, in drone shorthand.</p>
+    <ul id="pip-log" class="pip-log"></ul>
   </section>
 
   <section class="log" id="lately-sec">

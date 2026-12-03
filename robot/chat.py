@@ -19,7 +19,7 @@ import re
 import time
 from collections import defaultdict, deque
 
-from . import body, config, mars, safety
+from . import body, config, faces, mars, promises, safety
 from .classify import classify
 from .engine import day_key
 from .textutil import content_words, normalize
@@ -91,6 +91,15 @@ LINES = {
                     "I'm Bozo, and you made me, {creator}. well, you made the program. the lost robot part is our story."],
     "creator_bye": ["bye, {creator}! I'll keep learning while you're gone. I promise.",
                     "see you soon, {creator}! I'll tell you everything I learn."],
+    "me_familiar": ["you've been here on {days} different days, so you're {level}! I can't see faces, though. "
+                    "I know you by a scrambled code from your connection, not by your name.",
+                    "{level}! you've come by on {days} days. I don't keep names from chat, but I remember your visits."],
+    "promise": ["I don't know about {topic} yet. I'll look it up on my computer and tell you next time you visit. promise!",
+                "{topic}? no idea! let me read about it on my computer. come back and I'll tell you what I found.",
+                "hmm, {topic}. I'll look that up for you. ask me again on your next visit!"],
+    "promise_again": ["I haven't forgotten! I still have to look up {topic} for you.",
+                      "{topic} is on my list for you. I'll get to it when I sit at my computer."],
+    "promise_full": ["I'd love to look up {topic}, but I've promised too many things already. ask me again soon?"],
     "learning": ["ooh, that sounds worth remembering.", "wait, I should write that down!",
                  "that's a fact! let me check it."],
 }
@@ -118,6 +127,8 @@ class Chat:
             return {"ok": False, "learned": False, "reply": Voice(self.r).say("rejected")}, None
         name = safety.check_name(name)
         self.r.visited(now)
+        faces.note(self.r, who, now)
+        news = self.news_for(who, now)      # a promise he kept for this visitor (by hash, never by name)
         worth = self.worth_learning(clean)
         if worth:
             res = self.t.teach(worth, name, who, now)
@@ -127,10 +138,32 @@ class Chat:
             if worth != clean and res.get("ok"):
                 reply = self._pick(LINES["learning"]) + " " + reply
             return {"ok": True, "reply": reply[:MAX_REPLY], "learned": bool(res.get("ok")),
-                    "status": (l or res)["status"], "lesson_id": res.get("lesson_id")}, None
-        rules = self.small_talk(clean, now, creator)
+                    "status": (l or res)["status"], "lesson_id": res.get("lesson_id"), "news": news}, None
+        promised = self.maybe_promise(clean, name, who, now)
+        if promised:
+            return {"ok": True, "reply": promised, "learned": False, "promised": True, "news": news}, None
+        rules = self.small_talk(clean, now, creator, who)
         job = self._ai_job(clean, rules, now, creator) if self.r.llm and self.r.llm.enabled else None
-        return {"ok": True, "reply": rules, "learned": False}, job
+        return {"ok": True, "reply": rules, "learned": False, "news": news}, job
+
+    # ------------------------------------------------------------ promises
+    def news_for(self, who, now):
+        """Promises he kept for this visitor: he tells them now (once)."""
+        return [promises.report_line(p) for p in promises.told(self.r, who, now)]
+
+    def maybe_promise(self, text, name, who, now):
+        """'can you look up X?' or a question about something he doesn't know: he promises to look it up."""
+        topic = promises.topic_from(text)
+        if not topic and text.rstrip().endswith("?") and not any(re.search(p, text.lower()) for p, _ in TALK) \
+                and not re.search(r"\b(you|your|u|ur|yourself)\b", text.lower()):
+            words = content_words(text)[:3]
+            topic = " ".join(words) if words and not (self._known(" ".join(words)) or self._mentions(text)) else None
+        if not topic:
+            return None
+        p, new = promises.make(self.r, who, name, topic, now)
+        if not p:
+            return self._fill("promise_full", now, topic=topic)
+        return self._fill("promise" if new else "promise_again", now, topic=p["topic"])
 
     def run_ai(self, job):
         """Outside the lock: may replace the rules reply with the AI's. Always returns text."""
@@ -158,11 +191,14 @@ class Chat:
         return None
 
     # ------------------------------------------------------------ small talk (rules)
-    def small_talk(self, text, now, creator=False):
+    def small_talk(self, text, now, creator=False, who=""):
         low = text.lower()
         kind = next((k for pat, k in TALK if re.search(pat, low)), None)
         if creator and kind in ("hello", "how", "who", "bye", "me"):
             return self._fill("creator_" + ("who" if kind == "me" else kind), now)
+        if kind == "me" and who and faces.level(self.store, who) != "new":
+            return self._fill("me_familiar", now, days=faces.days(self.store, who),
+                              level=faces.WORDS[faces.level(self.store, who)])
         if kind is None and text.rstrip().endswith("?"):
             topic = " ".join(content_words(text)[:3])
             m = self._known(topic) or self._mentions(text)

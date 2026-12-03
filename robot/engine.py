@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import beliefs, belongings, body, computer, config, diary, drawing, fuel, habits, mars, moods, planner, questions, salvage, voice, wants
+from . import beliefs, belongings, body, character, computer, config, diary, drawing, fuel, habits, letter, mars, moods, pet, planner, promises, questions, salvage, voice, wants, whatson
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -86,6 +86,7 @@ def new_state(now):
         "why": "he just woke up and everything is new", "chosen_by": "rules", "plan": None,
         "wants": [], "habits": [], "belongings": [],
         "beliefs": beliefs.fresh(), "storm_starts": [],
+        "pet": pet.fresh(now), "promises": [], "character": [], "char_days": {},
     }
 
 
@@ -97,8 +98,13 @@ class Robot:
         now = now if now is not None else time.time()
         self.catching_up = False
         self.s = store.get("state") or new_state(now)
+        old = bool(self.s.get("born_at")) and "pet" not in self.s
         for k, v in new_state(now).items():   # add fields from newer versions
-            self.s.setdefault(k, v)
+            if k != "pet":
+                self.s.setdefault(k, v)
+        if old or not self.s.get("pet"):
+            self.s.pop("pet", None)
+            pet.ensure(self, now)
         belongings.catch_up(self, now)
         self.redraw_old()
 
@@ -188,7 +194,8 @@ class Robot:
             "research": 0.15 + cu / 100 * 0.6 + min(queue, 5) * 0.1,
             # his own computer, for fun: stronger with an open question or a book he wished for
             "browse": (0.07 + cu / 100 * 0.55 + (0.1 if s.get("question") or any(
-                w.get("key") == "book" and w.get("status") == "open" for w in s.get("wants") or []) else 0))
+                w.get("key") == "book" and w.get("status") == "open" for w in s.get("wants") or []) else 0)
+                + (config.PROMISE_BROWSE_PULL if promises.next_topic(s) else 0))
             if b >= config.BROWSE_MIN_BATTERY else -9,
             "ponder": (0.15 + co / 100 * 0.5) if have_mem else -9,
             "wander": 0.15 + cu / 100 * 0.6,
@@ -207,10 +214,15 @@ class Robot:
             if scores.get(a, -9) > -1:
                 scores[a] += config.HABIT_BONUS
                 habit = a
+        on = None
+        for a, bonus in whatson.pull(now).items():    # something on today pulls a little too
+            if scores.get(a, -9) > -1:
+                scores[a] += bonus
+                on = a
         scores[s["action"]] -= 0.35 * (s["streak"] + 1)         # repetition bores him
         if night and s["action"] == "sleep" and b > 15:
             scores["sleep"] += 0.35 * (s["streak"] + 1)        # but sleep runs through the night
-        return scores, {"night": night, "inbox": inbox, "queue": queue, "habit": habit}
+        return scores, {"night": night, "inbox": inbox, "queue": queue, "habit": habit, "whatson": on}
 
     def choose(self, now):
         s = self.s
@@ -344,7 +356,10 @@ class Robot:
         for k in config.NEEDS:
             s[k] = clamp(s[k])
         self._maybe_glitch(t, minutes)
+        pet.step(self, t, minutes, is_night(t), is_daylight(t), self.storm_strength(t))
         habits.observe(s, t, s["action"], minutes, hour(t))
+        character.observe(s, t, s["action"], minutes)
+        whatson.step(self, t)
         moods.track(self, t)
         wants.check(self, t)
         s["left"] -= minutes
@@ -524,7 +539,12 @@ class Robot:
             self.store.event(t, "habit", "I don't really " + line.replace("usually ", "", 1) + " any more.")
         wants.review(self, t)
         beliefs.review(self, t)
+        promises.review(self, t)
+        character.review(self, t)
+        sol = mars.sols_between(s.get("born_at", t), t) + 1
+        pet.nightly(self, t, sol)
         self.write_diary(t, lost, bool(d))
+        letter.maybe_write(self, t, sol)
         self.store.event(t, "night", "night: " + (", ".join(parts) if parts else "a quiet night"))
         self.store.prune_events()
         s["needs_backup"] = True

@@ -283,7 +283,8 @@ const shelf = new THREE.Group(); shelf.position.set(24, 0, -12.6); scene.add(she
 walls.push([22.4, 25.6, -13, -12.2]);
 const HOARD_LOOK = { bolt: ["#b9c0c6", 0], marble: ["#5fb3e6", 1], bottlecap: ["#d0453a", 2], button: ["#e3b341", 2],
   spring: ["#9aa0a6", 3], toycar: ["#d44f8f", 0], shell: ["#f1dcc4", 1], key: ["#c9a13b", 3], crayon: ["#3f8fd2", 3],
-  bulb: ["#f6f0c8", 1], flag: ["#e85b4a", 3], pebble: ["#8a8079", 1] };
+  bulb: ["#f6f0c8", 1], flag: ["#e85b4a", 3], pebble: ["#8a8079", 1],
+  musicbox: ["#8c5a3c", 0], postcard: ["#6fa8ff", 2], kite: ["#e3b341", 3], harmonica: ["#c9ccd0", 0] };
 const hoardItems = [];
 function hoardShape(kind) {
   const [color, shape] = HOARD_LOOK[kind] || ["#aaa", 0];
@@ -518,7 +519,7 @@ let wanderSeed = 0;
 const you = { x: 0, z: 16, yaw: 0, pitch: -0.05 };
 const keys = {};
 const bob = { phase: 0, amp: 0 };   // camera head bob while walking/running
-window.bozoWorld = { you, bozo };   // handy for testing in the browser console
+window.bozoWorld = { you, bozo, get pip() { return pip; } };   // handy for testing in the browser console
 addEventListener("keydown", (e) => { if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if (!document.getElementById("tour").hidden) return;
   keys[e.key.toLowerCase()] = true; if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(e.key.toLowerCase()) && box.matches(":hover")) e.preventDefault(); });
@@ -607,6 +608,8 @@ addEventListener("bozo-state", (e) => {
   glitch = bd.glitch || "";
   const mr = st.mars || {};
   storm = mr.storm ? mr.storm_strength || 0.5 : 0;
+  pipSt = st.pet || null;
+  onKey = (st.whats_on && st.whats_on.now && st.whats_on.now.key) || "";
 });
 let admireKey = "", wornLean = 0, glitch = "", storm = 0, workId = 0, workT0 = 0, lastBlink = 0;
 const DUST = new THREE.Color("#8a5a3a");
@@ -668,6 +671,131 @@ addEventListener("keydown", (e) => {
       document.getElementById("tour").hidden) openTour(lookedAt);
 });
 
+
+// ---------------------------------------------------------------- Pip, his little scrap drone (robot/pet.py)
+const pip = new THREE.Group(); scene.add(pip);
+const pipBodyMat = mat("#9aa0a6", { metalness: 0.35, roughness: 0.55 });
+mesh(new THREE.SphereGeometry(0.22, 14, 10), pipBodyMat, 0, 0, 0, pip);
+mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.08, 12), mat("#6d7377"), 0, -0.17, 0, pip);
+const pipEyeMat = new THREE.MeshBasicMaterial({ color: "#7fe0ff" });
+mesh(new THREE.SphereGeometry(0.07, 8, 8), pipEyeMat, 0, 0.03, 0.2, pip);
+[-1, 1].forEach((sx) => mesh(new THREE.BoxGeometry(0.28, 0.03, 0.04), mat("#6d7377"), sx * 0.3, 0.09, 0, pip));
+const pipRotors = [-1, 1].map((sx) => mesh(new THREE.BoxGeometry(0.4, 0.012, 0.05), mat("#2f3133"), sx * 0.44, 0.13, 0, pip));
+pip.position.set(1.6, 2.6, -8);
+const pipTarget = new THREE.Vector3(1.6, 2.6, -8);
+const PIP_GREY = new THREE.Color("#9aa0a6"), PIP_DUSTY = new THREE.Color("#8a5a3a");
+let pipSt = null;
+function pipGoal(t) {
+  const d = pipSt ? pipSt.doing : "follow";
+  const bx = bozo.position.x, bz = bozo.position.z, by = bozo.position.y;
+  if (d === "nap") return [SPOTS.sleep[0] + 1.1, 0.35, SPOTS.sleep[1] + 0.4];
+  if (d === "sun") return [16, 1.95, -6];
+  if (d === "scout") return [21 + Math.sin(t * 0.11) * 9, duneHeight(21, 15) + 1.6 + Math.sin(t * 1.3) * 0.3, 15 + Math.cos(t * 0.09) * 8];
+  if (d === "play") return [bx + Math.cos(t * 2.2) * 1.7, by + 2.5 + Math.sin(t * 3.1) * 0.5, bz + Math.sin(t * 2.2) * 1.7];
+  if (d === "close") return [bx + Math.cos(bozo.rotation.y) * 0.75, by + 2.45 + Math.sin(t * 2) * 0.06, bz - Math.sin(bozo.rotation.y) * 0.75];
+  const a = bozo.rotation.y + 2.4;    // follow: hovering behind his shoulder
+  return [bx + Math.sin(a) * 1.4, by + 2.7 + Math.sin(t * 1.7) * 0.15, bz + Math.cos(a) * 1.4];
+}
+function pipFrame(t, dt) {
+  pipTarget.set(...pipGoal(t));
+  // through the door, not the wall
+  const inP = pip.position.z < W.z1 && pip.position.z > W.z0, inT = pipTarget.z < W.z1 && pipTarget.z > W.z0;
+  const goal = inP !== inT && Math.abs(pip.position.x) > 3.5 ? new THREE.Vector3(0, 3, W.z1 + (inP ? -1.5 : 1.5)) : pipTarget;
+  tmp.copy(goal).sub(pip.position);
+  const dist = tmp.length();
+  if (dist > 0.02) pip.position.addScaledVector(tmp.normalize(), Math.min(dist, (dist > 6 ? 5 : 2.6) * dt));
+  const d = pipSt ? pipSt.doing : "follow";
+  const flying = d !== "nap" && d !== "sun";
+  pipRotors.forEach((r, i) => { r.rotation.y += flying ? dt * 40 * (i ? 1 : -1) : 0; });
+  pip.rotation.y = Math.atan2(bozo.position.x - pip.position.x, bozo.position.z - pip.position.z);
+  pip.rotation.z = flying ? Math.sin(t * 3) * 0.08 : 0;
+  const n = (pipSt && pipSt.needs) || { charge: 80, dust: 0 };
+  pipBodyMat.color.copy(PIP_GREY).lerp(PIP_DUSTY, Math.min(1, n.dust / 100));
+  pipEyeMat.color.set(d === "nap" ? "#2a3a44" : n.charge < 25 ? (Math.sin(t * 6) > 0 ? "#e0455a" : "#401010") : "#7fe0ff");
+}
+
+// ---------------------------------------------------------------- what's on (robot/whatson.py): things to see
+let onKey = "";
+const meteors = [];
+const meteorMat = new THREE.LineBasicMaterial({ color: "#fff6dc", transparent: true, fog: false });
+function meteorFrame(t, dt) {
+  if (onKey === "meteors" && Math.random() < dt * 1.4 && meteors.length < 6) {
+    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(-6, -2.5, 0)]);
+    const l = new THREE.Line(g, meteorMat.clone());
+    const ang = Math.random() * Math.PI * 2;
+    l.position.set(you.x + Math.cos(ang) * 90, 55 + Math.random() * 30, you.z + Math.sin(ang) * 90);
+    l.rotation.y = Math.random() * Math.PI * 2;
+    l.userData = { life: 0 };
+    scene.add(l); meteors.push(l);
+  }
+  for (let i = meteors.length - 1; i >= 0; i--) {
+    const m = meteors[i];
+    m.userData.life += dt;
+    m.translateX(-dt * 60); m.position.y -= dt * 25;
+    m.material.opacity = Math.max(0, 1 - m.userData.life / 0.9);
+    if (m.userData.life > 0.9) { scene.remove(m); m.geometry.dispose(); meteors.splice(i, 1); }
+  }
+}
+const devils = [0, 1, 2].map((i) => {
+  const g = new THREE.Group();
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(1.2, 6, 14, 1, true),
+    new THREE.MeshBasicMaterial({ color: "#c88a5a", transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+  cone.rotation.x = Math.PI; cone.position.y = 3; g.add(cone);
+  g.visible = false; scene.add(g); g.userData = { phase: i * 2.1 };
+  return g;
+});
+const phobos = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), new THREE.MeshBasicMaterial({ color: "#b5aca2", fog: false }));
+phobos.visible = false; scene.add(phobos);
+function onFrame(t, dt) {
+  meteorFrame(t, dt);
+  devils.forEach((g) => {
+    g.visible = onKey === "devils";
+    if (!g.visible) return;
+    const ph = g.userData.phase + t * 0.05;
+    const x = 22 + Math.sin(ph * 1.3) * 14, z = 18 + Math.cos(ph) * 12;
+    g.position.set(x, duneHeight(x, z), z);
+    g.rotation.y += dt * 6;
+  });
+  phobos.visible = onKey === "phobos";
+  if (phobos.visible) {
+    const k = (t % 120) / 120;            // west to east, much faster than the real one
+    phobos.position.set(-140 + 280 * k, 40 + Math.sin(k * Math.PI) * 55, -60);
+  }
+}
+
+// ---------------------------------------------------------------- minimap: you, Bozo and Pip from above
+const mini = document.getElementById("minimap"), mctx = mini.getContext("2d");
+const MAP = { cx: 2, cz: -16, span: 84 };
+function mxy(x, z) {
+  const k = mini.width / MAP.span;
+  return [Math.max(4, Math.min(mini.width - 4, (x - MAP.cx) * k + mini.width / 2)),
+          Math.max(4, Math.min(mini.height - 4, (z - MAP.cz) * k + mini.height / 2))];
+}
+function drawMini() {
+  const w = mini.width, h = mini.height, k = w / MAP.span;
+  mctx.clearRect(0, 0, w, h);
+  mctx.fillStyle = "rgba(180, 89, 47, 0.55)"; mctx.fillRect(0, 0, w, h);
+  const [x0, z0] = mxy(W.x0, W.z0), [x1, z1] = mxy(W.x1, W.z1);
+  mctx.fillStyle = "rgba(138, 143, 147, 0.9)"; mctx.fillRect(x0, z0, x1 - x0, z1 - z0);
+  mctx.fillStyle = "rgba(180, 89, 47, 0.9)"; const [dx0] = mxy(-W.doorHalf, 0), [dx1] = mxy(W.doorHalf, 0);
+  mctx.fillRect(dx0, z1 - 2, dx1 - dx0, 3);
+  const spot = (x, z, color, r) => { const [a, b] = mxy(x, z); mctx.fillStyle = color; mctx.beginPath(); mctx.arc(a, b, r, 0, 7); mctx.fill(); };
+  spot(16, -6, "#22345a", 4); spot(SPOTS.tinker[0], SPOTS.tinker[1], "#6d5a48", 3); spot(SPOTS.watch_sky[0], SPOTS.watch_sky[1], "#f2c94c", 3);
+  spot(-17, -8, "#ff4a5a", 2.5);
+  spot(pip.position.x, pip.position.z, "#7fe0ff", 2.5);
+  const [bx, bz] = mxy(bozo.position.x, bozo.position.z);
+  mctx.fillStyle = "#fff"; mctx.beginPath(); mctx.arc(bx, bz, 5, 0, 7); mctx.fill();
+  mctx.fillStyle = "#c05a32"; mctx.beginPath(); mctx.arc(bx, bz, 3.6, 0, 7); mctx.fill();
+  const [yx, yz] = mxy(you.x, you.z), fx = -Math.sin(you.yaw), fz = -Math.cos(you.yaw);
+  mctx.fillStyle = "#ffffff"; mctx.strokeStyle = "rgba(0,0,0,0.5)"; mctx.lineWidth = 1;
+  mctx.beginPath(); mctx.moveTo(yx + fx * 7, yz + fz * 7);
+  mctx.lineTo(yx - fz * 4 - fx * 4, yz + fx * 4 - fz * 4); mctx.lineTo(yx + fz * 4 - fx * 4, yz - fx * 4 - fz * 4);
+  mctx.closePath(); mctx.fill(); mctx.stroke();
+  void k;
+}
+mini.addEventListener("click", () => document.getElementById("find-bozo").click());
+mini.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); document.getElementById("find-bozo").click(); } });
+let miniTick = 0;
 // ---------------------------------------------------------------- loop
 function resize() {
   const w = box.clientWidth, h = box.clientHeight;
@@ -803,14 +931,16 @@ function frame() {
 
   // day and night
   const night = st && st.night;
-  const target_sky = (night ? NIGHT_SKY : DAY_SKY).clone().lerp(DUST, night ? storm * 0.3 : storm * 0.8);
+  const dusk = !night && (onKey === "meteors" || onKey === "phobos");   // an evening event: the sky darkens
+  const target_sky = (night ? NIGHT_SKY : DAY_SKY).clone().lerp(NIGHT_SKY, dusk ? 0.65 : 0).lerp(DUST, night ? storm * 0.3 : storm * 0.8);
   scene.background.lerp(target_sky, dt); scene.fog.color.copy(scene.background);
   scene.fog.far += ((160 - storm * 130) - scene.fog.far) * dt; scene.fog.near = Math.min(40, scene.fog.far * 0.25);
   const k = night ? 0 : 1;
   sun.intensity += (1.4 * k * (1 - storm * 0.75) + 0.05 - sun.intensity) * dt;
   hemi.intensity += ((night ? 0.25 : 0.9) - hemi.intensity) * dt;
   stars.material.opacity = 1 - k; stars.material.transparent = true; stars.visible = !!night;
-  earth.visible = !!night && storm < 0.6; sunDisc.visible = !night && storm < 0.6; stars.visible = !!night && storm < 0.6;
+  earth.visible = !!(night || dusk) && storm < 0.6; sunDisc.visible = !night && !dusk && storm < 0.6; stars.visible = !!(night || dusk) && storm < 0.6;
+  if (dusk) stars.material.opacity = 0.8;
 
   // thought bubble above his head
   tmp.set(bozo.position.x, bozo.position.y + 3.1, bozo.position.z).project(camera);
@@ -823,6 +953,10 @@ function frame() {
     bubble.style.opacity = String(Math.max(0.35, 1 - camDist / 50));
   } else bubble.hidden = true;
 
+  pipFrame(t, dt);
+  onFrame(t, dt);
+  if (onKey === "bulbs" && a === "tinker" && !moving) bulb.material.color.set(["#f2c94c", "#e0455a", "#6fa8ff", "#7fe08a"][Math.floor(t * 3) % 4]);
+  if ((miniTick++ % 4) === 0) drawMini();
   showLabel();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
