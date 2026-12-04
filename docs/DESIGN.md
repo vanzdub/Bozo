@@ -835,10 +835,16 @@ table `sketches`).
   add no lesson racks, do not change drawing skill and show no progress. He keeps the newest `SKETCHES_KEEP`; the
   rack shows the newest `RESEARCH_RACK_SLOTS` (12).
 - **Seeing it**: `GET /api/research_rack` (badge "my own research", a short tour in his voice, only a Wikipedia
-  link). In 3D it is a crooked, home-made teal rack with a pegboard and a hand-painted "MY RESEARCH" sign by the
+  link). In 3D it is a crooked, home-made rack by the
   back wall, between his computer desk and the second bench, 3 shelves of 4 pictures, newest top left. Looking at a
   picture shows its title; clicking it opens the same tour card as the lesson racks. The page also shows the rack
   under the warehouse section, and refreshes it when he starts or finishes a drawing (`state.sketching`).
 
 Simulation: about one research drawing a day (0.98/day over a year); `draw` goes from about 3 % to 6-7 % of the
 time, mostly from tinker and ponder; need, mood, memory and fuel numbers stay in the same ranges.
+
+- **Model** (2026-12-04): `web/models/research_rack.glb` (about 80 KB), built from code by
+  `tools/research_rack_model.py` in Blender like the kiosk: scrap-pipe posts with welded joints, cork boards to pin
+  drawings on, teal shelves on brackets, a crossbar with a sign board hung above it (the page draws "MY RESEARCH"),
+  a clip lamp, a jar of pencils, pins and a crumpled try on the floor. The block rack is the fallback. Empty spots
+  show a blank sheet with a "?" pinned up, so a new rack doesn't look broken.

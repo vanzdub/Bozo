@@ -245,25 +245,37 @@ drawPc(null);
 // his research rack: a little home-made rack by the back wall, next to his desk, where he pins
 // drawings of pages he read on his own computer (from /api/research_rack, robot/sketches.py).
 // Scrap planks on salvaged pipe, painted teal so it's clearly his, not one of the warehouse's racks.
-const RR = { x: 3.1, z: -49.25, w: 5.0, cols: 4, levels: 3 };
+const RR = { x: 3.1, z: -49.25, w: 5.0, cols: 4, levels: 3, top: 4.3 };
 const researchSlots = [];
 const rrWood = mat("#3f8f86"), rrPipe = mat("#8b8f94", { metalness: 0.4, roughness: 0.5 });
 const researchRack = new THREE.Group(); researchRack.position.set(RR.x, 0, RR.z); scene.add(researchRack);
-[-RR.w / 2, 0, RR.w / 2].forEach((x) => mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.6, 8), rrPipe, x, 2.3, 0, researchRack));
-mesh(new THREE.BoxGeometry(RR.w + 0.2, 4.2, 0.06), mat("#5b4636"), 0, 2.35, -0.22, researchRack);     // pegboard backing
+const rrBlocks = [];     // the simple version; hidden once web/models/research_rack.glb loads
+const rrMesh = (...a) => { const o = mesh(...a); rrBlocks.push(o); return o; };
+[-RR.w / 2, 0, RR.w / 2].forEach((x) => rrMesh(new THREE.CylinderGeometry(0.06, 0.06, RR.top, 8), rrPipe, x, RR.top / 2, 0, researchRack));
+rrMesh(new THREE.CylinderGeometry(0.05, 0.05, RR.w, 8), rrPipe, 0, RR.top - 0.05, 0, researchRack).rotation.z = Math.PI / 2;
 for (let lvl = 0; lvl < RR.levels; lvl++) {
   const y = 0.55 + lvl * 1.3;
-  mesh(new THREE.BoxGeometry(RR.w + 0.3, 0.08, 0.5), rrWood, 0, y, 0.05, researchRack).rotation.z = (lvl - 1) * 0.008;   // a bit crooked
+  rrMesh(new THREE.BoxGeometry(RR.w + 0.3, 0.07, 0.55), rrWood, 0, y, 0.02, researchRack).rotation.z = (lvl - 1) * 0.008;   // a bit crooked
+  [-RR.w / 4, RR.w / 4].forEach((cx) => rrMesh(new THREE.BoxGeometry(RR.w / 2 - 0.16, 1.2, 0.04), mat("#b98a5a"), cx, y + 0.66, -0.24, researchRack));   // cork
   for (let c = 0; c < RR.cols; c++)
     researchSlots.push({ x: RR.x - RR.w / 2 + (c + 0.5) * RR.w / RR.cols, y: y + 0.58, z: RR.z - 0.12 });
 }
+rrMesh(new THREE.BoxGeometry(2.6, 0.55, 0.05), mat("#e9dcc0"), 0, RR.top + 0.5, 0.04, researchRack).rotation.z = 0.03;
+// the sign's words, drawn here on top of the board (block or model)
 const rrSign = document.createElement("canvas"); rrSign.width = 512; rrSign.height = 96;
 { const c = rrSign.getContext("2d"); c.fillStyle = "#e9dcc0"; c.fillRect(0, 0, 512, 96);
   c.fillStyle = "#2f6f68"; c.font = "bold 44px 'Comic Sans MS', 'Chalkboard', sans-serif"; c.textAlign = "center";
-  c.save(); c.translate(256, 62); c.rotate(-0.03); c.fillText("MY RESEARCH", 0, 0); c.restore();
-  c.font = "18px sans-serif"; c.fillStyle = "#6d5a48"; c.fillText("things I found myself", 256, 88); }
-const rrSignMesh = mesh(new THREE.PlaneGeometry(2.4, 0.45), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(rrSign) }), 0, 4.45, -0.18, researchRack);
+  c.save(); c.translate(256, 58); c.rotate(-0.03); c.fillText("MY RESEARCH", 0, 0); c.restore();
+  c.font = "18px sans-serif"; c.fillStyle = "#6d5a48"; c.fillText("things I found myself", 256, 86); }
+const rrSignMesh = mesh(new THREE.PlaneGeometry(2.5, 0.47), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(rrSign) }), 0, RR.top + 0.5, 0.07, researchRack);
 rrSignMesh.rotation.z = 0.03;
+if ((new URLSearchParams(location.search).get("model") || "") !== "off") {
+  new GLTFLoader().load("/models/research_rack.glb", (gltf) => {
+    gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    researchRack.add(gltf.scene);
+    rrBlocks.forEach((o) => { o.visible = false; });
+  }, undefined, () => { /* keep the block rack */ });
+}
 walls.push([RR.x - RR.w / 2 - 0.2, RR.x + RR.w / 2 + 0.2, RR.z - 0.4, RR.z + 0.35]);
 const dock = mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.2, 20), mat("#3c3c44", { emissive: "#1a3550", emissiveIntensity: 0.5 }), -13, 0.1, -47.5);
 
@@ -747,15 +759,26 @@ async function loadRacks() {
 }
 loadRacks(); setInterval(loadRacks, 60000);
 
-const researchPics = [];
-let researchKey = "", lastSketch = "";
+const researchPics = [], blanks = [];
+let researchKey = null, lastSketch = "";
 async function loadResearchRack() {
   try {
     const rows = await (await fetch("/api/research_rack?limit=" + researchSlots.length)).json();
     const key = rows.map((m) => m.id).join(",");
     if (key === researchKey) return;
     researchKey = key;
-    researchPics.forEach((m) => { scene.remove(m); m.material.map.dispose(); m.material.dispose(); }); researchPics.length = 0;
+    researchPics.concat(blanks).forEach((m) => { scene.remove(m); m.material.map.dispose(); m.material.dispose(); }); researchPics.length = 0; blanks.length = 0;
+    const blank = (i) => {      // an empty spot: a blank sheet pinned up, waiting for his next drawing
+      const s = researchSlots[researchSlots.length - RR.cols * (Math.floor(i / RR.cols) + 1) + (i % RR.cols)];
+      const c = document.createElement("canvas"); c.width = 120; c.height = 100;
+      const g = c.getContext("2d"); g.fillStyle = "#f4ead6"; g.fillRect(0, 0, 120, 100);
+      g.fillStyle = "#e0455a"; g.beginPath(); g.arc(60, 8, 4, 0, 7); g.fill();
+      g.fillStyle = "#c9bca2"; g.font = "bold 40px sans-serif"; g.textAlign = "center"; g.fillText("?", 60, 66);
+      const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.67), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+      pic.position.set(s.x, s.y + 0.05, s.z); pic.rotation.z = ((i * 37) % 7 - 3) * 0.015;
+      scene.add(pic); blanks.push(pic);
+    };
+    for (let i = rows.length; i < researchSlots.length; i++) blank(i);
     rows.slice(0, researchSlots.length).forEach((m, i) => {    // newest top left, like a pinboard
       const s = researchSlots[researchSlots.length - RR.cols * (Math.floor(i / RR.cols) + 1) + (i % RR.cols)];
       const c = document.createElement("canvas"); c.width = 240; c.height = 200;
