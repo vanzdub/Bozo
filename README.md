@@ -82,6 +82,17 @@ dropped into `web/models/` and tried without code changes. A model with nodes na
 `Head`, `Arm_R`, `Arm_L`, `Eye_R`, `Eye_L`, `Bulb` and `Chest` gets the full
 animation; any other model is sized to his height and moves as one piece.
 
+The Tim Bolts coffee kiosk is modelled the same way: `web/models/kiosk.glb` (about
+180 KB, one mesh per material) from `tools/kiosk_model.py`. Watch it being built with
+
+```
+/Applications/Blender.app/Contents/MacOS/Blender --factory-startup --python tools/kiosk_model.py -- web/models/kiosk.glb --watch
+```
+
+The sign, menu board, open light, serving arm and his steaming cup are still drawn by
+the page, so they keep working; if the model is missing (or with `?model=off`) the
+page shows the old block kiosk.
+
 ## Legacy prototype
 
 `bozo.py` is the earlier kiwi / Town Artist prototype. It still runs:

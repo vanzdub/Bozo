@@ -805,6 +805,13 @@ numbers in `config.py` under "Tim Bolts".
 - **3D**: the kiosk stands west of the antenna at (-28, -2) with a striped awning, a cup on the roof, a menu board
   and an open/closed light; his cup steams on the counter while he is there. It is on the minimap (teal square)
   and looking at it shows his coins and opening hours. The status strip shows his card.
+- **Model** (2026-12-04): the kiosk itself is a glTF model, `web/models/kiosk.glb` (about 180 KB), built from code
+  by `tools/kiosk_model.py` in Blender like his body: a bevelled booth with teal pillars and a recessed serving
+  hatch (shelf, warm-oil machine, cups), a scalloped striped awning, a sign frame with marquee bulbs (one dead), a
+  big cup with a bolt on the roof, bolt roundels on the sides, a back door, rust runs and drifted sand. Pieces are
+  merged into one mesh per material for few draw calls. The page keeps drawing the sign text, menu, open light,
+  serving arm and his cup, and gives the model's `Window` node its glowing hatch material; the old blocks are the
+  fallback.
 
 Simulation, 60 days: coffee about 1.4 runs a day (2.4 % of the time), research and browsing up about 2 points
 together, other actions within about 4 points, same need and mood ranges, fuel unchanged.
