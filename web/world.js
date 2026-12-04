@@ -269,7 +269,7 @@ const rrSign = document.createElement("canvas"); rrSign.width = 512; rrSign.heig
   c.font = "18px sans-serif"; c.fillStyle = "#6d5a48"; c.fillText("things I found myself", 256, 86); }
 const rrSignMesh = mesh(new THREE.PlaneGeometry(2.5, 0.47), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(rrSign) }), 0, RR.top + 0.5, 0.07, researchRack);
 rrSignMesh.rotation.z = 0.03;
-if (MODEL !== "off") {
+if ((new URLSearchParams(location.search).get("model") || "") !== "off") {
   new GLTFLoader().load("/models/research_rack.glb", (gltf) => {
     gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     researchRack.add(gltf.scene);
@@ -760,14 +760,14 @@ async function loadRacks() {
 loadRacks(); setInterval(loadRacks, 60000);
 
 const researchPics = [], blanks = [];
-let researchKey = "", lastSketch = "";
+let researchKey = null, lastSketch = "";
 async function loadResearchRack() {
   try {
     const rows = await (await fetch("/api/research_rack?limit=" + researchSlots.length)).json();
     const key = rows.map((m) => m.id).join(",");
     if (key === researchKey) return;
     researchKey = key;
-    researchPics.forEach((m) => { scene.remove(m); m.material.map.dispose(); m.material.dispose(); }); researchPics.length = 0; blanks.length = 0;
+    researchPics.concat(blanks).forEach((m) => { scene.remove(m); m.material.map.dispose(); m.material.dispose(); }); researchPics.length = 0; blanks.length = 0;
     const blank = (i) => {      // an empty spot: a blank sheet pinned up, waiting for his next drawing
       const s = researchSlots[researchSlots.length - RR.cols * (Math.floor(i / RR.cols) + 1) + (i % RR.cols)];
       const c = document.createElement("canvas"); c.width = 120; c.height = 100;
@@ -776,7 +776,7 @@ async function loadResearchRack() {
       g.fillStyle = "#c9bca2"; g.font = "bold 40px sans-serif"; g.textAlign = "center"; g.fillText("?", 60, 66);
       const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.67), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
       pic.position.set(s.x, s.y + 0.05, s.z); pic.rotation.z = ((i * 37) % 7 - 3) * 0.015;
-      scene.add(pic); researchPics.push(pic); blanks.push(pic);
+      scene.add(pic); blanks.push(pic);
     };
     for (let i = rows.length; i < researchSlots.length; i++) blank(i);
     rows.slice(0, researchSlots.length).forEach((m, i) => {    // newest top left, like a pinboard
