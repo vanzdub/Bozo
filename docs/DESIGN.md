@@ -163,8 +163,12 @@ visitor text
 
 **Sources, in order** (only these fixed endpoints, never a visitor URL):
 
-1. Wikipedia search (`en.wikipedia.org/w/api.php?action=query&list=search`) to
-   find the topic page.
+1. The page named exactly like the subject first ("bee" -> *Bee*, via the summary
+   endpoint below, skipping disambiguation pages); otherwise Wikipedia search
+   (`en.wikipedia.org/w/api.php?action=query&list=search`, top 5 hits), preferring
+   the hit whose title is the subject itself over one that only contains it
+   (*Turtle*, not *Bathers with a Turtle*). The subject comes from the lesson's
+   first sentence, with a `Label: "..."` prefix and quotes removed.
 2. Wikipedia page summary (`/api/rest_v1/page/summary/{title}`): short plain-text
    extract, description, page URL.
 3. Wikidata (`wbsearchentities`, `wbgetentities`) for structured checks:
@@ -183,6 +187,12 @@ visitor text
   contradiction; it is *unclear*.
 - *uncheckable*: opinions, jokes, feelings, personal stories, obscure topics with
   no page. Stored as hearsay, labelled, little or no credit.
+
+Word matching uses a stronger stem than storage does ("flying", "flies" and "fly"
+match), and "X is a Y" reads Y as the main noun of the first phrase ("a flying
+insect that drinks nectar" -> insect, "a reptile, not a mammal" -> reptile). A
+lesson he is unsure about that is taught again and now reads as being about a
+different subject is looked up again under the new name (once per change of name).
 
 Rules-only checking is honest but limited: it will mark many true-but-complex
 lessons as *unclear*. The admin can override any verdict.

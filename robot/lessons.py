@@ -157,6 +157,10 @@ class Teacher:
     def _teach_body(self, cls, dup, lid, clean, topic, topic_key, norm, name, who, now):
         r = self.robot
 
+        if dup and dup.get("kind") in ("fact", "correction") and dup.get("verdict") in ("unclear", "partly") \
+                and cls["claim"] and topic_key != dup.get("topic"):
+            # he once looked this up under the wrong name; taught again, he looks again
+            return self._recheck(dup, cls, lid, topic, topic_key, name, who, now)
         if dup and dup.get("kind") != "puzzle":
             if cls["kind"] == "correction" and dup["verdict"] in ("confirmed", "partly"):
                 # "no, a dog is a mammal" when he already knows that: drop his wrong guesses
@@ -240,6 +244,23 @@ class Teacher:
         r.visited(now)
         self.store.update_lesson(lid, status=status, verdict=m["verdict"], memory_id=m["id"], reply=reply)
         return {"ok": True, "status": status, "reply": reply, "lesson_id": lid}
+
+    def _recheck(self, m, cls, lid, topic, topic_key, name, who, now):
+        """A lesson he is unsure about, taught again, now reads as being about something
+        else than what he looked up last time (for example 'bee', not 'bee bee'): check
+        it again under the new name. The memory keeps its fuel; a better verdict only
+        tops it up, so re-teaching can't farm credit."""
+        teachers = list(m.get("teachers") or [])
+        if who not in teachers:
+            teachers = (teachers + [who])[-50:]
+        self.store.update_memory(m["id"], topic=topic_key, teachers=teachers,
+                                 times_taught=(m.get("times_taught") or 1) + 1)
+        self.store.update_lesson(lid, memory_id=m["id"])
+        self.store.queue_add(lid, now)
+        self.robot.visited(now)
+        reply = self.say("checking", now, name, self._other(topic_key), topic=topic)
+        self.store.update_lesson(lid, reply=reply)
+        return {"ok": True, "status": "checking", "reply": reply, "lesson_id": lid}
 
     def _fixed(self, right, wrong, lid, text, who, now):
         """A correction that points him back to something true he already knew."""

@@ -17,12 +17,12 @@ verdict AND we have a fetched source to judge against.
 import json
 import re
 
-from .textutil import content_words, sentences, stem
+from .textutil import roots, root, sentences, words, STOPWORDS
 
 # Category nouns: "X is a <one of these>" can be checked against Wikidata's
 # instance-of / subclass-of chain. Adjectives ("big", "blue") are never used
 # to contradict anything.
-CATEGORY_NOUNS = set(stem(w) for w in """
+CATEGORY_NOUNS = set(root(w) for w in """
 animal mammal bird fish reptile amphibian insect spider dog cat horse cow pig sheep goat
 mouse rat rabbit lion tiger bear wolf fox whale dolphin shark snake frog lizard turtle
 monkey ape elephant giraffe deer camel kangaroo penguin owl eagle duck chicken bee ant
@@ -55,21 +55,39 @@ GENERIC_HEADS = {"thing", "kind", "type", "sort", "part", "member", "one", "name
 
 
 def _words(text):
-    return set(content_words(text))
+    """Matching words, stemmed hard enough that 'flying' meets 'flies' and 'fly'."""
+    return set(roots(text))
+
+
+def _plain(text):
+    return [w for w in words(text) if w not in STOPWORDS and len(w) > 1]
+
+
+# where the main noun phrase of "X is a <noun phrase> ..." ends
+_PHRASE_END = re.compile(r"\s*(?:[,;(]\s*(?:not|but|and not|never)\b|[;(]|\s(?:that|which|who|whose|where|with|"
+                         r"without|because|while|although|and (?:it|they|can|has|have|is|are|lives?|eats?)|"
+                         r"but|like|such as|known|found|used|living|having)\b)", re.I)
 
 
 def _head(obj):
-    """Main noun of the object phrase: 'a small brown horse' -> 'horse',
-    'city in Germany' -> ('city', 'germany')."""
+    """Main noun of the object phrase, as (head root, raw head word, raw place word):
+    'a small brown horse' -> 'horse'; 'city in Germany' -> ('city', 'germany');
+    'flying insect that drinks nectar' -> 'insect'; 'reptile, not a mammal' -> 'reptile';
+    'long-lived, perennial plant' -> 'plant'."""
+    obj = re.split(r"(?<=[.!?])\s+", obj.strip(), maxsplit=1)[0]
+    m = _PHRASE_END.search(obj)
+    if m and m.start() > 0:
+        obj = obj[:m.start()]
     place = None
     m = re.match(r"(.+?)\s+(?:in|from|of)\s+(.+)$", obj, re.I)
     if m:
         obj, place = m.group(1), m.group(2)
-    ws = content_words(obj)
-    ws = [w for w in ws if w not in GENERIC_HEADS] or ws
-    head = ws[-1] if ws else ""
-    place_ws = content_words(place) if place else []
-    return head, (place_ws[-1] if place_ws else None)
+    ws = _plain(obj)
+    ws = [w for w in ws if root(w) not in GENERIC_HEADS] or ws
+    cats = [w for w in ws if root(w) in CATEGORY_NOUNS]
+    raw = (cats or ws)[-1] if ws else ""
+    place_ws = _plain(place) if place else []
+    return root(raw) if raw else "", raw, (place_ws[-1] if place_ws else None)
 
 
 def evidence(res):
@@ -91,12 +109,12 @@ def _structural(claim, res):
     if not wd:
         return None, None
     rel, obj = claim["relation"], claim["object"]
-    head, place = _head(obj)
+    head, raw_head, place = _head(obj)
     if rel == "is":
         isa = wd.get("isa") or []
         country_labels = (wd.get("country") or []) + (wd.get("citizenship") or [])
         if place and place in COUNTRIES and country_labels:
-            if not _in(place, country_labels) and place not in evidence(res):
+            if not _in(root(place), country_labels) and root(place) not in evidence(res):
                 return "contradicted", "it says %s is in %s" % (res["title"], country_labels[0])
         if head in CATEGORY_NOUNS and isa:
             if _in(head, isa) or head in _words(res.get("description", "")) or \
@@ -106,13 +124,14 @@ def _structural(claim, res):
                 desc = (res.get("description") or "").strip().rstrip(".")
                 kinds = (desc[:1].lower() + desc[1:]) if desc else ", ".join(isa[:2])
                 return "contradicted", "it says %s is %s, not %s %s" % (
-                    res["title"], kinds or "something else", "an" if head[:1] in "aeiou" else "a", head)
+                    res["title"], kinds or "something else", "an" if raw_head[:1] in "aeiou" else "a",
+                    raw_head[:-1] if raw_head.endswith("s") and root(raw_head[:-1]) == head else raw_head)
         return None, None
     if rel == "capital":
         caps = wd.get("capital_of") or []
         if caps:
-            target = content_words(obj)[-1:] or [""]
-            if _in(target[0], caps):
+            target = _plain(obj)[-1:] or [""]
+            if _in(root(target[0]), caps):
                 return "confirmed", "%s is the capital of %s" % (res["title"], caps[0])
             if target[0] in COUNTRIES:
                 return "contradicted", "it says %s is the capital of %s" % (res["title"], caps[0])
@@ -125,14 +144,14 @@ def _structural(claim, res):
             return "contradicted", "it says %s was born in %d" % (res["title"], wd["birth_year"])
         places = (wd.get("birthplace") or []) + (wd.get("citizenship") or [])
         if head and _in(head, places):
-            return "confirmed", "born in %s" % head
+            return "confirmed", "born in %s" % raw_head
         return None, None
     if rel in ("located", "lives"):
         countries = wd.get("country") or []
         if head and countries:
             if _in(head, countries) or _in(head, wd.get("part_of")):
                 return "confirmed", "%s is in %s" % (res["title"], countries[0])
-            if head in COUNTRIES and head not in evidence(res):
+            if raw_head in COUNTRIES and head not in evidence(res):
                 return "contradicted", "it says %s is in %s" % (res["title"], countries[0])
         return None, None
     return None, None
@@ -251,7 +270,7 @@ def explain(text, cls, res):
     raw = re.findall(r"[A-Za-z][A-Za-z'-]+", claim.get("object") or text)
     right, off, seen = [], [], set()
     for w in raw:
-        st = stem(w.lower())
+        st = root(w.lower())
         if st in seen or not _words(w) or st in subject:
             continue
         seen.add(st)

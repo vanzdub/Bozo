@@ -36,6 +36,39 @@ _RELATIONS = [
     ("verb", r"^(?P<s>(?:[Tt]he\s+)?(?:[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*)*|[a-z][\w'-]*))\s+(?P<o>[a-z][\w'-]*\b.*)$"),
 ]
 _NEG = re.compile(r"^(not|never|n't)\s+", re.I)
+# a verb relation ("has", "eats", "lives") whose subject swallowed an "is" sentence:
+# "a bee is a flying insect that drinks nectar" is about a bee, not "bee is a flying insect that"
+_SUBJECT_LEAK = re.compile(r"\b(is|are|was|were|that|which|who|whose)\b|[,;:]", re.I)
+_LABEL = re.compile(r"^\s*([A-Za-z][\w' -]{0,40}?)\s*:\s*(.+)$", re.S)
+_QUOTES = "\"'\u201c\u201d\u2018\u2019"
+
+
+def strip_label(text):
+    """'Bee: "A bee is a flying insect..."' -> 'A bee is a flying insect...'.
+
+    Only when the label names what the rest is about (or the rest is quoted), so
+    'Note: ...' style prefixes and real colons inside a sentence are left alone."""
+    t = text.strip()
+    m = _LABEL.match(t)
+    if not m:
+        return t
+    label, rest = m.group(1), m.group(2).strip()
+    quoted = rest[:1] in _QUOTES
+    rest = rest.strip(_QUOTES + " ").strip()
+    if not rest:
+        return t
+    lw = set(content_words(label))
+    if quoted or (lw and lw <= set(content_words(rest))):
+        return rest
+    return t
+
+
+def first_sentence(text):
+    """The first sentence, unless that would cut a short abbreviation like 'St. Louis'."""
+    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z\"\u201c])", text.strip(), maxsplit=1)
+    if len(parts) == 2 and len(parts[0].split()) >= 3:
+        return parts[0]
+    return text.strip()
 
 
 def _clean_phrase(p):
@@ -46,7 +79,7 @@ def _clean_phrase(p):
 
 def parse_claim(text):
     """Return {"subject","relation","object","negated"} or None."""
-    t = text.strip().rstrip(".!")
+    t = first_sentence(strip_label(text)).rstrip(".!")
     t = re.sub(r"\b(isn't|is not)\b", "is not", t, flags=re.I)
     t = re.sub(r"\b(aren't|are not)\b", "are not", t, flags=re.I)
     t = re.sub(r"\b(wasn't|was not)\b", "was not", t, flags=re.I)
@@ -57,6 +90,8 @@ def parse_claim(text):
         if not m:
             continue
         subj = _clean_phrase(m.group("s"))
+        if rel not in ("is", "capital") and _SUBJECT_LEAK.search(subj):
+            continue
         obj = m.group("o").strip()
         neg = False
         if _NEG.match(obj):
@@ -103,7 +138,7 @@ def _split_clauses(text):
 
 def classify(text):
     """Return a dict: kind, claim (or None), topic (search words)."""
-    t = text.strip()
+    t = strip_label(text)
     low = t.lower()
     out = {"kind": "fact", "claim": None, "topic": ""}
     if _GREETING.match(t):

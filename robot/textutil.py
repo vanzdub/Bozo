@@ -39,6 +39,33 @@ def stem(w):
     return w
 
 
+def root(w):
+    """Stronger stemming for fact-checking only: 'flying', 'flies' and 'fly' match,
+    as do 'collects'/'collecting', 'makes'/'making'. Not used for stored keys."""
+    w = stem(w)
+    if len(w) > 5 and w.endswith("ing"):
+        w = w[:-3]
+    elif len(w) > 4 and w.endswith("ied"):
+        w = w[:-3] + "y"
+    elif len(w) > 4 and w.endswith("ed"):
+        w = w[:-2]
+    elif len(w) > 4 and w.endswith("es") and w[-3] in "sxzh":
+        w = w[:-2]
+    elif len(w) > 3 and w.endswith("s") and not w.endswith(("ss", "us", "is")):
+        w = w[:-1]
+    if len(w) > 3 and w[-1] == w[-2] and w[-1] not in "aeiouls":
+        w = w[:-1]                    # running -> runn -> run
+    if len(w) > 3 and w.endswith("e"):
+        w = w[:-1]                    # make / making -> mak
+    if len(w) > 2 and w.endswith("y"):
+        w = w[:-1] + "i"              # fly / flies / flying -> fli
+    return w
+
+
+def roots(text):
+    return [root(w) for w in words(text) if w not in STOPWORDS and len(w) > 1]
+
+
 def content_words(text):
     return [stem(w) for w in words(text) if w not in STOPWORDS and len(w) > 1]
 
