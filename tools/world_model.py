@@ -725,15 +725,10 @@ def build_belongings():
 def build_greenhouse():
     CUR["coll"] = coll("Greenhouse")
     gh = empty("Greenhouse", (-11, 0, 2), size=1.5, kind="ARROWS")
-    mesh_obj("Frame Posts", [(g_box(0.1, 2.4, 0.1), M3((x, 1.2, z))) for x, z in ((-1.6, -1.2), (1.6, -1.2), (-1.6, 1.2), (1.6, 1.2))],
-             GH_FRAME, gh)
-    obj("Frame Top", g_box(3.3, 0.08, 2.5), GH_FRAME, (0, 2.4, 0), gh)
-    obj("Glass Back", g_box(3.2, 2.3, 0.04), GH_GLASS, (0, 1.2, -1.2), gh)
-    obj("Glass Front", g_box(3.2, 2.3, 0.04), GH_GLASS, (0, 1.2, 1.2), gh)
-    obj("Glass Left", g_box(0.04, 2.3, 2.4), GH_GLASS, (-1.6, 1.2, 0), gh)
-    obj("Glass Roof", g_box(3.3, 0.04, 2.6), GH_GLASS, (0, 2.6, 0), gh, rot=(0, 0, 0.12))
-    obj("Potting Table", g_box(2.8, 0.08, 1.6), DESK_WOOD, (-0.15, 0.8, 0), gh)
-    mesh_obj("Table Legs", [(g_box(0.08, 0.8, 1.4), M3((x, 0.4, 0))) for x in (-1.3, 1.0)], DESK_LEG, gh)
+    run_model_script("greenhouse_model.py", "gh", "Greenhouse Model", "Greenhouse", gh, (0, 0, 0), collection=COLL["Greenhouse"])
+    CUR["coll"] = COLL["Greenhouse"]
+    text("Sign Text BOZO'S GARDEN", "BOZO'S GARDEN", 0.16, (1.725, 2.58, 0), gh, mat("Garden Sign Ink", "#2f6f68"),
+         rot=(0, math.pi / 2, 0), extrude=0.003)
     obj("Watering Can", g_cyl(0.14, 0.16, 0.3, 10), CAN_TEAL, (1.25, 0.15, 0.8), gh, smooth=True)
     plants = [("Sunflower", 1.1, FLOWER, 1.4), ("Radish", 0.3, None, 0), ("Cactus", 0.5, FLOWER_PINK, 0.8),
               ("Moss", 0.0, None, 0), ("Tomato", 0.7, FLOWER, 0.9), (None, 0, None, 0)]

@@ -962,16 +962,40 @@ const GH = { x: -11, z: 2 };
 const greenhouse = new THREE.Group(); greenhouse.position.set(GH.x, 0, GH.z); scene.add(greenhouse);
 const ghFrame = mat("#8b8f94", { metalness: 0.4, roughness: 0.5 });
 const ghGlass = new THREE.MeshStandardMaterial({ color: "#cfe8ee", transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
-[[-1.6, -1.2], [1.6, -1.2], [-1.6, 1.2], [1.6, 1.2]].forEach(([x, z]) => mesh(new THREE.BoxGeometry(0.1, 2.4, 0.1), ghFrame, x, 1.2, z, greenhouse));
-mesh(new THREE.BoxGeometry(3.3, 0.08, 2.5), ghFrame, 0, 2.4, 0, greenhouse);
-mesh(new THREE.BoxGeometry(3.2, 2.3, 0.04), ghGlass, 0, 1.2, -1.2, greenhouse);
-mesh(new THREE.BoxGeometry(3.2, 2.3, 0.04), ghGlass, 0, 1.2, 1.2, greenhouse);
-mesh(new THREE.BoxGeometry(0.04, 2.3, 2.4), ghGlass, -1.6, 1.2, 0, greenhouse);
-const ghRoof = mesh(new THREE.BoxGeometry(3.3, 0.04, 2.6), ghGlass, 0, 2.6, 0, greenhouse); ghRoof.rotation.z = 0.12;
-mesh(new THREE.BoxGeometry(2.8, 0.08, 1.6), mat("#6d5a48"), -0.15, 0.8, 0, greenhouse);       // potting table
-[-1.3, 1.0].forEach((x) => mesh(new THREE.BoxGeometry(0.08, 0.8, 1.4), mat("#4b4038"), x, 0.4, 0, greenhouse));
+// the simple blocks below stand in until the Blender model (web/models/greenhouse.glb, built by
+// tools/greenhouse_model.py) loads, then hide. His pots and the watering can stay drawn here.
+const ghBlocks = [];
+const ghb = (...a) => { const o = mesh(...a); ghBlocks.push(o); return o; };
+[[-1.6, -1.2], [1.6, -1.2], [-1.6, 1.2], [1.6, 1.2]].forEach(([x, z]) => ghb(new THREE.BoxGeometry(0.1, 2.4, 0.1), ghFrame, x, 1.2, z, greenhouse));
+ghb(new THREE.BoxGeometry(3.3, 0.08, 2.5), ghFrame, 0, 2.4, 0, greenhouse);
+ghb(new THREE.BoxGeometry(3.2, 2.3, 0.04), ghGlass, 0, 1.2, -1.2, greenhouse);
+ghb(new THREE.BoxGeometry(3.2, 2.3, 0.04), ghGlass, 0, 1.2, 1.2, greenhouse);
+ghb(new THREE.BoxGeometry(0.04, 2.3, 2.4), ghGlass, -1.6, 1.2, 0, greenhouse);
+const ghRoof = ghb(new THREE.BoxGeometry(3.3, 0.04, 2.6), ghGlass, 0, 2.6, 0, greenhouse); ghRoof.rotation.z = 0.12;
+ghb(new THREE.BoxGeometry(2.8, 0.08, 1.6), mat("#6d5a48"), -0.15, 0.8, 0, greenhouse);       // potting table
+[-1.3, 1.0].forEach((x) => ghb(new THREE.BoxGeometry(0.08, 0.8, 1.4), mat("#4b4038"), x, 0.4, 0, greenhouse));
 const can = mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.3, 10), mat("#3f8f86"), 1.25, 0.15, 0.8, greenhouse);
 walls.push([GH.x - 1.7, GH.x + 1.7, GH.z - 1.3, GH.z + 1.3]);
+if (MODEL !== "off") {
+  new GLTFLoader().load("/models/greenhouse.glb", (gltf) => {
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true;
+      if (o.material && o.material.name === "Glass") { o.material = ghGlass; o.castShadow = false; }
+      o.userData.look = ghBlocks[0].userData.look; lifeLooks.push(o);   // still says what's growing
+    });
+    greenhouse.add(gltf.scene);
+    ghBlocks.forEach((o) => { o.visible = false; });
+    greenhouse.add(ghSignMesh);
+  }, undefined, () => { /* keep the block greenhouse */ });
+}
+// the words on the sign over his door (the model has the board)
+const ghSign = document.createElement("canvas"); ghSign.width = 512; ghSign.height = 128;
+{ const c = ghSign.getContext("2d"); c.fillStyle = "#e9dcc0"; c.fillRect(0, 0, 512, 128);
+  c.fillStyle = "#2f6f68"; c.font = "bold 62px 'Comic Sans MS', 'Chalkboard', sans-serif"; c.textAlign = "center";
+  c.fillText("BOZO'S GARDEN", 256, 84); }
+const ghSignMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.27), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(ghSign) }));
+ghSignMesh.position.set(1.725, 2.58, 0); ghSignMesh.rotation.y = Math.PI / 2;
 const potSlots = [], potMeshes = [];
 for (let i = 0; i < 6; i++) {
   const g = new THREE.Group(); g.position.set(-1.05 + (i % 3) * 0.85, 0.84, i < 3 ? -0.4 : 0.4); greenhouse.add(g);
