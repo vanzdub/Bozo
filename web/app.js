@@ -37,7 +37,7 @@ function safeLink(src) {
 // ---------------------------------------------------------------- state
 const ACTION_WORDS = { recharge: "recharging", sleep: "sleeping", sort_racks: "sorting racks", draw: "drawing",
   research: "researching", ponder: "pondering", wander: "wandering the dunes", watch_sky: "watching the sky", tinker: "tinkering",
-  browse: "browsing Wikipedia" };
+  browse: "browsing Wikipedia", cafe: "getting a coffee" };
 const NEED_WORDS = { battery: "battery", curiosity: "curiosity", confusion: "confusion", loneliness: "loneliness" };
 
 async function loadState() {
@@ -62,6 +62,9 @@ async function loadState() {
   $("daytime").textContent = state.night ? "night on Mars" : "day on Mars";
   const bd = state.body || {}, mr = state.mars || {};
   $("body").textContent = "body: " + (bd.condition || "?") + " · spare parts: " + (bd.parts || 0);
+  const cf = state.cafe || {};
+  $("coins").textContent = "Tim Bolts card: " + (cf.coins || 0) + " coin" + (cf.coins === 1 ? "" : "s") +
+    (state.action === "cafe" && cf.order && cf.order.length ? " · having " + cf.order.join(" and ") : "");
   $("storm").hidden = !mr.storm;
   $("storm").textContent = mr.storm ? mr.storm + " dust storm" : "";
   $("glitch").hidden = !bd.glitch;
@@ -151,7 +154,7 @@ async function loadOn() {
 const ACTION_INTRO = { recharge: "sitting at his solar panel", sleep: "asleep on his charging dock", sort_racks: "sorting his racks",
   draw: "drawing at his easel", research: "reading at his old terminal", ponder: "thinking among his racks",
   wander: "out wandering the dunes", watch_sky: "looking up at the sky for Earth", tinker: "tinkering at his bench",
-  browse: "reading Wikipedia on his own computer" };
+  browse: "reading Wikipedia on his own computer", cafe: "getting a coffee at the Tim Bolts kiosk" };
 const entrance = (() => {
   let seen = false;
   try { seen = sessionStorage.getItem("bozo_entered") === "1"; } catch (e) { /* private mode */ }

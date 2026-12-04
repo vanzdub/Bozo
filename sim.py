@@ -69,6 +69,7 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
     told = [0]
     pet_lo = {k: 100 for k in ("charge", "dust", "zoom")}; pet_hi = {k: 0 for k in ("charge", "dust", "zoom")}
     pet_doing = collections.Counter()
+    coins_hi = [0]
     for d in range(days):
         # who visits today (some quiet weeks)
         quiet = (d // 7) % 9 == 8
@@ -126,6 +127,7 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
             for k in config.NEEDS + ("wear",):
                 lo[k] = min(lo.get(k, 100), r.s[k]); hi[k] = max(hi.get(k, 0), r.s[k])
             wears.append(r.s["wear"])
+            coins_hi[0] = max(coins_hi[0], r.s.get("coins", 0))
             p_ = r.s["pet"]
             pet_doing[p_["doing"]] += 1
             for k in pet_lo:
@@ -176,6 +178,8 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
         letters=st.one("select count(*) n from letters")["n"],
         last_letter=(st.one("select text from letters order by id desc limit 1") or {}).get("text", ""),
         whatson=[e["text"] for e in st.q("select text from events where type='whatson' and text like '%:%'")])
+    mind["cafe"] = dict(earned=s.get("coins_earned", 0), visits=s.get("cafe_visits", 0), coins=s.get("coins", 0),
+                        coins_hi=coins_hi[0], snacks=len(st.q("select id from events where type='cafe' and text like '%Bolt Bits%'")))
     return dict(mind=mind, body=body, acts=acts, moods=moods, lo=lo, hi=hi, monthly=monthly, look=look, hits=hits, miss=miss,
                 fuel_by=fuel_by, lessons=st.count_memories(), rejected=st.q("select name, sum(value) v from counters where name like 'rejected_%' group by name"))
 
@@ -212,6 +216,9 @@ def report(days, visitors, scenario, ai=False, db=None, grant=False):
     lines += ["His computer: %d sessions, %d pages read (%.1f/day, max %d in a day, cap %d), %d by clicking a link, "
               "%d reminded him of a lesson" % (rd["sessions"], rd["pages"], rd["pages"] / days, rd["max_day"],
                                                 config.BROWSE_PAGES_PER_DAY, rd["clicked"], rd["reminded"])]
+    c = mi["cafe"]
+    lines += ["Tim Bolts: %d coins earned (%.1f/day), %d coffee runs (%.2f/day), %d with Bolt Bits, %d coins on his card now (max %d)" % (
+        c["earned"], c["earned"] / days, c["visits"], c["visits"] / days, c["snacks"], c["coins"], c["coins_hi"])]
     if ai:
         a = mi["ai"]
         lines += ["AI choices (fake careless model): %d calls (%.1f/day), %d plans, %d bad replies, %d moves used, %d refused by the world" % (

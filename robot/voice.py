@@ -318,6 +318,8 @@ THOUGHTS = {
                "spare parts: one spring, two hopes.", "this screw doesn't fit anything. I'm keeping it.",
                "oiling my elbow. squeak. squeak. better.", "I put it back together. there's one piece left over."],
 }
+from .cafe import SAVING as _SAVING, THOUGHTS as _CAFE
+THOUGHTS["cafe"] = _CAFE
 EMPTY_TOPIC = ["nothing", "the sand", "the dark", "my own name", "the wind", "that rock"]
 MOOD_LINES = {
     "drained": ["my battery is so low...", "so... tired...", "need... sun..."],
@@ -338,6 +340,8 @@ def thought(robot, action, now, topic):
     mood_lines = MOOD_LINES.get(robot.mood(now), [])
     if mood_lines and action != "work" and rng.random() < 0.35:
         key, options = "mood", mood_lines
+    elif action in ("research", "browse") and robot.s.get("coins", 0) < config.COFFEE_PRICE and rng.random() < 0.25:
+        key, options = "saving", _SAVING     # saving up for a coffee at Tim Bolts
     else:
         key, options = action, THOUGHTS.get(action) or THOUGHTS["ponder"]
     fresh = [i for i in range(len(options)) if "t:%s:%d" % (key, i) not in said] or list(range(len(options)))

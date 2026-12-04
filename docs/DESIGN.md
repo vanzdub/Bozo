@@ -781,3 +781,30 @@ work with no key, none earns fuel or shows progress. Numbers are in `config.py` 
 
 Simulation, 60 days: action mix within about 2 points of before (browsing about 8 % vs 7 %), same need and mood
 ranges, fuel unchanged by any of it.
+
+## 30. Tim Bolts, the coffee kiosk (added 2026-12-04 at the owner's request)
+The owner asked for more buildings, starting with a coffee shop that motivates research. **Tim Bolts** is an
+original parody (its own name, teal-and-cream look and lightning-bolt sign; no real chain's name, logo, colours or
+slogans): an old automatic kiosk somebody left at the edge of his base, still running on its own power. It sells a
+"double-double" of warm oil (3 coins) and Bolt Bits, little sugared washers (2 coins). Code in `robot/cafe.py`,
+numbers in `config.py` under "Tim Bolts".
+
+- **Earning**: finishing a stint of research at his terminal (2 coins) or a reading session on his own computer
+  (1 coin plus 1 per two pages, at most 3) puts Bolt coins on his card. At most 8 a day, 30 on the card.
+- **Spending**: a new action, `cafe`, scored by plain rules like the others. Only possible while the kiosk is open
+  (7:00 to 21:00 his time), with at least 3 coins, at most 2 runs a day. A low battery and loneliness pull him there,
+  a little more after 20 hours without one. The first sip lifts battery and spirits (`COFFEE_FX`), Bolt Bits a bit
+  more (`SNACK_FX`, about half the time when he can afford both), and while he is there the warm oil and the kiosk's
+  chatty speaker charge him slowly and ease loneliness (the action's per-minute effects). Open in dust storms too,
+  so it helps when the solar panel can't.
+- **Motivation**: with fewer than 3 coins, research and his computer pull a little harder (`CAFE_SAVE_PULL`), he
+  sometimes says he is saving up, and the "why" line can say so.
+- Coins are pocket money only: never fuel, memories or hidden progress; visitors can't give coins; the AI can only
+  pick `cafe` from the rules' menu when the world allows it. It feeds the event log ("went to Tim Bolts for..."),
+  the diary, habits and a character line ("is a regular at Tim Bolts").
+- **3D**: the kiosk stands west of the antenna at (-28, -2) with a striped awning, a cup on the roof, a menu board
+  and an open/closed light; his cup steams on the counter while he is there. It is on the minimap (teal square)
+  and looking at it shows his coins and opening hours. The status strip shows his card.
+
+Simulation, 60 days: coffee about 1.4 runs a day (2.4 % of the time), research and browsing up about 2 points
+together, other actions within about 4 points, same need and mood ranges, fuel unchanged.

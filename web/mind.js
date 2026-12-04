@@ -37,7 +37,7 @@ const LOBES = [
   { k: "believe", name: "Believing", cx: 180, cy: 66, rx: 62, ry: 36 },
 ];
 const BUSY = { browse: "wonder", wander: "wonder", research: "wonder", ponder: "remember", sort_racks: "remember",
-  draw: "remember", watch_sky: "feel", tinker: "want" };
+  draw: "remember", watch_sky: "feel", tinker: "want", cafe: "feel" };
 
 function squiggle(cx, y, half, amp) {
   let d = "M" + (cx - half) + " " + y;

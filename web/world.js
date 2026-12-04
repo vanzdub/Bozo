@@ -55,6 +55,7 @@ for (let i = 0; i < 70; i++) {
   const a = i * 2.39, r = 14 + ((i * 37) % 80);
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   if (Math.abs(x) < 24 && z < 0 && z > -54) continue;
+  if (Math.hypot(x + 28, z + 2) < 9) continue;     // keep the ground clear around the Tim Bolts kiosk
   const s = 0.3 + ((i * 13) % 10) / 8;
   const rock = mesh(new THREE.DodecahedronGeometry(s, 0), rockMat, x, duneHeight(x, z) + s * 0.4, z);
   rock.rotation.set(i, i * 2, 0);
@@ -447,6 +448,73 @@ function thingText(obj) {
   return b.text + "  · a gift on sol " + (b.sol || "?") + (b.note ? " (" + b.note + ")" : "") + "  · " + b.does;
 }
 
+// ---------------------------------------------------------------- Tim Bolts, the old coffee kiosk (robot/cafe.py)
+// An original parody kiosk (its own teal-and-cream look, a lightning-bolt sign), not any real chain.
+// Research earns him Bolt coins; he rolls over here to spend them on warm oil and Bolt Bits.
+const KIOSK = { x: -28, z: -2 };
+const kiosk = new THREE.Group(); kiosk.position.set(KIOSK.x, 0, KIOSK.z); kiosk.rotation.y = Math.PI / 2; kiosk.scale.setScalar(1.25); scene.add(kiosk);
+const kioskMeshes = [];
+const creamMat = mat("#efe3c8"), tealMat = mat("#1f7a78"), kioskTrim = mat("#2b2f33");
+const km = (geo, m, x, y, z) => { const o = mesh(geo, m, x, y, z, kiosk); kioskMeshes.push(o); return o; };
+km(new THREE.BoxGeometry(5, 3.2, 4), creamMat, 0, 1.6, 0);                              // the booth
+km(new THREE.BoxGeometry(5.6, 0.3, 4.6), tealMat, 0, 3.35, 0);                          // roof
+km(new THREE.BoxGeometry(5.04, 0.5, 4.04), tealMat, 0, 0.25, 0);                        // teal skirt
+for (let i = 0; i < 6; i++) {                                                            // striped awning
+  const a = km(new THREE.BoxGeometry(5.4 / 6, 0.06, 1.1), i % 2 ? creamMat : tealMat, -2.25 + i * 0.9, 2.85, 2.45);
+  a.rotation.x = 0.38;
+}
+const kioskWindowMat = new THREE.MeshStandardMaterial({ color: "#3a2a1c", emissive: "#ffb85c", emissiveIntensity: 0.1 });
+km(new THREE.PlaneGeometry(3, 1.2), kioskWindowMat, 0, 1.85, 2.01);                     // serving window
+km(new THREE.BoxGeometry(3.4, 0.12, 0.7), kioskTrim, 0, 1.2, 2.3);                       // counter
+// the serving arm inside the window
+const serveArm = new THREE.Group(); serveArm.position.set(-0.9, 2.3, 1.7); kiosk.add(serveArm);
+mesh(new THREE.BoxGeometry(0.12, 0.8, 0.12), mat("#9aa0a6", { metalness: 0.4 }), 0, -0.4, 0, serveArm);
+mesh(new THREE.BoxGeometry(0.25, 0.1, 0.25), mat("#6d7377"), 0, -0.82, 0, serveArm);
+// a big cup on the roof
+km(new THREE.CylinderGeometry(0.55, 0.4, 0.95, 16), creamMat, 1.75, 3.98, 1.2);
+km(new THREE.CylinderGeometry(0.56, 0.56, 0.18, 16), tealMat, 1.75, 4.1, 1.2);
+km(new THREE.TorusGeometry(0.25, 0.07, 6, 12), creamMat, 2.3, 4.0, 1.2).rotation.y = Math.PI / 2;
+// the sign: name and a lightning bolt, front and back
+const kioskSign = document.createElement("canvas"); kioskSign.width = 512; kioskSign.height = 128;
+{ const c = kioskSign.getContext("2d");
+  c.fillStyle = "#1f7a78"; c.fillRect(0, 0, 512, 128); c.fillStyle = "#efe3c8"; c.fillRect(6, 6, 500, 116);
+  c.fillStyle = "#1f7a78"; c.fillRect(12, 12, 488, 104);
+  c.fillStyle = "#f2c94c"; c.beginPath();                                                  // the bolt
+  [[60, 18], [30, 70], [54, 70], [40, 112], [88, 52], [62, 52], [80, 18]].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+  c.closePath(); c.fill();
+  c.fillStyle = "#efe3c8"; c.font = "bold 54px sans-serif"; c.textAlign = "center"; c.fillText("TIM BOLTS", 292, 74);
+  c.font = "22px sans-serif"; c.fillText("warm oil · Bolt Bits · since long ago", 292, 104); }
+const kioskSignMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(kioskSign), emissive: "#ffffff", emissiveIntensity: 0.05 });
+km(new THREE.PlaneGeometry(3.6, 0.9), kioskSignMat, -0.5, 4.0, 1.21);
+km(new THREE.PlaneGeometry(3.6, 0.9), kioskSignMat, -0.5, 4.0, 1.19).rotation.y = Math.PI;
+km(new THREE.BoxGeometry(0.1, 0.7, 0.1), kioskTrim, -0.5, 3.5, 1.2);
+// menu board beside the window
+const kioskMenu = document.createElement("canvas"); kioskMenu.width = 256; kioskMenu.height = 192;
+{ const c = kioskMenu.getContext("2d"); c.fillStyle = "#23282b"; c.fillRect(0, 0, 256, 192);
+  c.fillStyle = "#f2c94c"; c.font = "bold 26px sans-serif"; c.fillText("MENU", 18, 38);
+  c.fillStyle = "#efe3c8"; c.font = "20px sans-serif";
+  c.fillText("double-double oil   3", 18, 84); c.fillText("Bolt Bits                2", 18, 120);
+  c.font = "15px sans-serif"; c.fillStyle = "#9fd8d4"; c.fillText("Bolt coins only. earn them reading!", 18, 166); }
+km(new THREE.PlaneGeometry(1.1, 0.82), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(kioskMenu) }), 2.0, 1.9, 2.01);
+// open / closed light
+const openMat = new THREE.MeshBasicMaterial({ color: "#3fdc6a" });
+km(new THREE.SphereGeometry(0.12, 10, 8), openMat, -2.0, 2.6, 2.05);
+// his cup on the counter, with a little steam, while he's there
+const kioskCup = new THREE.Group(); kioskCup.position.set(0.3, 1.26, 2.4); kioskCup.visible = false; kiosk.add(kioskCup);
+mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.26, 12), creamMat, 0, 0.13, 0, kioskCup);
+mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.04, 12), tealMat, 0, 0.27, 0, kioskCup);
+const kioskBits = mesh(new THREE.BoxGeometry(0.3, 0.16, 0.2), mat("#d9b02b"), -0.35, 0.08, 0, kioskCup);
+const steam = [0, 1, 2].map((i) => mesh(new THREE.SphereGeometry(0.06, 6, 6),
+  new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.5 }), 0, 0.4 + i * 0.15, 0, kioskCup));
+const kioskLight = new THREE.PointLight("#ffc27a", 0, 10, 1.5); kioskLight.position.set(0, 2.2, 3); kiosk.add(kioskLight);
+walls.push([KIOSK.x - 2.5, KIOSK.x + 3.4, KIOSK.z - 3.1, KIOSK.z + 3.1]);
+function kioskText() {
+  const cf = (st && st.cafe) || {};
+  const order = st && st.action === "cafe" && cf.order && cf.order.length ? "  · Bozo is having " + cf.order.join(" and ") : "";
+  return "Tim Bolts, an old coffee kiosk left on Mars  · " + (cf.open ? "open now" : "closed") + " (" + (cf.hours || "7:00 to 21:00") +
+    ")  · Bozo's card: " + (cf.coins || 0) + " Bolt coins, earned by reading and research" + order;
+}
+
 // ---------------------------------------------------------------- Bozo
 const bozo = new THREE.Group(); scene.add(bozo);
 const body = new THREE.Group(); bozo.add(body);
@@ -509,7 +577,7 @@ function useModel(root) {
 // where he goes for each action
 const SPOTS = {
   recharge: [14, -3.5], sleep: [-13, -47.5], sort_racks: [0, -32], draw: [-12, -18.6], research: [13, -47.6], browse: [-4, -47.1],
-  ponder: [0, -40], wander: [24, 16], watch_sky: [-8, 14], tinker: [24, -8.5],
+  ponder: [0, -40], wander: [24, 16], watch_sky: [-8, 14], tinker: [24, -8.5], cafe: [KIOSK.x + 4.4, KIOSK.z],
 };
 bozo.position.set(0, 0, -10);
 let target = new THREE.Vector3(0, 0, -10);
@@ -644,7 +712,12 @@ function showLabel() {
   ray.setFromCamera({ x: 0, y: 0 }, camera);
   const own = ray.intersectObjects(thingMeshes).filter((h) => h.object.userData.thing.visible)[0];
   const hit = ray.intersectObjects(loader)[0];
-  if (own && own.distance < 6 && (!hit || own.distance < hit.distance)) {
+  const shop = ray.intersectObjects(kioskMeshes)[0];
+  if (shop && shop.distance < 9 && (!hit || shop.distance < hit.distance) && (!own || shop.distance < own.distance)) {
+    lookedAt = null;
+    label.textContent = kioskText();
+    label.hidden = false;
+  } else if (own && own.distance < 6 && (!hit || own.distance < hit.distance)) {
     lookedAt = null;
     label.textContent = thingText(own.object);
     label.hidden = !label.textContent;
@@ -782,6 +855,8 @@ function drawMini() {
   const spot = (x, z, color, r) => { const [a, b] = mxy(x, z); mctx.fillStyle = color; mctx.beginPath(); mctx.arc(a, b, r, 0, 7); mctx.fill(); };
   spot(16, -6, "#22345a", 4); spot(SPOTS.tinker[0], SPOTS.tinker[1], "#6d5a48", 3); spot(SPOTS.watch_sky[0], SPOTS.watch_sky[1], "#f2c94c", 3);
   spot(-17, -8, "#ff4a5a", 2.5);
+  { const [a, b] = mxy(KIOSK.x, KIOSK.z); mctx.fillStyle = "#1f7a78"; mctx.fillRect(a - 4, b - 5, 9, 10);
+    mctx.fillStyle = "#f2c94c"; mctx.fillRect(a - 1, b - 3, 3, 6); }
   spot(pip.position.x, pip.position.z, "#7fe0ff", 2.5);
   const [bx, bz] = mxy(bozo.position.x, bozo.position.z);
   mctx.fillStyle = "#fff"; mctx.beginPath(); mctx.arc(bx, bz, 5, 0, 7); mctx.fill();
@@ -904,7 +979,7 @@ function frame() {
   arms[0].rotation.z = st && st.mood === "lonely" && !moving ? -2.4 + Math.sin(t * 5) * 0.3 : 0;
   // face the work when he is there
   if (!moving) {
-    const faceTo = { draw: Math.PI, research: Math.PI, browse: Math.PI, tinker: Math.PI, sort_racks: Math.PI, recharge: Math.PI * 0.75, watch_sky: Math.PI * 1.2 }[a];
+    const faceTo = { draw: Math.PI, research: Math.PI, browse: Math.PI, tinker: Math.PI, sort_racks: Math.PI, recharge: Math.PI * 0.75, watch_sky: Math.PI * 1.2, cafe: -Math.PI / 2 }[a];
     if (faceTo != null) { let dr = faceTo - bozo.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); bozo.rotation.y += dr * Math.min(1, dt * 2); }
   }
   if (!moving && admireKey) {   // a new gift: he turns to look at it
@@ -926,6 +1001,15 @@ function frame() {
   pcScreen.material.emissiveIntensity = a === "browse" ? 0.35 : 0.15;
   deskLamp.material.emissiveIntensity = a === "browse" && st && st.night ? 1.2 : 0;
   if (a === "browse" && !moving) arms[1].rotation.x = -0.9 + Math.sin(t * 14) * 0.08;   // typing and clicking
+  // Tim Bolts: lit while open, his cup steams on the counter while he's there
+  const cf = (st && st.cafe) || {}, atCafe = a === "cafe" && !moving;
+  openMat.color.set(cf.open ? "#3fdc6a" : "#e0455a");
+  kioskWindowMat.emissiveIntensity = cf.open ? (st && st.night ? 0.7 : 0.25) : 0.03;
+  kioskLight.intensity += ((cf.open && st && st.night ? 14 : 0) - kioskLight.intensity) * Math.min(1, dt * 3);
+  kioskCup.visible = atCafe; kioskBits.visible = atCafe && (cf.order || []).length > 1;
+  steam.forEach((p, i) => { const k = (t * 0.6 + i / 3) % 1; p.position.y = 0.35 + k * 0.6; p.position.x = Math.sin(t * 2 + i) * 0.05; p.material.opacity = 0.5 * (1 - k); });
+  serveArm.rotation.x = atCafe ? Math.sin(t * 2) * 0.5 : 0;
+  if (atCafe) arms[1].rotation.x = -0.7 + Math.sin(t * 1.5) * 0.15;     // sipping
   dock.material.emissiveIntensity = a === "sleep" ? 0.8 + Math.sin(t * 2) * 0.3 : 0.3;
   beacon.visible = Math.sin(t * 3) > 0;
 
