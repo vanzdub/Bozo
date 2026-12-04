@@ -21,7 +21,7 @@ import urllib.request
 
 from . import config
 from .safety import check_research_text
-from .textutil import clean_text
+from .textutil import STOPWORDS, clean_text, root, words
 
 WIKI_API = "https://en.wikipedia.org/w/api.php"
 WIKI_SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/"
@@ -68,6 +68,18 @@ def good_links(titles, extract, n=12):
     return out[:n]
 
 
+def best_title(topic, titles):
+    """The search hit named like the topic ('turtles' -> Turtle), else the first hit.
+    A hit that merely contains the word ('Bee sting', 'Bathers with a Turtle') only
+    wins when nothing closer exists."""
+    want = [root(w) for w in words(topic)]
+    for t in titles:
+        base = t.split(" (")[0]
+        if [root(w) for w in words(base)] == want:
+            return t
+    return titles[0]
+
+
 MAX_RESPONSE = 4_000_000   # bytes; bigger answers are refused, not cut off
 CLAIMS_BATCH = 10          # entities per request when their claims are needed
 
@@ -112,17 +124,32 @@ class WikiResearcher:
             raise ResearchUnavailable("bad_response")
 
     # ---------------------------------------------------------------- lookups
+    def _summary(self, title):
+        return self._get(WIKI_SUMMARY + urllib.parse.quote(clean_text(title, 200).replace(" ", "_"), safe=""))
+
     def lookup(self, topic):
+        """The page about `topic`: its own article when one has that exact name
+        ("bee" -> Bee, not Bee sting), else the search hit whose title matches
+        best, else the top hit."""
         res = empty_result(topic)
-        data = self._get(WIKI_API, {"action": "query", "list": "search", "srsearch": topic[:100],
-                                    "srlimit": 1, "format": "json", "formatversion": 2})
-        hits = ((data or {}).get("query") or {}).get("search") or []
-        if not hits:
-            return res
-        title = clean_text(hits[0].get("title", ""), 200)
-        summ = self._get(WIKI_SUMMARY + urllib.parse.quote(title.replace(" ", "_"), safe=""))
+        topic = clean_text(topic, 100)
+        summ = None
+        if topic and len(topic.split()) <= 4 and ":" not in topic and \
+                any(w not in STOPWORDS for w in words(topic)):
+            summ = self._summary(topic[:1].upper() + topic[1:])
+            if summ and (summ.get("type") == "disambiguation" or not summ.get("title")):
+                summ = None
+        if not summ:
+            data = self._get(WIKI_API, {"action": "query", "list": "search", "srsearch": topic,
+                                        "srlimit": 5, "format": "json", "formatversion": 2})
+            hits = ((data or {}).get("query") or {}).get("search") or []
+            titles = [clean_text(h.get("title", ""), 200) for h in hits if h.get("title")]
+            if not titles:
+                return res
+            summ = self._summary(best_title(topic, titles))
         if not summ:
             return res
+        title = clean_text(summ.get("title", ""), 200)
         res["found"] = True
         res["title"] = clean_text(summ.get("title", title), 200)
         res["description"] = check_research_text(summ.get("description", ""))[:200]
