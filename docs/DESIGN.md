@@ -839,3 +839,6 @@ table `sketches`).
   back wall, between his computer desk and the second bench, 3 shelves of 4 pictures, newest top left. Looking at a
   picture shows its title; clicking it opens the same tour card as the lesson racks. The page also shows the rack
   under the warehouse section, and refreshes it when he starts or finishes a drawing (`state.sketching`).
+
+Simulation: about one research drawing a day (0.98/day over a year); `draw` goes from about 3 % to 6-7 % of the
+time, mostly from tinker and ponder; need, mood, memory and fuel numbers stay in the same ranges.
