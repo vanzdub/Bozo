@@ -167,7 +167,8 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
     pages = [st.counter_get("browse_pages", k) for k in days_keys]
     mind["reading"] = dict(pages=st.count_readings(), reminded=st.count_readings("reminded IS NOT NULL"),
                            clicked=st.count_readings("came_from != ''"), sessions=s.get("browse_seq", 0),
-                           max_day=max(pages or [0]))
+                           max_day=max(pages or [0]), sketches=s.get("sketches", 0),
+                           on_rack=st.count_sketches(), waiting=len(s.get("sketch_next") or []))
     levels = collections.Counter(faces.level(st, row["hash"]) for row in st.q("select distinct hash from visits"))
     mind["extra"] = dict(
         pet=dict(doing=pet_doing, lo=pet_lo, hi=pet_hi, cleaned=s["pet"]["cleaned"], fetched=s["pet"]["fetched"],
@@ -216,6 +217,8 @@ def report(days, visitors, scenario, ai=False, db=None, grant=False):
     lines += ["His computer: %d sessions, %d pages read (%.1f/day, max %d in a day, cap %d), %d by clicking a link, "
               "%d reminded him of a lesson" % (rd["sessions"], rd["pages"], rd["pages"] / days, rd["max_day"],
                                                 config.BROWSE_PAGES_PER_DAY, rd["clicked"], rd["reminded"])]
+    lines += ["Research rack: %d drawings of his own reading (%.2f/day), %d kept in his folder, %d pages waiting to be drawn"
+              % (rd["sketches"], rd["sketches"] / days, rd["on_rack"], rd["waiting"])]
     c = mi["cafe"]
     lines += ["Tim Bolts: %d coins earned (%.1f/day), %d coffee runs (%.2f/day), %d with Bolt Bits, %d coins on his card now (max %d)" % (
         c["earned"], c["earned"] / days, c["visits"], c["visits"] / days, c["snacks"], c["coins"], c["coins_hi"])]

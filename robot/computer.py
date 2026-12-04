@@ -15,7 +15,7 @@ Two halves, so the engine stays pure:
 
 Everything read is untrusted data: cleaned, filtered, capped, stored and shown
 escaped. A page never changes what he does. What he reads earns no fuel, adds
-no racks and shows no progress; it is badged "read it myself on Wikipedia".
+no lesson racks (he may draw a page for his own research rack, robot/sketches.py) and shows no progress; it is badged "read it myself on Wikipedia".
 If it is about something he was taught, that memory is refreshed (he
 remembers it better), the same as pondering it.
 """
@@ -97,6 +97,8 @@ def end_session(robot, now):
     if not b or b.get("ended"):
         return
     b["done"] = b["ended"] = True
+    from . import sketches
+    sketches.queue_from_session(robot, b["trail"])     # the page he liked best, to draw later
     trail = [p["title"] for p in b["trail"]]
     if len(trail) >= 2:
         robot.store.event(now, "browse", "browsed Wikipedia: " + " → ".join(trail)[:250])

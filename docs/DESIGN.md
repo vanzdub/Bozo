@@ -815,3 +815,27 @@ numbers in `config.py` under "Tim Bolts".
 
 Simulation, 60 days: coffee about 1.4 runs a day (2.4 % of the time), research and browsing up about 2 points
 together, other actions within about 4 points, same need and mood ranges, fuel unchanged.
+
+## 31. His research rack (added 2026-12-04 at the owner's request)
+He draws what he researched on his own and keeps it on a personal rack in the warehouse (`robot/sketches.py`,
+table `sketches`).
+
+- **Picking a page**: when he gets up from his computer, half the time (`SKETCH_CHANCE`) he picks the page he liked
+  best from that session: the one with the most things he could draw, a little extra for the page he searched for
+  and for pages with a description, plus a whim. Pages already on his rack are skipped. Up to `SKETCH_QUEUE` pages
+  wait.
+- **Drawing it**: a waiting page makes his easel a little more tempting (`SKETCH_DRAW_PULL`, and the easel no longer
+  scores low just because he has no memories yet). The next time he picks `draw`, he draws that page instead of
+  doodling an old lesson ("why": "he wants to draw X, something he read about himself"). When the drawing time
+  ends, the picture is made by `drawing.spec` from the page's title, description and first sentence at his current
+  skill (never copied from the web), stored with the page's title, description, first sentence and Wikipedia link,
+  and logged ("drew X from his own reading and pinned it on his research rack"). If a lesson arrives first he
+  leaves the easel and the page keeps waiting.
+- **No fuel, no progress**: like his reading, these drawings are not memories and not lessons. They earn no fuel,
+  add no lesson racks, do not change drawing skill and show no progress. He keeps the newest `SKETCHES_KEEP`; the
+  rack shows the newest `RESEARCH_RACK_SLOTS` (12).
+- **Seeing it**: `GET /api/research_rack` (badge "my own research", a short tour in his voice, only a Wikipedia
+  link). In 3D it is a crooked, home-made teal rack with a pegboard and a hand-painted "MY RESEARCH" sign by the
+  back wall, between his computer desk and the second bench, 3 shelves of 4 pictures, newest top left. Looking at a
+  picture shows its title; clicking it opens the same tour card as the lesson racks. The page also shows the rack
+  under the warehouse section, and refreshes it when he starts or finishes a drawing (`state.sketching`).

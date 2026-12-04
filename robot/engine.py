@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import beliefs, belongings, body, cafe, character, computer, config, diary, drawing, fuel, habits, letter, mars, moods, pet, planner, promises, questions, salvage, voice, wants, whatson
+from . import beliefs, belongings, body, cafe, character, computer, config, diary, drawing, fuel, habits, letter, mars, moods, pet, planner, promises, questions, salvage, sketches, voice, wants, whatson
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -166,6 +166,7 @@ class Robot:
         if s["action"] == "browse":
             computer.end_session(self, now)      # a lesson arrived: he leaves his computer for work
         s["action"], s["streak"], s["working"] = "sort_racks", 0, True
+        s["sketch"] = None       # a half-done research drawing waits for next time
         s["why"], s["chosen_by"] = "a lesson arrived on his terminal", "rules"
         if is_night(now):
             wants.notice(self, "lamp", now, "I worked on lessons in the dark")
@@ -191,7 +192,8 @@ class Robot:
             "recharge": ((100 - b) / 100 * 1.9 + (0.25 if b < 30 else 0)) if day else -9,
             "sleep": (1.5 if night else -0.6) + (100 - b) / 100 * (0.5 if night else 0.2) + (0.6 if b < 8 and not day else 0),
             "sort_racks": 0.1 + co / 100 * 0.9 + min(inbox, 10) * 0.05,
-            "draw": 0.05 + cu / 100 * 0.35 + (0.1 if have_mem else -0.2),
+            "draw": 0.05 + cu / 100 * 0.35 + (0.1 if have_mem or sketches.waiting(s) else -0.2)
+                    + (config.SKETCH_DRAW_PULL if sketches.waiting(s) else 0),   # a page he read, to draw
             "research": 0.15 + cu / 100 * 0.6 + min(queue, 5) * 0.1 + cafe.saving_pull(s),
             # his own computer, for fun: stronger with an open question or a book he wished for
             "browse": (0.07 + cu / 100 * 0.55 + (0.1 if s.get("question") or any(
@@ -256,6 +258,9 @@ class Robot:
         s["thought"] = self._thought(pick, now)
         if pick == "browse":
             computer.start_session(self, now)
+        s["sketch"] = None
+        if pick == "draw":
+            sketches.start(self, now)
         if pick == "cafe":
             cafe.visit(self, now)
         s["action_counts"][pick] = s["action_counts"].get(pick, 0) + 1
@@ -458,6 +463,8 @@ class Robot:
                 self.store.event(t, "sort", "put %d new drawing%s on the racks" % (n, "s" if n > 1 else ""))
         elif a == "ponder":
             self.recall_one(t)
+        elif a == "draw" and s.get("sketch"):
+            sketches.finish(self, t)
         elif a == "draw" and self.s.get("topic"):
             self.store.event(t, "draw", "doodled %s again" % self.s["topic"])
 

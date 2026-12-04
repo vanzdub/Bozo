@@ -241,6 +241,30 @@ function drawPc(pc) {
   pcTex.needsUpdate = true;
 }
 drawPc(null);
+
+// his research rack: a little home-made rack by the back wall, next to his desk, where he pins
+// drawings of pages he read on his own computer (from /api/research_rack, robot/sketches.py).
+// Scrap planks on salvaged pipe, painted teal so it's clearly his, not one of the warehouse's racks.
+const RR = { x: 3.1, z: -49.25, w: 5.0, cols: 4, levels: 3 };
+const researchSlots = [];
+const rrWood = mat("#3f8f86"), rrPipe = mat("#8b8f94", { metalness: 0.4, roughness: 0.5 });
+const researchRack = new THREE.Group(); researchRack.position.set(RR.x, 0, RR.z); scene.add(researchRack);
+[-RR.w / 2, 0, RR.w / 2].forEach((x) => mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.6, 8), rrPipe, x, 2.3, 0, researchRack));
+mesh(new THREE.BoxGeometry(RR.w + 0.2, 4.2, 0.06), mat("#5b4636"), 0, 2.35, -0.22, researchRack);     // pegboard backing
+for (let lvl = 0; lvl < RR.levels; lvl++) {
+  const y = 0.55 + lvl * 1.3;
+  mesh(new THREE.BoxGeometry(RR.w + 0.3, 0.08, 0.5), rrWood, 0, y, 0.05, researchRack).rotation.z = (lvl - 1) * 0.008;   // a bit crooked
+  for (let c = 0; c < RR.cols; c++)
+    researchSlots.push({ x: RR.x - RR.w / 2 + (c + 0.5) * RR.w / RR.cols, y: y + 0.58, z: RR.z - 0.12 });
+}
+const rrSign = document.createElement("canvas"); rrSign.width = 512; rrSign.height = 96;
+{ const c = rrSign.getContext("2d"); c.fillStyle = "#e9dcc0"; c.fillRect(0, 0, 512, 96);
+  c.fillStyle = "#2f6f68"; c.font = "bold 44px 'Comic Sans MS', 'Chalkboard', sans-serif"; c.textAlign = "center";
+  c.save(); c.translate(256, 62); c.rotate(-0.03); c.fillText("MY RESEARCH", 0, 0); c.restore();
+  c.font = "18px sans-serif"; c.fillStyle = "#6d5a48"; c.fillText("things I found myself", 256, 88); }
+const rrSignMesh = mesh(new THREE.PlaneGeometry(2.4, 0.45), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(rrSign) }), 0, 4.45, -0.18, researchRack);
+rrSignMesh.rotation.z = 0.03;
+walls.push([RR.x - RR.w / 2 - 0.2, RR.x + RR.w / 2 + 0.2, RR.z - 0.4, RR.z + 0.35]);
 const dock = mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.2, 20), mat("#3c3c44", { emissive: "#1a3550", emissiveIntensity: 0.5 }), -13, 0.1, -47.5);
 
 // ---------------------------------------------------------------- outside: panel, antenna, bench
@@ -723,13 +747,39 @@ async function loadRacks() {
 }
 loadRacks(); setInterval(loadRacks, 60000);
 
+const researchPics = [];
+let researchKey = "", lastSketch = "";
+async function loadResearchRack() {
+  try {
+    const rows = await (await fetch("/api/research_rack?limit=" + researchSlots.length)).json();
+    const key = rows.map((m) => m.id).join(",");
+    if (key === researchKey) return;
+    researchKey = key;
+    researchPics.forEach((m) => { scene.remove(m); m.material.map.dispose(); m.material.dispose(); }); researchPics.length = 0;
+    rows.slice(0, researchSlots.length).forEach((m, i) => {    // newest top left, like a pinboard
+      const s = researchSlots[researchSlots.length - RR.cols * (Math.floor(i / RR.cols) + 1) + (i % RR.cols)];
+      const c = document.createElement("canvas"); c.width = 240; c.height = 200;
+      if (m.drawing) window.BozoDraw.drawSpec(c, m.drawing);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.875), new THREE.MeshBasicMaterial({ map: tex }));
+      pic.position.set(s.x, s.y, s.z + 0.01 * (i % 2)); pic.rotation.z = ((m.id * 37) % 7 - 3) * 0.012;   // pinned a bit crooked
+      pic.userData = m; scene.add(pic); researchPics.push(pic);
+    });
+  } catch (e) { /* try again later */ }
+}
+loadResearchRack(); setInterval(loadResearchRack, 120000);
+window.addEventListener("bozo-state", (e) => {     // he started or finished a drawing: look again
+  const now = (e.detail && e.detail.sketching) || "";
+  if (now !== lastSketch) { lastSketch = now; loadResearchRack(); }
+});
+
 // look at a picture to read what it is; click it (or press Enter) for the tour
 const ray = new THREE.Raycaster(), label = document.getElementById("rack-label");
 let lookedAt = null;
 function showLabel() {
   ray.setFromCamera({ x: 0, y: 0 }, camera);
   const own = ray.intersectObjects(thingMeshes).filter((h) => h.object.userData.thing.visible)[0];
-  const hit = ray.intersectObjects(loader)[0];
+  const hit = ray.intersectObjects(loader.concat(researchPics))[0];
   const shop = ray.intersectObjects(kioskMeshes)[0];
   if (shop && shop.distance < 9 && (!hit || shop.distance < hit.distance) && (!own || shop.distance < own.distance)) {
     lookedAt = null;
@@ -742,19 +792,21 @@ function showLabel() {
   } else if (hit && hit.distance < 6) {
     const m = hit.object.userData;
     lookedAt = hit.object;
-    label.textContent = m.text + "  [" + m.badge + "]  taught by " + m.by + "  · click for the story";
+    label.textContent = m.kind === "research" ? m.text + "  [" + m.badge + "]  drawn from his own reading  · click for the story"
+      : m.text + "  [" + m.badge + "]  taught by " + m.by + "  · click for the story";
     label.hidden = false;
   } else { label.hidden = true; lookedAt = null; }
 }
 function openTour(obj) {
   if (!window.BozoTour) return;
-  const list = loader.map((o) => o.userData);
-  window.BozoTour.open(list, loader.indexOf(obj));
+  const group = researchPics.includes(obj) ? researchPics : loader;
+  const list = group.map((o) => o.userData);
+  window.BozoTour.open(list, group.indexOf(obj));
   Object.keys(keys).forEach((k) => (keys[k] = false));   // don't keep walking behind the card
 }
 function tourAt(ndc) {
   ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects(loader)[0];
+  const hit = ray.intersectObjects(loader.concat(researchPics))[0];
   if (hit && hit.distance < 12) openTour(hit.object);
 }
 addEventListener("keydown", (e) => {

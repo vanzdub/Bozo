@@ -38,6 +38,7 @@ button.ghost { background: transparent; color: var(--accent); border: 1px solid 
 .badge { display: inline-block; font-size: 0.75rem; border-radius: 999px; padding: 1px 8px; margin-left: 6px;
   border: 1px solid currentColor; white-space: nowrap; }
 .b-confirmed, .b-correction, .b-remembered { color: var(--ok); }
+.b-research { color: #3d7dd8; }
 .b-partly, .b-unclear, .b-unverified, .b-checking, .b-pending, .b-looking { color: var(--warn); }
 .b-contradicted { color: var(--bad); }
 .b-uncheckable, .b-lookedup, .b-belief, .b-dream, .b-duplicate, .b-question, .b-greeting { color: var(--soft); }

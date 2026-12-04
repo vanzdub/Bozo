@@ -1,6 +1,6 @@
 """Local web server (standard library only).
 
-Public:  GET /  /api/state  /api/wall  /api/racks     POST /api/teach  /api/chat
+Public:  GET /  /api/state  /api/wall  /api/racks  /api/research_rack     POST /api/teach  /api/chat
 Admin:   GET /admin and /api/admin/*  (only from this computer + admin token)
 
 The life loop runs in a background thread on the real clock.
@@ -14,7 +14,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import beliefs, belongings, body, cafe, character, config, engine, faces, fuel, letter, mars, moods, pet, planner, promises, safety, salvage, wants, whatson
+from . import beliefs, belongings, body, cafe, character, config, engine, faces, fuel, letter, mars, moods, pet, planner, promises, safety, salvage, sketches, wants, whatson
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
 from .chat import Chat
@@ -122,6 +122,7 @@ class App:
                 "hoard": salvage.hoard(self.store),
                 "belongings": belongings.public(s), "admiring": belongings.admiring(s, now),
                 "computer": self.computer.view(now),
+                "sketching": (s.get("sketch") or {}).get("title", "") if s["action"] == "draw" else "",
                 "pet": pet.public(s), "whats_on": whatson.public(now),
                 "cafe": cafe.public(s, now),
                 "brain": "rules + AI" if self.llm.enabled else "rules",
@@ -407,6 +408,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/table":
                 with app.lock:
                     return self._send(200, app.table())
+            if path == "/api/research_rack":     # his own drawings of what he read (robot/sketches.py)
+                n = q.get("limit") or ""
+                with app.lock:
+                    return self._send(200, sketches.rack(app.store, time.time(), int(n) if n.isdigit() else None))
             if path == "/api/racks":
                 b, n = q.get("before"), q.get("limit") or ""
                 return self._send(200, app.racks(b if b and b.isdigit() else None,
