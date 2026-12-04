@@ -568,6 +568,7 @@ class ModelFiles(unittest.TestCase):
             code, magic, ctype = status("/models/bozo.glb")
             self.assertEqual((code, magic), (200, b"glTF"))
             self.assertTrue(ctype.startswith("model/gltf-binary"))
+            self.assertEqual(status("/models/kiosk.glb")[:2], (200, b"glTF"))   # Tim Bolts, from tools/kiosk_model.py
             self.assertEqual(status("/vendor/GLTFLoader.js")[0], 200)
             for bad in ("/models/missing.glb", "/models/../robot.db", "/models/%2e%2e/x.glb", "/models/Bozo.GLB"):
                 self.assertEqual(status(bad)[0], 404, bad)

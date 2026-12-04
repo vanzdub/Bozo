@@ -456,24 +456,27 @@ const kiosk = new THREE.Group(); kiosk.position.set(KIOSK.x, 0, KIOSK.z); kiosk.
 const kioskMeshes = [];
 const creamMat = mat("#efe3c8"), tealMat = mat("#1f7a78"), kioskTrim = mat("#2b2f33");
 const km = (geo, m, x, y, z) => { const o = mesh(geo, m, x, y, z, kiosk); kioskMeshes.push(o); return o; };
-km(new THREE.BoxGeometry(5, 3.2, 4), creamMat, 0, 1.6, 0);                              // the booth
-km(new THREE.BoxGeometry(5.6, 0.3, 4.6), tealMat, 0, 3.35, 0);                          // roof
-km(new THREE.BoxGeometry(5.04, 0.5, 4.04), tealMat, 0, 0.25, 0);                        // teal skirt
+// the simple blocks below stand in until the Blender model (web/models/kiosk.glb) loads, then hide
+const kioskBlocks = [];
+const kb = (geo, m, x, y, z) => { const o = km(geo, m, x, y, z); kioskBlocks.push(o); return o; };
+kb(new THREE.BoxGeometry(5, 3.2, 4), creamMat, 0, 1.6, 0);                              // the booth
+kb(new THREE.BoxGeometry(5.6, 0.3, 4.6), tealMat, 0, 3.35, 0);                          // roof
+kb(new THREE.BoxGeometry(5.04, 0.5, 4.04), tealMat, 0, 0.25, 0);                        // teal skirt
 for (let i = 0; i < 6; i++) {                                                            // striped awning
-  const a = km(new THREE.BoxGeometry(5.4 / 6, 0.06, 1.1), i % 2 ? creamMat : tealMat, -2.25 + i * 0.9, 2.85, 2.45);
+  const a = kb(new THREE.BoxGeometry(5.4 / 6, 0.06, 1.1), i % 2 ? creamMat : tealMat, -2.25 + i * 0.9, 2.85, 2.45);
   a.rotation.x = 0.38;
 }
 const kioskWindowMat = new THREE.MeshStandardMaterial({ color: "#3a2a1c", emissive: "#ffb85c", emissiveIntensity: 0.1 });
-km(new THREE.PlaneGeometry(3, 1.2), kioskWindowMat, 0, 1.85, 2.01);                     // serving window
-km(new THREE.BoxGeometry(3.4, 0.12, 0.7), kioskTrim, 0, 1.2, 2.3);                       // counter
+kb(new THREE.PlaneGeometry(3, 1.2), kioskWindowMat, 0, 1.85, 2.01);                     // serving window
+kb(new THREE.BoxGeometry(3.4, 0.12, 0.7), kioskTrim, 0, 1.2, 2.3);                       // counter
 // the serving arm inside the window
 const serveArm = new THREE.Group(); serveArm.position.set(-0.9, 2.3, 1.7); kiosk.add(serveArm);
 mesh(new THREE.BoxGeometry(0.12, 0.8, 0.12), mat("#9aa0a6", { metalness: 0.4 }), 0, -0.4, 0, serveArm);
 mesh(new THREE.BoxGeometry(0.25, 0.1, 0.25), mat("#6d7377"), 0, -0.82, 0, serveArm);
 // a big cup on the roof
-km(new THREE.CylinderGeometry(0.55, 0.4, 0.95, 16), creamMat, 1.75, 3.98, 1.2);
-km(new THREE.CylinderGeometry(0.56, 0.56, 0.18, 16), tealMat, 1.75, 4.1, 1.2);
-km(new THREE.TorusGeometry(0.25, 0.07, 6, 12), creamMat, 2.3, 4.0, 1.2).rotation.y = Math.PI / 2;
+kb(new THREE.CylinderGeometry(0.55, 0.4, 0.95, 16), creamMat, 1.75, 3.98, 1.2);
+kb(new THREE.CylinderGeometry(0.56, 0.56, 0.18, 16), tealMat, 1.75, 4.1, 1.2);
+kb(new THREE.TorusGeometry(0.25, 0.07, 6, 12), creamMat, 2.3, 4.0, 1.2).rotation.y = Math.PI / 2;
 // the sign: name and a lightning bolt, front and back
 const kioskSign = document.createElement("canvas"); kioskSign.width = 512; kioskSign.height = 128;
 { const c = kioskSign.getContext("2d");
@@ -485,9 +488,9 @@ const kioskSign = document.createElement("canvas"); kioskSign.width = 512; kiosk
   c.fillStyle = "#efe3c8"; c.font = "bold 54px sans-serif"; c.textAlign = "center"; c.fillText("TIM BOLTS", 292, 74);
   c.font = "22px sans-serif"; c.fillText("warm oil · Bolt Bits · since long ago", 292, 104); }
 const kioskSignMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(kioskSign), emissive: "#ffffff", emissiveIntensity: 0.05 });
-km(new THREE.PlaneGeometry(3.6, 0.9), kioskSignMat, -0.5, 4.0, 1.21);
-km(new THREE.PlaneGeometry(3.6, 0.9), kioskSignMat, -0.5, 4.0, 1.19).rotation.y = Math.PI;
-km(new THREE.BoxGeometry(0.1, 0.7, 0.1), kioskTrim, -0.5, 3.5, 1.2);
+km(new THREE.PlaneGeometry(3.6, 0.9), kioskSignMat, -0.5, 4.0, 1.225);
+km(new THREE.PlaneGeometry(3.6, 0.9), kioskSignMat, -0.5, 4.0, 1.175).rotation.y = Math.PI;
+kb(new THREE.BoxGeometry(0.1, 0.7, 0.1), kioskTrim, -0.5, 3.5, 1.2);
 // menu board beside the window
 const kioskMenu = document.createElement("canvas"); kioskMenu.width = 256; kioskMenu.height = 192;
 { const c = kioskMenu.getContext("2d"); c.fillStyle = "#23282b"; c.fillRect(0, 0, 256, 192);
@@ -495,7 +498,7 @@ const kioskMenu = document.createElement("canvas"); kioskMenu.width = 256; kiosk
   c.fillStyle = "#efe3c8"; c.font = "20px sans-serif";
   c.fillText("double-double oil   3", 18, 84); c.fillText("Bolt Bits                2", 18, 120);
   c.font = "15px sans-serif"; c.fillStyle = "#9fd8d4"; c.fillText("Bolt coins only. earn them reading!", 18, 166); }
-km(new THREE.PlaneGeometry(1.1, 0.82), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(kioskMenu) }), 2.0, 1.9, 2.01);
+km(new THREE.PlaneGeometry(1.1, 0.82), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(kioskMenu) }), 2.0, 1.9, 2.03);
 // open / closed light
 const openMat = new THREE.MeshBasicMaterial({ color: "#3fdc6a" });
 km(new THREE.SphereGeometry(0.12, 10, 8), openMat, -2.0, 2.6, 2.05);
@@ -507,7 +510,7 @@ const kioskBits = mesh(new THREE.BoxGeometry(0.3, 0.16, 0.2), mat("#d9b02b"), -0
 const steam = [0, 1, 2].map((i) => mesh(new THREE.SphereGeometry(0.06, 6, 6),
   new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.5 }), 0, 0.4 + i * 0.15, 0, kioskCup));
 const kioskLight = new THREE.PointLight("#ffc27a", 0, 10, 1.5); kioskLight.position.set(0, 2.2, 3); kiosk.add(kioskLight);
-walls.push([KIOSK.x - 2.5, KIOSK.x + 3.4, KIOSK.z - 3.1, KIOSK.z + 3.1]);
+walls.push([KIOSK.x - 2.5, KIOSK.x + 3.4, KIOSK.z - 4.0, KIOSK.z + 3.4]);   // the bin stands out on one side
 function kioskText() {
   const cf = (st && st.cafe) || {};
   const order = st && st.action === "cafe" && cf.order && cf.order.length ? "  · Bozo is having " + cf.order.join(" and ") : "";
@@ -572,6 +575,21 @@ function useModel(root) {
   }
   body.add(root);
   blocks.forEach((o) => (o.visible = false));
+}
+
+// Tim Bolts' modelled kiosk (web/models/kiosk.glb, built by tools/kiosk_model.py in Blender).
+// It is laid out in the same kiosk units as the blocks, which stay as the fallback (and with
+// ?model=off). The sign, menu, open light, serving arm and his cup stay drawn here, so they
+// keep working; the model's "Window" takes the glowing hatch material.
+if (MODEL !== "off") {
+  new GLTFLoader().load("/models/kiosk.glb", (gltf) => {
+    const root = gltf.scene;
+    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; kioskMeshes.push(o); } });
+    const win = root.getObjectByName("Window");
+    if (win) win.material = kioskWindowMat;
+    kiosk.add(root);
+    kioskBlocks.forEach((o) => { o.visible = false; kioskMeshes.splice(kioskMeshes.indexOf(o), 1); });
+  }, undefined, (err) => console.warn("Tim Bolts model not loaded, keeping the block kiosk:", err && err.message));
 }
 
 // where he goes for each action
