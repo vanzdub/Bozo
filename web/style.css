@@ -440,6 +440,21 @@ form select { flex: 1; min-width: 0; font: inherit; color: inherit; background: 
 .pip-needs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 12px; margin-top: 6px; font-size: 0.8rem; }
 .pip-needs .need .bar { height: 7px; }
 .pip-log { list-style: none; padding: 0; margin: 6px 0 0; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.8rem; }
+/* his days: weather, dream, neighbour, greenhouse, parts, little ways (added 2026-12-04) */
+.life { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 0.85rem; display: grid; gap: 6px; }
+.life-row b, .life-block > b { color: var(--muted); font-weight: 600; text-transform: lowercase; margin-right: 4px; }
+.life-row { overflow-wrap: anywhere; }
+.life .muted { color: var(--muted); }
+.pots { list-style: none; padding: 0; margin: 6px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.pots li { border: 1px solid var(--line); border-radius: 8px; padding: 6px; background: var(--bg); line-height: 1.25; }
+.pots li .grow { height: 6px; border-radius: 4px; background: var(--line); margin-top: 4px; overflow: hidden; }
+.pots li .grow span { display: block; height: 100%; background: #5fae55; }
+.pots li.thirsty { border-color: #d9a441; } .pots li.wilting { border-color: var(--bad); }
+.pots li small { color: var(--muted); display: block; }
+.parts { list-style: none; padding: 0; margin: 6px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 2px 12px; }
+.parts li { display: flex; justify-content: space-between; gap: 6px; }
+.parts li span:last-child { color: var(--muted); }
+.parts li.l2 span:last-child { color: #d9a441; } .parts li.l3 span:last-child { color: var(--bad); }
 .pip-log li { padding: 4px 0; border-bottom: 1px dashed var(--line); color: var(--muted); }
 .small-h { font-size: 0.95rem; margin: 16px 0 6px; }
 

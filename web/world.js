@@ -56,6 +56,7 @@ for (let i = 0; i < 70; i++) {
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   if (Math.abs(x) < 24 && z < 0 && z > -54) continue;
   if (Math.hypot(x + 28, z + 2) < 9) continue;     // keep the ground clear around the Tim Bolts kiosk
+  if (Math.hypot(x + 11, z - 2) < 5 || Math.hypot(x - 33, z + 1) < 5 || Math.hypot(x - 40, z - 24) < 6) continue;   // greenhouse, booth, station
   const s = 0.3 + ((i * 13) % 10) / 8;
   const rock = mesh(new THREE.DodecahedronGeometry(s, 0), rockMat, x, duneHeight(x, z) + s * 0.4, z);
   rock.rotation.set(i, i * 2, 0);
@@ -632,6 +633,7 @@ if (MODEL !== "off") {
 const SPOTS = {
   recharge: [14, -3.5], sleep: [-13, -47.5], sort_racks: [0, -32], draw: [-12, -18.6], research: [13, -47.6], browse: [-4, -47.1],
   ponder: [0, -40], wander: [24, 16], watch_sky: [-8, 14], tinker: [24, -8.5], cafe: [KIOSK.x + 4.4, KIOSK.z],
+  garden: [-8.4, 2], visit: [36.6, 23.2], repair_shop: [30.2, -1],
 };
 bozo.position.set(0, 0, -10);
 let target = new THREE.Vector3(0, 0, -10);
@@ -804,7 +806,12 @@ function showLabel() {
   const own = ray.intersectObjects(thingMeshes).filter((h) => h.object.userData.thing.visible)[0];
   const hit = ray.intersectObjects(loader.concat(researchPics))[0];
   const shop = ray.intersectObjects(kioskMeshes)[0];
-  if (shop && shop.distance < 9 && (!hit || shop.distance < hit.distance) && (!own || shop.distance < own.distance)) {
+  const life = ray.intersectObjects(lifeLooks).filter((h) => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; })[0];
+  if (life && life.distance < 10 && (!hit || life.distance < hit.distance) && (!own || life.distance < own.distance) && (!shop || life.distance < shop.distance)) {
+    lookedAt = null;
+    label.textContent = life.object.userData.look();
+    label.hidden = !label.textContent;
+  } else if (shop && shop.distance < 9 && (!hit || shop.distance < hit.distance) && (!own || shop.distance < own.distance)) {
     lookedAt = null;
     label.textContent = kioskText();
     label.hidden = false;
@@ -929,6 +936,239 @@ function onFrame(t, dt) {
   }
 }
 
+// ---------------------------------------------------------------- more alive (added 2026-12-04): weather, greenhouse,
+// the Fix-It Booth, his neighbour Nimbus and her weather station, frostbots, and his little habits.
+const lifeLooks = [];        // meshes you can look at for a label: userData.look() gives the text
+const lookable = (g, fn) => g.traverse((o) => { if (o.isMesh) { o.userData.look = fn; lifeLooks.push(o); } });
+let wx = null, gardenSt = null, nbSt = null, quirkSt = null, partsSt = [], fixSt = null;
+
+// weather: falling ice crystals, ice clouds, frost on the ground
+const SNOW_N = 500, snowGeo = new THREE.BufferGeometry(), snowPos = new Float32Array(SNOW_N * 3);
+for (let i = 0; i < SNOW_N; i++) { snowPos[i * 3] = (Math.random() - 0.5) * 60; snowPos[i * 3 + 1] = Math.random() * 25; snowPos[i * 3 + 2] = (Math.random() - 0.5) * 60; }
+snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
+const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: "#f4f8ff", size: 0.2, transparent: true, opacity: 0.85 }));
+snow.visible = false; scene.add(snow);
+const cloudMat = new THREE.MeshBasicMaterial({ color: "#f2ece6", transparent: true, opacity: 0.0, depthWrite: false, fog: false, side: THREE.DoubleSide });
+const iceClouds = [0, 1, 2, 3, 4].map((i) => {
+  const c = new THREE.Mesh(new THREE.PlaneGeometry(70, 18), cloudMat);
+  c.rotation.x = Math.PI / 2; c.position.set(-80 + i * 40, 70 + (i % 2) * 8, -40 + (i % 3) * 30); c.rotation.z = i * 0.7;
+  scene.add(c); return c;
+});
+const GROUND_RED = new THREE.Color("#b4592f"), FROST = new THREE.Color("#d9c9c2");
+const SUNSET_SKY = new THREE.Color("#7f9cc6"), FOG_WHITE = new THREE.Color("#d8cfc8");
+
+// his greenhouse, built from spare panel glass
+const GH = { x: -11, z: 2 };
+const greenhouse = new THREE.Group(); greenhouse.position.set(GH.x, 0, GH.z); scene.add(greenhouse);
+const ghFrame = mat("#8b8f94", { metalness: 0.4, roughness: 0.5 });
+const ghGlass = new THREE.MeshStandardMaterial({ color: "#cfe8ee", transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+[[-1.6, -1.2], [1.6, -1.2], [-1.6, 1.2], [1.6, 1.2]].forEach(([x, z]) => mesh(new THREE.BoxGeometry(0.1, 2.4, 0.1), ghFrame, x, 1.2, z, greenhouse));
+mesh(new THREE.BoxGeometry(3.3, 0.08, 2.5), ghFrame, 0, 2.4, 0, greenhouse);
+mesh(new THREE.BoxGeometry(3.2, 2.3, 0.04), ghGlass, 0, 1.2, -1.2, greenhouse);
+mesh(new THREE.BoxGeometry(3.2, 2.3, 0.04), ghGlass, 0, 1.2, 1.2, greenhouse);
+mesh(new THREE.BoxGeometry(0.04, 2.3, 2.4), ghGlass, -1.6, 1.2, 0, greenhouse);
+const ghRoof = mesh(new THREE.BoxGeometry(3.3, 0.04, 2.6), ghGlass, 0, 2.6, 0, greenhouse); ghRoof.rotation.z = 0.12;
+mesh(new THREE.BoxGeometry(2.8, 0.08, 1.6), mat("#6d5a48"), -0.15, 0.8, 0, greenhouse);       // potting table
+[-1.3, 1.0].forEach((x) => mesh(new THREE.BoxGeometry(0.08, 0.8, 1.4), mat("#4b4038"), x, 0.4, 0, greenhouse));
+const can = mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.3, 10), mat("#3f8f86"), 1.25, 0.15, 0.8, greenhouse);
+walls.push([GH.x - 1.7, GH.x + 1.7, GH.z - 1.3, GH.z + 1.3]);
+const potSlots = [], potMeshes = [];
+for (let i = 0; i < 6; i++) {
+  const g = new THREE.Group(); g.position.set(-1.05 + (i % 3) * 0.85, 0.84, i < 3 ? -0.4 : 0.4); greenhouse.add(g);
+  mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.3, 10), mat("#a9583a"), 0, 0.15, 0, g);
+  mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 10), mat("#4a2c1c"), 0, 0.29, 0, g);
+  const plant = new THREE.Group(); plant.position.y = 0.3; g.add(plant);
+  const stem = mesh(new THREE.CylinderGeometry(0.025, 0.03, 1, 6), mat("#4f9a4a"), 0, 0.5, 0, plant);
+  const leaves = [0, 1, 2].map((k) => mesh(new THREE.SphereGeometry(0.12, 8, 6), mat("#5fae55"), Math.cos(k * 2.1) * 0.12, 0.3 + k * 0.25, Math.sin(k * 2.1) * 0.12, plant));
+  leaves.forEach((l) => l.scale.set(1, 0.45, 1.4));
+  const flower = mesh(new THREE.SphereGeometry(0.13, 10, 8), mat("#f2c94c"), 0, 1, 0, plant);
+  g.visible = false; potSlots.push({ g, plant, stem, leaves, flower });
+}
+lookable(greenhouse, () => {
+  if (!gardenSt) return "";
+  const ps = (gardenSt.pots || []).map((p) => p.kind ? p.name + " (" + p.stage + (p.wilting ? ", wilting!" : p.thirsty ? ", thirsty" : "") + ")" : "an empty pot");
+  return "His greenhouse, built from spare panel glass  · " + ps.join(", ") + "  · he is " + gardenSt.skill;
+});
+function showGarden() {
+  const pots = (gardenSt && gardenSt.pots) || [];
+  potSlots.forEach((s, i) => {
+    const p = pots[i];
+    s.g.visible = !!p;
+    if (!p) return;
+    s.plant.visible = !!p.kind;
+    if (!p.kind) return;
+    const g = Math.max(0.04, (p.growth || 0) / 100);
+    const tall = p.kind === "sunflower" ? 1.4 : p.kind === "moss" ? 0.12 : p.kind === "cactus" ? 0.6 : p.kind === "radish" ? 0.35 : 0.9;
+    s.stem.scale.y = tall * g; s.stem.position.y = tall * g / 2;
+    s.stem.visible = p.kind !== "moss";
+    s.leaves.forEach((l, k) => {
+      l.visible = g > 0.08 + k * 0.25 || p.kind === "moss";
+      l.position.y = p.kind === "moss" ? 0.02 : Math.min(tall * g, 0.15 + k * tall * 0.28 * g);
+      const sc = p.kind === "moss" ? 1.6 * Math.max(0.3, g) : 0.6 + g * 0.6;
+      l.scale.set(sc, p.kind === "moss" ? 0.25 : 0.45 * sc, 1.4 * sc);
+      l.material.color.set(p.wilting ? "#8f8a45" : p.kind === "cactus" ? "#4d8a5a" : "#5fae55");
+    });
+    s.flower.visible = p.stage === "budding" || p.stage === "flowering";
+    s.flower.position.y = p.kind === "moss" ? 0.08 : tall * g + 0.05;
+    s.flower.scale.setScalar(p.stage === "flowering" ? (p.kind === "sunflower" ? 1.6 : 1) : 0.45);
+    s.flower.material.color.set(p.stage === "budding" ? "#7fae55" : p.color || "#f2c94c");
+    s.plant.rotation.z = p.wilting ? 0.35 : 0;
+  });
+}
+
+// Sprocket's Fix-It Booth: an old automatic repair booth past his solar panel
+const FIX = { x: 33, z: -1 };
+const booth = new THREE.Group(); booth.position.set(FIX.x, duneHeight(FIX.x, FIX.z), FIX.z); scene.add(booth);
+mesh(new THREE.BoxGeometry(2.6, 3.0, 2.6), mat("#5b6b7a"), 0, 1.5, 0, booth);
+mesh(new THREE.BoxGeometry(2.8, 0.2, 2.8), mat("#3d4146"), 0, 3.1, 0, booth);
+mesh(new THREE.BoxGeometry(0.06, 2.2, 1.6), mat("#22262a"), -1.31, 1.2, 0, booth);       // open door (facing his base)
+const wrench = new THREE.Group(); wrench.position.set(0, 3.7, 0); booth.add(wrench);
+mesh(new THREE.BoxGeometry(0.25, 1.2, 0.12), mat("#c7cbd0", { metalness: 0.6, roughness: 0.3 }), 0, 0, 0, wrench);
+mesh(new THREE.TorusGeometry(0.28, 0.1, 6, 12, Math.PI * 1.5), mat("#c7cbd0", { metalness: 0.6, roughness: 0.3 }), 0, 0.7, 0, wrench);
+const fixLight = mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshBasicMaterial({ color: "#3fdc6a" }), -1.35, 2.6, 0.9, booth);
+const fixArm = new THREE.Group(); fixArm.position.set(-1.0, 2.2, 0); booth.add(fixArm);
+mesh(new THREE.BoxGeometry(0.12, 0.12, 0.9), mat("#c27c2c"), 0, 0, -0.45, fixArm);
+const fixSign = document.createElement("canvas"); fixSign.width = 512; fixSign.height = 96;
+{ const c = fixSign.getContext("2d"); c.fillStyle = "#22262a"; c.fillRect(0, 0, 512, 96); c.fillStyle = "#f2c94c";
+  c.font = "bold 40px sans-serif"; c.textAlign = "center"; c.fillText("SPROCKET'S FIX-IT", 256, 62); }
+const fixSignMesh = mesh(new THREE.PlaneGeometry(2.5, 0.47), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(fixSign) }), -1.33, 2.75, 0, booth);
+fixSignMesh.rotation.y = -Math.PI / 2;
+walls.push([FIX.x - 1.4, FIX.x + 1.4, FIX.z - 1.4, FIX.z + 1.4]);
+lookable(booth, () => "Sprocket's Fix-It Booth, an old automatic repair booth  · " + (fixSt ? (fixSt.open ? "open" : "closed") +
+  ", " + fixSt.hours + "  · a service costs " + fixSt.price + " Bolt coins and fixes his worst part" : ""));
+
+// his neighbour Nimbus and her weather station over the ridge
+const STATION = { x: 40, z: 24 };
+const station = new THREE.Group(); station.position.set(STATION.x, duneHeight(STATION.x, STATION.z), STATION.z); scene.add(station);
+mesh(new THREE.BoxGeometry(3, 2.2, 2.4), mat("#d6cfc4"), 0, 1.1, 0, station);
+mesh(new THREE.BoxGeometry(3.3, 0.15, 2.7), mat("#7a3b2a"), 0, 2.3, 0, station);
+mesh(new THREE.CylinderGeometry(0.07, 0.07, 6, 6), ghFrame, 2.2, 3, 0, station);
+const vane = new THREE.Group(); vane.position.set(2.2, 6.1, 0); station.add(vane);
+[0, 1, 2].forEach((k) => { const arm = new THREE.Group(); arm.rotation.y = k * 2.094; vane.add(arm);
+  mesh(new THREE.BoxGeometry(0.7, 0.04, 0.04), ghFrame, 0.35, 0, 0, arm);
+  mesh(new THREE.SphereGeometry(0.12, 8, 6, 0, Math.PI), mat("#e0e0e0", { side: THREE.DoubleSide }), 0.7, 0, 0, arm); });
+mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), mat("#f4f4f0"), -2.1, 0.9, 1.4, station);      // the white instrument box
+mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6), ghFrame, -2.1, 0.3, 1.4, station);
+walls.push([STATION.x - 1.6, STATION.x + 1.6, STATION.z - 1.3, STATION.z + 1.3]);
+lookable(station, () => "Nimbus's weather station, over the ridge" + (wx ? "  · her forecast for tomorrow: " + wx.tomorrow : ""));
+const nimbus = new THREE.Group(); scene.add(nimbus); nimbus.visible = false;
+const nbMat = mat("#d8dde2", { metalness: 0.3, roughness: 0.5 }), nbDark = mat("#3a4a5a");
+mesh(new THREE.CylinderGeometry(0.32, 0.4, 0.3, 12), nbDark, 0, 0.15, 0, nimbus);                  // wheel base
+mesh(new THREE.CylinderGeometry(0.26, 0.3, 1.9, 12), nbMat, 0, 1.25, 0, nimbus);                    // tall thin body
+const nbHead = new THREE.Group(); nbHead.position.y = 2.4; nimbus.add(nbHead);
+mesh(new THREE.BoxGeometry(0.55, 0.38, 0.45), nbMat, 0, 0, 0, nbHead);
+mesh(new THREE.BoxGeometry(0.46, 0.12, 0.05), new THREE.MeshBasicMaterial({ color: "#7fd8ff" }), 0, 0.03, 0.24, nbHead);   // visor
+const nbCups = new THREE.Group(); nbCups.position.y = 0.45; nbHead.add(nbCups);
+mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 6), ghFrame, 0, -0.15, 0, nbCups);
+[0, 1, 2].forEach((k) => { const arm = new THREE.Group(); arm.rotation.y = k * 2.094; nbCups.add(arm);
+  mesh(new THREE.BoxGeometry(0.3, 0.02, 0.02), ghFrame, 0.15, 0, 0, arm);
+  mesh(new THREE.SphereGeometry(0.06, 6, 5, 0, Math.PI), mat("#f2f2f2", { side: THREE.DoubleSide }), 0.3, 0, 0, arm); });
+const nbArms = [-1, 1].map((sx) => { const a = new THREE.Group(); a.position.set(sx * 0.32, 1.9, 0); nimbus.add(a);
+  mesh(new THREE.BoxGeometry(0.08, 0.8, 0.08), nbMat, 0, -0.4, 0, a); return a; });
+nimbus.position.set(STATION.x - 2, 0, STATION.z - 2);
+const nbTarget = new THREE.Vector3();
+lookable(nimbus, () => nbSt ? nbSt.name + ", his neighbour from the weather station  · " + nbSt.friendship + "  · she's " + nbSt.mood + " today" : "");
+
+// a frostbot by the door, on frosty mornings
+const frostbot = new THREE.Group(); frostbot.position.set(5.8, 0, -10.5); scene.add(frostbot); frostbot.visible = false;
+const frostMat = mat("#eef2f5", { roughness: 0.95 });
+mesh(new THREE.SphereGeometry(0.45, 12, 10), frostMat, 0, 0.42, 0, frostbot);
+mesh(new THREE.SphereGeometry(0.3, 12, 10), frostMat, 0, 1.05, 0, frostbot);
+mesh(new THREE.ConeGeometry(0.05, 0.2, 6), rockMat, 0, 1.05, 0.33, frostbot).rotation.x = Math.PI / 2;
+mesh(new THREE.BoxGeometry(0.28, 0.1, 0.06), mat("#c0392b"), 0, 0.78, 0.38, frostbot);               // a bolt for a bow tie
+lookable(frostbot, () => "a frostbot he built this morning out of frost and dust. it will be gone by noon.");
+
+// his little habits: humming shows as notes
+const noteCanvas = document.createElement("canvas"); noteCanvas.width = 64; noteCanvas.height = 64;
+{ const c = noteCanvas.getContext("2d"); c.fillStyle = "#fff6dc"; c.font = "bold 48px serif"; c.textAlign = "center"; c.fillText("♪", 32, 48); }
+const noteTex = new THREE.CanvasTexture(noteCanvas);
+const notes = [0, 1, 2].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: noteTex, transparent: true, depthWrite: false }));
+  sp.scale.setScalar(0.35); sp.visible = false; scene.add(sp); return sp; });
+
+addEventListener("bozo-state", (e) => {
+  const d = e.detail || {};
+  wx = d.weather || null; gardenSt = d.garden || null; nbSt = d.neighbour || null; quirkSt = d.quirk || null;
+  partsSt = (d.body && d.body.by_part) || []; fixSt = d.fixit || null;
+  showGarden();
+  frostbot.visible = !!(wx && wx.frostbot);
+});
+
+function partLevel(k) { const p = partsSt.find((x) => x.key === k); return p ? p.level : 0; }
+function lifeFrame(t, dt, a, moving) {
+  const now = (wx && wx.now) || {};
+  // weather
+  snow.visible = !!now.flurry;
+  if (snow.visible) {
+    snow.position.set(you.x, 0, you.z);
+    for (let i = 0; i < SNOW_N; i++) {
+      let y = snowPos[i * 3 + 1] - dt * (1.2 + (i % 5) * 0.15);
+      if (y < 0) y += 25;
+      snowPos[i * 3 + 1] = y; snowPos[i * 3] += Math.sin(t + i) * dt * 0.2;
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+  }
+  const cloudy = now.sky === "clouds" ? 0.55 : now.sky === "hazy" ? 0.2 : 0;
+  cloudMat.opacity += (cloudy - cloudMat.opacity) * Math.min(1, dt);
+  iceClouds.forEach((c, i) => { c.position.x += dt * (0.6 + i * 0.1); if (c.position.x > 120) c.position.x = -120; c.visible = cloudMat.opacity > 0.02; });
+  ground.material.color.lerp(now.frost ? FROST : GROUND_RED, Math.min(1, dt * 0.5));
+  // greenhouse: watering can tips while he waters
+  can.rotation.z = a === "garden" && !moving ? -0.6 + Math.sin(t * 2) * 0.2 : 0;
+  // the booth: light, arm working on him
+  fixLight.material.color.set(fixSt && fixSt.open ? "#3fdc6a" : "#e0455a");
+  fixArm.rotation.y = a === "repair_shop" && !moving ? Math.sin(t * 3) * 0.6 : 0;
+  wrench.rotation.y = t * 0.4;
+  vane.rotation.y += dt * (now.sky === "windy" ? 9 : 3);
+  // Nimbus
+  nimbus.visible = !!nbSt;
+  if (nbSt) {
+    if (nbSt.over) nbTarget.set(bozo.position.x + 2.2, 0, bozo.position.z + 1.6);
+    else if (nbSt.host) nbTarget.set(STATION.x - 2.6, 0, STATION.z - 0.5);
+    else if (/ridge/.test(nbSt.doing)) nbTarget.set(STATION.x - 8 + Math.sin(t * 0.05) * 6, 0, STATION.z + 6);
+    else nbTarget.set(STATION.x - 0.5, 0, STATION.z - 2.2);
+    tmp.copy(nbTarget).sub(nimbus.position); tmp.y = 0;
+    const dd = tmp.length(), walking = dd > 0.3;
+    if (walking) {
+      // through the door, not the warehouse wall
+      const inN = nimbus.position.z < W.z1 && nimbus.position.z > W.z0 && Math.abs(nimbus.position.x) < W.x1;
+      const inT = nbTarget.z < W.z1 && nbTarget.z > W.z0 && Math.abs(nbTarget.x) < W.x1;
+      if (inN !== inT && Math.abs(nimbus.position.x) > 3.5) tmp.set(0 - nimbus.position.x, 0, W.z1 + (inN ? -1.5 : 1.5) - nimbus.position.z);
+      tmp.normalize(); nimbus.position.addScaledVector(tmp, Math.min(dd, (dd > 20 ? 6 : 2.4) * dt));
+      nimbus.rotation.y = Math.atan2(tmp.x, tmp.z);
+    } else {
+      const tx = bozo.position.x - nimbus.position.x, tz = bozo.position.z - nimbus.position.z;
+      let dr = Math.atan2(tx, tz) - nimbus.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+      if (nbSt.over || nbSt.host) nimbus.rotation.y += dr * Math.min(1, dt * 2);
+    }
+    const inside = nimbus.position.z < W.z1 && nimbus.position.z > W.z0 && Math.abs(nimbus.position.x) < W.x1;
+    nimbus.position.y = inside ? 0.1 : duneHeight(nimbus.position.x, nimbus.position.z);
+    nbCups.rotation.y += dt * 8;
+    nbArms[1].rotation.x = (nbSt.over || nbSt.host) && !walking ? -0.8 + Math.sin(t * 2.5) * 0.25 : walking ? Math.sin(t * 6) * 0.3 : 0;
+    nbArms[0].rotation.x = walking ? -Math.sin(t * 6) * 0.3 : 0;
+    nbHead.rotation.z = nbSt.sore ? 0.12 : 0;
+  }
+  // worn parts show: a tilted neck, a dim eye, juddering treads
+  head.rotation.z = partLevel("neck") * 0.05;
+  if (partLevel("eye") >= 2) eyes.forEach((e, i) => { if (i === 0) e.visible = e.visible && Math.sin(t * 0.7) > -0.8; });
+  if (moving && partLevel("treads") >= 2) body.position.y += Math.abs(Math.sin(t * 23)) * 0.03;
+  // little habits
+  const q = (quirkSt && quirkSt.pose) || "";
+  if (!moving && q) {
+    if (q === "bowtie") arms[0].rotation.x = -1.7 + Math.sin(t * 9) * 0.12;
+    else if (q === "antenna") arms[1].rotation.x = -2.7 + Math.sin(t * 10) * 0.15;
+    else if (q === "rivets") { head.rotation.x = 0.45; arms[0].rotation.x = -0.9; }
+    else if (q === "lens") arms[1].rotation.x = -2.3 + Math.sin(t * 12) * 0.2;
+    else if (q === "plants") head.rotation.x = 0.35 + Math.sin(t * 1.5) * 0.1;
+    else if (q === "wave") arms[0].rotation.z = -2.4 + Math.sin(t * 5) * 0.4;
+  }
+  notes.forEach((n, i) => {
+    n.visible = q === "hum" && a !== "sleep";
+    if (!n.visible) return;
+    const k = (t * 0.5 + i / 3) % 1;
+    n.position.set(bozo.position.x + Math.sin(t * 1.3 + i * 2) * 0.4, bozo.position.y + 2.7 + k * 1.3, bozo.position.z);
+    n.material.opacity = 1 - k;
+  });
+}
+
 // ---------------------------------------------------------------- minimap: you, Bozo and Pip from above
 const mini = document.getElementById("minimap"), mctx = mini.getContext("2d");
 const MAP = { cx: 2, cz: -16, span: 84 };
@@ -950,6 +1190,10 @@ function drawMini() {
   spot(-17, -8, "#ff4a5a", 2.5);
   { const [a, b] = mxy(KIOSK.x, KIOSK.z); mctx.fillStyle = "#1f7a78"; mctx.fillRect(a - 4, b - 5, 9, 10);
     mctx.fillStyle = "#f2c94c"; mctx.fillRect(a - 1, b - 3, 3, 6); }
+  { const [a, b] = mxy(GH.x, GH.z); mctx.fillStyle = "#5fae55"; mctx.fillRect(a - 4, b - 3, 8, 6); }
+  { const [a, b] = mxy(FIX.x, FIX.z); mctx.fillStyle = "#5b6b7a"; mctx.fillRect(a - 3, b - 3, 7, 7); }
+  { const [a, b] = mxy(STATION.x, STATION.z); mctx.fillStyle = "#d6cfc4"; mctx.fillRect(a - 4, b - 3, 8, 6); }
+  if (nimbus.visible) spot(nimbus.position.x, nimbus.position.z, "#7fd8ff", 3);
   spot(pip.position.x, pip.position.z, "#7fe0ff", 2.5);
   const [bx, bz] = mxy(bozo.position.x, bozo.position.z);
   mctx.fillStyle = "#fff"; mctx.beginPath(); mctx.arc(bx, bz, 5, 0, 7); mctx.fill();
@@ -1072,7 +1316,8 @@ function frame() {
   arms[0].rotation.z = st && st.mood === "lonely" && !moving ? -2.4 + Math.sin(t * 5) * 0.3 : 0;
   // face the work when he is there
   if (!moving) {
-    const faceTo = { draw: Math.PI, research: Math.PI, browse: Math.PI, tinker: Math.PI, sort_racks: Math.PI, recharge: Math.PI * 0.75, watch_sky: Math.PI * 1.2, cafe: -Math.PI / 2 }[a];
+    const faceTo = { draw: Math.PI, research: Math.PI, browse: Math.PI, tinker: Math.PI, sort_racks: Math.PI, recharge: Math.PI * 0.75, watch_sky: Math.PI * 1.2, cafe: -Math.PI / 2,
+      garden: -Math.PI / 2, repair_shop: Math.PI / 2, visit: Math.PI * 0.25 }[a];
     if (faceTo != null) { let dr = faceTo - bozo.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); bozo.rotation.y += dr * Math.min(1, dt * 2); }
   }
   if (!moving && admireKey) {   // a new gift: he turns to look at it
@@ -1110,8 +1355,13 @@ function frame() {
   const night = st && st.night;
   const dusk = !night && (onKey === "meteors" || onKey === "phobos");   // an evening event: the sky darkens
   const target_sky = (night ? NIGHT_SKY : DAY_SKY).clone().lerp(NIGHT_SKY, dusk ? 0.65 : 0).lerp(DUST, night ? storm * 0.3 : storm * 0.8);
+  const wnow = (wx && wx.now) || {};
+  if (wnow.sunset && !storm) target_sky.lerp(SUNSET_SKY, 0.6);           // Mars sunsets are blue
+  if (wnow.fog) target_sky.lerp(FOG_WHITE, 0.55);
+  else if (wnow.sky === "clouds" && !night) target_sky.lerp(FOG_WHITE, 0.2);
   scene.background.lerp(target_sky, dt); scene.fog.color.copy(scene.background);
-  scene.fog.far += ((160 - storm * 130) - scene.fog.far) * dt; scene.fog.near = Math.min(40, scene.fog.far * 0.25);
+  const fogFar = Math.min(160 - storm * 130, wnow.fog ? 32 : wnow.flurry ? 70 : wnow.sky === "hazy" ? 120 : 160);
+  scene.fog.far += (fogFar - scene.fog.far) * dt; scene.fog.near = Math.min(40, scene.fog.far * 0.25);
   const k = night ? 0 : 1;
   sun.intensity += (1.4 * k * (1 - storm * 0.75) + 0.05 - sun.intensity) * dt;
   hemi.intensity += ((night ? 0.25 : 0.9) - hemi.intensity) * dt;
@@ -1132,6 +1382,7 @@ function frame() {
 
   pipFrame(t, dt);
   onFrame(t, dt);
+  lifeFrame(t, dt, a, moving);
   if (onKey === "bulbs" && a === "tinker" && !moving) bulb.material.color.set(["#f2c94c", "#e0455a", "#6fa8ff", "#7fe08a"][Math.floor(t * 3) % 4]);
   if ((miniTick++ % 4) === 0) drawMini();
   showLabel();

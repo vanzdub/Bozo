@@ -37,7 +37,8 @@ function safeLink(src) {
 // ---------------------------------------------------------------- state
 const ACTION_WORDS = { recharge: "recharging", sleep: "sleeping", sort_racks: "sorting racks", draw: "drawing",
   research: "researching", ponder: "pondering", wander: "wandering the dunes", watch_sky: "watching the sky", tinker: "tinkering",
-  browse: "browsing Wikipedia", cafe: "getting a coffee" };
+  browse: "browsing Wikipedia", cafe: "getting a coffee", garden: "gardening", visit: "visiting Nimbus",
+  repair_shop: "at the Fix-It Booth" };
 const NEED_WORDS = { battery: "battery", curiosity: "curiosity", confusion: "confusion", loneliness: "loneliness" };
 
 async function loadState() {
@@ -65,6 +66,12 @@ async function loadState() {
   const cf = state.cafe || {};
   $("coins").textContent = "Tim Bolts card: " + (cf.coins || 0) + " coin" + (cf.coins === 1 ? "" : "s") +
     (state.action === "cafe" && cf.order && cf.order.length ? " · having " + cf.order.join(" and ") : "");
+  const wx = state.weather || {};
+  $("weather").textContent = wx.words ? "weather: " + wx.words : "";
+  $("weather").hidden = !wx.words;
+  $("season").textContent = wx.season ? wx.season_part + " " + wx.season + " on Mars" : "";
+  $("season").hidden = !wx.season;
+  if (wx.season_text) $("season").title = "It's " + wx.season_text + ". Real Mars seasons: each one lasts five to seven months.";
   $("storm").hidden = !mr.storm;
   $("storm").textContent = mr.storm ? mr.storm + " dust storm" : "";
   $("glitch").hidden = !bd.glitch;
@@ -88,6 +95,7 @@ async function loadState() {
   $("ask").hidden = !state.question;
   $("ask-text").textContent = state.question || "";
   showPip(state.pet);
+  showLife(state);
   showOn(state.whats_on);
   entranceState(state);
   window.dispatchEvent(new CustomEvent("bozo-state", { detail: state }));
@@ -119,6 +127,34 @@ function showPip(p) {
   const ul = $("pip-log"); ul.textContent = "";
   if (!(p.log || []).length) ul.appendChild(el("li", "who", "nothing yet. Pip writes after its first night."));
   (p.log || []).forEach((l) => { const li = el("li", "bozo", l.text); ul.appendChild(li); });
+}
+
+// ---------------------------------------------------------------- his days: weather, dreams, garden, parts, Nimbus, little ways
+function lifeRow(id, text) { $(id).hidden = !text; if (text) $(id).querySelector("span").textContent = text; }
+function showLife(st) {
+  const wx = st.weather || {}, q = st.quirk || {}, nb = st.neighbour, g = st.garden, bd = st.body || {};
+  lifeRow("life-quirk", q.now_text ? "he " + q.now_text : "");
+  lifeRow("life-dream", st.dream ? st.dream.replace(/^I had a dream last night\. /, "") : "");
+  $("life-weather").textContent = (wx.words || "") + (wx.frostbot ? " · there's a frostbot by the door" : "");
+  $("life-forecast").textContent = wx.tomorrow ? (nb ? nb.name + " says " : "") + wx.tomorrow : "";
+  lifeRow("life-nb", nb ? nb.name + " from the weather station over the ridge · " + nb.friendship + " · " +
+    (nb.over ? "she's here visiting!" : nb.host ? "he's over at her station" : nb.doing) + (nb.sore ? " · they had a little argument" : "") : "");
+  const ul = $("garden-pots"); ul.textContent = "";
+  $("garden-skill").textContent = g ? "· he's " + g.skill + " · " + g.picked + " picked · " + g.seeds + " seeds" : "";
+  ((g && g.pots) || []).forEach((p) => {
+    const li = el("li", p.wilting ? "wilting" : p.thirsty ? "thirsty" : "");
+    li.appendChild(el("div", null, p.kind ? p.name : "empty pot"));
+    li.appendChild(el("small", null, p.kind ? p.stage + (p.wilting ? ", wilting!" : p.thirsty ? ", thirsty" : "") + " · day " + (p.days + 1) : "waiting for a seed"));
+    if (p.kind) { const bar = el("div", "grow"), fill = el("span"); fill.style.width = Math.max(3, p.growth) + "%"; bar.appendChild(fill); li.appendChild(bar); }
+    ul.appendChild(li);
+  });
+  const parts = $("parts"); parts.textContent = "";
+  (bd.by_part || []).forEach((p) => { const li = el("li", "l" + p.level); li.appendChild(el("span", null, p.name.replace("his ", "")));
+    li.appendChild(el("span", null, p.words)); parts.appendChild(li); });
+  const ways = (q.mine || []).slice();
+  if (q.favourite) ways.push("favourite spot: " + q.favourite);
+  if (q.routine) ways.push(q.routine);
+  lifeRow("life-ways", ways.join(" · "));
 }
 
 // ---------------------------------------------------------------- what's on
@@ -155,7 +191,9 @@ async function loadOn() {
 const ACTION_INTRO = { recharge: "sitting at his solar panel", sleep: "asleep on his charging dock", sort_racks: "sorting his racks",
   draw: "drawing at his easel", research: "reading at his old terminal", ponder: "thinking among his racks",
   wander: "out wandering the dunes", watch_sky: "looking up at the sky for Earth", tinker: "tinkering at his bench",
-  browse: "reading Wikipedia on his own computer", cafe: "getting a coffee at the Tim Bolts kiosk" };
+  browse: "reading Wikipedia on his own computer", cafe: "getting a coffee at the Tim Bolts kiosk",
+  garden: "looking after his plants in the greenhouse", visit: "over the ridge visiting his neighbour Nimbus",
+  repair_shop: "getting a service at Sprocket's Fix-It Booth" };
 const entrance = (() => {
   let seen = false;
   try { seen = sessionStorage.getItem("bozo_entered") === "1"; } catch (e) { /* private mode */ }
