@@ -253,6 +253,13 @@ BROWSE_PAGES_PER_DAY = 40  # his own cap (lookups also count toward LOOKUPS_PER_
 BROWSE_MIN_BATTERY = 15    # below this he won't sit at the computer
 BROWSE_CACHE_DAYS = 30
 BROWSE_REMIND_FX = {"confusion": -2}   # reading about something he was taught helps it make sense
+# His research rack (robot/sketches.py, added 2026-12-04 at the owner's request): after a reading
+# session he picks the page he liked best and later draws it at his easel for his own rack.
+SKETCH_QUEUE = 3           # pages he means to draw, at most (older wishes drop off)
+SKETCH_CHANCE = 0.5        # not every session has a page he wants to draw
+SKETCH_DRAW_PULL = 0.05    # a page waiting to be drawn makes his easel a little more tempting
+SKETCHES_KEEP = 120        # drawings kept in his folder; the rack shows the newest RESEARCH_RACK_SLOTS
+RESEARCH_RACK_SLOTS = 12
 STARTER_TOPICS = ["Mars", "Earth", "robot", "circus", "juggling", "song", "joke", "Sun", "Moon", "dust storm",
                   "solar panel", "radio", "theatre", "music box", "Olympus Mons", "rover", "clown", "puppet"]
 

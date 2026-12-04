@@ -93,6 +93,7 @@ async function loadState() {
   window.dispatchEvent(new CustomEvent("bozo-state", { detail: state }));
   showWork(state.work || {});
   showComputer(state.computer);
+  watchSketching(state);
 }
 
 // ---------------------------------------------------------------- Pip, his scrap drone
@@ -372,7 +373,8 @@ function rackCard(m, list) {
   const t = el("div", "t", m.text);
   t.appendChild(badge(m.verdict, m.badge));
   d.appendChild(t);
-  const by = el("div", "by", (m.kind === "dream" ? "dreamed " : "taught by " + m.by + " · ") + ago(m.at));
+  const by = el("div", "by", (m.kind === "dream" ? "dreamed " : m.kind === "research" ? "drew it from his own reading · "
+    : "taught by " + m.by + " · ") + ago(m.at));
   if (m.core) by.appendChild(el("span", "core", " · core memory"));
   if (m.taught > 1) by.appendChild(document.createTextNode(" · taught " + m.taught + "×"));
   d.appendChild(by);
@@ -547,10 +549,30 @@ $("ask-answer").addEventListener("click", () => {
   box.setSelectionRange(box.value.length, box.value.length);
 });
 
+// his research rack: drawings of pages he read on his own computer (robot/sketches.py)
+const researchList = [];
+let researchKey = "", lastSketching = "";
+async function loadResearch() {
+  let rows;
+  try { rows = await (await fetch("/api/research_rack")).json(); } catch (e) { return; }
+  const key = rows.map((m) => m.id).join(",");
+  if (key === researchKey) return;
+  researchKey = key;
+  researchList.length = 0;
+  const box = $("research-rack"); box.textContent = "";
+  rows.forEach((m) => { researchList.push(m); box.appendChild(rackCard(m, researchList)); });
+  if (!rows.length) box.appendChild(el("p", "hint", "nothing on it yet. after his next reading session he may draw his favourite page."));
+}
+function watchSketching(st) {
+  const now = (st && st.sketching) || "";
+  if (now !== lastSketching) { lastSketching = now; loadResearch(); }   // he started or finished one
+}
+
 new IntersectionObserver((ents) => { if (ents.some((x) => x.isIntersecting)) loadRacks(); })
   .observe($("rack-sentinel"));
 
-loadState(); loadWall(false); loadDiary(false); loadOn(); loadYou(); loadLetters(false);
+loadState(); loadWall(false); loadDiary(false); loadOn(); loadYou(); loadLetters(false); loadResearch();
+setInterval(loadResearch, 300000);
 setInterval(loadOn, 300000);
 setInterval(() => loadLetters(false), 900000);
 setInterval(() => loadDiary(false), 300000);

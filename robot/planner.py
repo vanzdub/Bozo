@@ -79,6 +79,8 @@ def rule_why(robot, pick, now, info):
         return "he earned some coins with his research, so he treats himself"
     if pick in ("research", "browse") and s.get("coins", 0) < config.COFFEE_PRICE and cu < 45:
         return "he is saving up coins for a coffee at Tim Bolts"
+    if pick == "draw" and s.get("sketch_next"):
+        return "he wants to draw %s, something he read about himself" % s["sketch_next"][0]["title"]
     if pick == "draw":
         return "he wants to draw something he remembers"
     if pick == "ponder":

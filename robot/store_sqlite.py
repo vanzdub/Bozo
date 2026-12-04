@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS readings (id INTEGER PRIMARY KEY AUTOINCREMENT, ts RE
   title TEXT, description TEXT, extract TEXT, url TEXT, came_from TEXT, why TEXT, links TEXT, drawing TEXT,
   reminded INTEGER);
 CREATE INDEX IF NOT EXISTS read_title ON readings(title);
+CREATE TABLE IF NOT EXISTS sketches (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, reading_id INTEGER,
+  session INTEGER, title TEXT, description TEXT, text TEXT, url TEXT, why TEXT, came_from TEXT, drawing TEXT);
 CREATE TABLE IF NOT EXISTS visits (hash TEXT, day TEXT, PRIMARY KEY (hash, day));
 CREATE TABLE IF NOT EXISTS letters (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, sol INTEGER, week INTEGER,
   text TEXT, by_ai INTEGER DEFAULT 0);
@@ -172,6 +174,22 @@ class Store:
 
     def prune_readings(self, keep=500):
         self.x("DELETE FROM readings WHERE id < (SELECT MAX(id) FROM readings) - ?", (keep,))
+
+    # ------------------------------------------------------------ his research rack (robot/sketches.py)
+    def add_sketch(self, **r):
+        if "drawing" in r and not isinstance(r["drawing"], str):
+            r["drawing"] = json.dumps(r["drawing"])
+        return self.x("INSERT INTO sketches (%s) VALUES (%s)" % (",".join(r), ",".join("?" * len(r))),
+                      tuple(r.values()))
+
+    def sketches(self, where="1=1", args=(), limit=20):
+        return self.q("SELECT * FROM sketches WHERE %s ORDER BY id DESC LIMIT ?" % where, tuple(args) + (limit,))
+
+    def count_sketches(self, where="1=1", args=()):
+        return self.one("SELECT COUNT(*) AS n FROM sketches WHERE %s" % where, args)["n"]
+
+    def prune_sketches(self, keep):
+        self.x("DELETE FROM sketches WHERE id <= (SELECT MAX(id) FROM sketches) - ?", (keep,))
 
     # ------------------------------------------------------------ memories
     def add_memory(self, m):
