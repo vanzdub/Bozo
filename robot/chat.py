@@ -19,7 +19,7 @@ import re
 import time
 from collections import defaultdict, deque
 
-from . import body, config, faces, mars, promises, safety
+from . import body, config, dreams, faces, garden, mars, neighbour, promises, safety, weather
 from .classify import classify
 from .engine import day_key
 from .textutil import content_words, normalize
@@ -34,6 +34,12 @@ please what how why who when where so well ok okay lol haha yes yeah no nope may
 
 # (pattern, kind) checked in order on the lower-cased message
 TALK = [
+    (r"\b(what|did|have) (did )?(you|u) (dream|dreamt|dreamed)\b|\byour dreams?\b|\bany dreams?\b|\bdreams? last night\b",
+     "dream"),
+    (r"\b(weather|forecast|season|frost|snow\w*|rain\w*|cold out|sunset|fog)\b", "weather"),
+    (r"\b(garden|greenhouse|plants?|seeds?|flowers?)\b", "garden"),
+    (r"\b(neighbou?r|nimbus)\b", "neighbour"),
+    (r"\b(rust\w*|squeak\w*|repairs?|fix-it|oil)\b", "body"),
     (r"\b(are you|r u) (alive|conscious|real|sentient|a person|human)\b|\bdo you (feel|think|dream)\b", "honest"),
     (r"\bhow are (you|u)\b|\bhow do you feel\b|\bhow('?s| is) it going\b|\byou ok\b", "how"),
     (r"\bwho am i\b|\bdo you (know|remember) (me|who i am)\b|\bremember me\b", "me"),
@@ -100,6 +106,18 @@ LINES = {
     "promise_again": ["I haven't forgotten! I still have to look up {topic} for you.",
                       "{topic} is on my list for you. I'll get to it when I sit at my computer."],
     "promise_full": ["I'd love to look up {topic}, but I've promised too many things already. ask me again soon?"],
+    "dream": ["{dream}", "oh! yes. {dream}", "{dream} I don't know what it means. do you?"],
+    "dream_none": ["not last night. or I forgot it. robots forget dreams too, I think.",
+                   "I don't remember one. I'll tell you if I have a good one tonight."],
+    "weather": ["right now it's {weather}. it's {season} here, and it lasts for months. it never rains on Mars, you know.",
+                "{weather}. {neighbour_says}", "it's {season} on my part of Mars. today: {weather}."],
+    "garden": ["my greenhouse has {pots}. I'm {skill}. come back in a week and they'll be bigger!",
+               "I'm growing things! {pots}. I talk to them. they don't talk back. yet."],
+    "garden_none": ["I want to grow something, but I haven't started yet."],
+    "neighbour": ["{n} lives at the old weather station over the ridge. we're {friend}. she's always right about the weather. mostly.",
+                  "{n}? we're {friend}. we argue sometimes, then we make up. that's what neighbours do, I think."],
+    "neighbour_none": ["I don't have a neighbour. well, I haven't met one. is someone out there?"],
+    "body": ["my body is {condition}. {parts_line}", "{parts_line} I fix what I can at my bench."],
     "learning": ["ooh, that sounds worth remembering.", "wait, I should write that down!",
                  "that's a fact! let me check it."],
 }
@@ -215,6 +233,33 @@ class Chat:
             if q and self.r.rng.random() < 0.4:
                 line += " oh, and I've been wondering: " + q["text"]
             return line[:MAX_REPLY]
+        s = self.r.s
+        if kind == "dream":
+            d = dreams.last_text(s, now)
+            return self._fill("dream", now, dream=d) if d else self._fill("dream_none", now)
+        if kind == "weather":
+            v = weather.now_view(now)
+            nb = neighbour.public(s, now)
+            says = ("%s says tomorrow will be %s." % (nb["name"], weather.forecast_words(weather.forecast(day_key(now + 86400))))
+                    if nb else "I wonder what tomorrow will be like.")
+            return self._fill("weather", now, weather=weather.words(v), season=v["part"] + " " + v["season"],
+                              neighbour_says=says)
+        if kind == "garden":
+            g = garden.public(s, now)
+            ps = [p for p in (g or {}).get("pots") or [] if p["kind"]]
+            if not ps:
+                return self._fill("garden_none", now)
+            pots = _list(["a %s that is %s" % (p["name"], p["stage"]) for p in ps[:3]])
+            return self._fill("garden", now, pots=pots, skill=g["skill"])
+        if kind == "neighbour":
+            nb = neighbour.public(s, now)
+            if not nb:
+                return self._fill("neighbour_none", now)
+            return self._fill("neighbour", now, n=nb["name"], friend=nb["friendship"])
+        if kind == "body":
+            c = body.complaints(s.get("parts_wear") or {}, 2)
+            line = ("right now " + _list(c).replace("his ", "my ") + ".") if c else "all my parts are working, more or less."
+            return self._fill("body", now, parts_line=line)
         if kind == "know":
             topics = self._topics(3)
             if not topics:

@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import beliefs, belongings, body, cafe, character, computer, config, diary, drawing, fuel, habits, letter, mars, moods, pet, planner, promises, questions, salvage, sketches, voice, wants, whatson
+from . import beliefs, belongings, body, cafe, character, computer, config, diary, drawing, dreams, fixit, fuel, garden, habits, letter, mars, moods, neighbour, pet, planner, promises, questions, quirks, salvage, sketches, voice, wants, weather, whatson
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -38,8 +38,10 @@ def is_night(now):
 
 
 def is_daylight(now):
+    """His solar panel works: a little longer in summer, shorter in winter (weather.py)."""
     h = hour(now)
-    return config.DAYLIGHT[0] <= h < config.DAYLIGHT[1]
+    a, b = weather.daylight(now)
+    return a <= h < b
 
 
 def night_key(now):
@@ -88,6 +90,7 @@ def new_state(now):
         "beliefs": beliefs.fresh(), "storm_starts": [],
         "pet": pet.fresh(now), "promises": [], "character": [], "char_days": {},
         "coins": 0, "cafe_day": None,
+        "parts_wear": body.fresh_parts(15.0), "neighbour": neighbour.fresh(now),
     }
 
 
@@ -100,9 +103,13 @@ class Robot:
         self.catching_up = False
         self.s = store.get("state") or new_state(now)
         old = bool(self.s.get("born_at")) and "pet" not in self.s
+        had_parts = "parts_wear" in self.s
         for k, v in new_state(now).items():   # add fields from newer versions
             if k != "pet":
                 self.s.setdefault(k, v)
+        if not had_parts:     # older robots: every part starts as worn as he was overall
+            self.s["parts_wear"] = body.fresh_parts(self.s.get("wear", 15.0))
+        garden.ensure(self, now)
         if old or not self.s.get("pet"):
             self.s.pop("pet", None)
             pet.ensure(self, now)
@@ -201,14 +208,21 @@ class Robot:
                 + (config.PROMISE_BROWSE_PULL if promises.next_topic(s) else 0) + cafe.saving_pull(s))
             if b >= config.BROWSE_MIN_BATTERY else -9,
             "ponder": (0.15 + co / 100 * 0.5) if have_mem else -9,
-            "wander": 0.15 + cu / 100 * 0.6,
+            "wander": 0.18 + cu / 100 * 0.6,
             "watch_sky": 0.1 + lo / 100 * 0.9 + (0.15 if night else 0),
             "tinker": 0.2 + (0.2 if 30 < b < 70 else 0)
                       + (s["wear"] / 100 * 0.8 if s["parts"] > 0 and s["wear"] > config.REPAIR_FROM else 0),
             # a coffee run to Tim Bolts, paid for with coins earned by research (robot/cafe.py)
             "cafe": cafe.score(s, now),
+            # his greenhouse (robot/garden.py), his neighbour (robot/neighbour.py), the repair booth (robot/fixit.py)
+            "garden": garden.score(s, now, day, self.storm_strength(now)),
+            "visit": neighbour.score(s, now, night, self.storm_strength(now)),
+            "repair_shop": fixit.score(s, now),
         }
-        if s["parts"] == 0 and s["wear"] > 45:
+        if s["parts"] == 0 and body.squeaky_joint(s.get("parts_wear") or {}):
+            scores["tinker"] += 0.04   # a squeaky joint he could oil at his bench
+        pw_ = s.get("parts_wear") or {}
+        if s["parts"] == 0 and (s["wear"] > 45 or (pw_ and max(pw_.values()) > 55)):
             scores["wander"] += 0.25   # go and look for spare parts
         if b < 10:  # nearly empty: only charge or rest
             for k in scores:
@@ -224,10 +238,20 @@ class Robot:
             if scores.get(a, -9) > -1:
                 scores[a] += bonus
                 on = a
+        sky = weather.adjust(scores, now, s)           # fog keeps him in, frost tempts him out, sunsets pull
+        fav = routine = None
+        for a, bonus in quirks.pull(s, now, s["action"]).items():   # his favourite spot, his morning routine
+            if scores.get(a, -9) > -1:
+                scores[a] += bonus
+                if a == (s.get("routine") or {}).get("action") and quirks.first_choice(s, now, s["action"]):
+                    routine = a
+                else:
+                    fav = a
         scores[s["action"]] -= 0.35 * (s["streak"] + 1)         # repetition bores him
         if night and s["action"] == "sleep" and b > 15:
             scores["sleep"] += 0.35 * (s["streak"] + 1)        # but sleep runs through the night
-        return scores, {"night": night, "inbox": inbox, "queue": queue, "habit": habit, "whatson": on}
+        return scores, {"night": night, "inbox": inbox, "queue": queue, "habit": habit, "whatson": on,
+                        "weather": sky, "fav": fav, "routine": routine}
 
     def choose(self, now):
         s = self.s
@@ -246,6 +270,7 @@ class Robot:
             pick = max(scores, key=lambda a: scores[a])
             why, by = planner.rule_why(self, pick, now, info), "rules"
         s["streak"] = s["streak"] + 1 if pick == s["action"] else 0
+        prev = s["action"]
         if s["action"] == "browse":
             computer.end_session(self, now)
         s["action"] = pick
@@ -263,6 +288,13 @@ class Robot:
             sketches.start(self, now)
         if pick == "cafe":
             cafe.visit(self, now)
+        if pick == "visit":
+            neighbour.visit_start(self, now)
+        if pick == "repair_shop":
+            fixit.visit(self, now)
+        if prev == "sleep" and pick != "sleep" and not is_night(now):
+            quirks.observe_wake(self, now, prev, pick)
+            dreams.morning(self, now)        # good morning: he tells last night's dream
         s["action_counts"][pick] = s["action_counts"].get(pick, 0) + 1
         if pick in ("ponder", "watch_sky", "wander", "research", "browse"):
             self.maybe_ask(now)
@@ -282,6 +314,12 @@ class Robot:
         line = voice.thought(self, action, now, self.s.get("topic"))
         if self.storm_strength(now) and self.rng.random() < 0.4:
             line = self.rng.choice(mars.STORM_THOUGHTS)
+        elif action != "sleep" and self.rng.random() < 0.15:
+            v = weather.now_view(now)
+            if v["key"] in weather.THOUGHTS and v["key"] != "clear":
+                line = self.rng.choice(weather.THOUGHTS[v["key"]])
+            elif weather.coldness(now, v) > 0.5:
+                line = self.rng.choice(weather.THOUGHTS["cold"])
         static = fuel.world_effects(self.s["stocks"])["static"]
         if self.s["battery"] < 15 and self.rng.random() < static:
             line = line.replace(" ", " ..", 1) + " *bzzt*"
@@ -351,6 +389,13 @@ class Robot:
         if s["action"] == "recharge" and not is_daylight(t):
             fx = {}
         storm = self.storm_strength(t)
+        wv = weather.now_view(t)
+        if s["action"] == "recharge" and fx:
+            fx = dict(fx)
+            fx["battery"] = fx.get("battery", 0) * weather.solar(t, wv)    # grey or foggy: a little less sun
+        if s["action"] == "watch_sky" and wv["sunset"] and not storm:
+            fx = dict(fx)
+            fx["loneliness"] = fx.get("loneliness", 0) * config.SUNSET_SKY     # he loves a blue sunset
         if storm and s["action"] in ("recharge", "watch_sky"):
             fx = dict(fx)
             if s["action"] == "recharge":
@@ -361,12 +406,21 @@ class Robot:
         for k, v in fx.items():
             s[k] += v * minutes
         s["battery"] -= s["wear"] / 100 * config.WEAR_BATTERY_COST * minutes
-        s["wear"] = clamp(s["wear"] + body.wear_rate(s["action"], fuel.level(s["stocks"].get("repairs", 0)),
-                                                     self.storm_strength(t)) * belongings.wear_factor(s) * minutes)
+        pw = s.setdefault("parts_wear", body.fresh_parts(s["wear"]))     # each part wears on its own
+        rates = body.part_rates(s["action"], fuel.level(s["stocks"].get("repairs", 0)), storm, wv["frost"])
+        wf = belongings.wear_factor(s)
+        for k, r in rates.items():
+            pw[k] = clamp(pw.get(k, s["wear"]) + r * wf * minutes)
+        s["wear"] = body.overall(pw)
+        weather.step(self, t, minutes)
         for k in config.NEEDS:
             s[k] = clamp(s[k])
         self._maybe_glitch(t, minutes)
         pet.step(self, t, minutes, is_night(t), is_daylight(t), self.storm_strength(t))
+        garden.step(self, t, minutes, is_daylight(t), self.storm_strength(t), wv["season"])
+        neighbour.step(self, t, minutes, is_night(t), is_daylight(t), self.storm_strength(t))
+        quirks.step(self, t, minutes)
+        quirks.observe_place(self, t, minutes)
         habits.observe(s, t, s["action"], minutes, hour(t))
         character.observe(s, t, s["action"], minutes)
         whatson.step(self, t)
@@ -379,6 +433,8 @@ class Robot:
             self.choose(t)
         if is_night(t) and s["last_night"] != night_key(t):
             self.nightly(t)
+        elif s["action"] != "sleep" and not is_night(t):
+            dreams.morning(self, t)          # awake after a night with a dream: he tells it (once)
 
     def storm_strength(self, t):
         st = self.s.get("storm")
@@ -391,7 +447,7 @@ class Robot:
             s["storm"] = None
             self.store.event(t, "storm", "the %s dust storm is over. the sun is back!" % st["kind"])
         elif not st:
-            new = mars.maybe_storm(self.rng, minutes)
+            new = mars.maybe_storm(self.rng, minutes, config.STORM_SEASON.get(weather.season_at(t)["name"], 1.0))
             if new:
                 kind, strength, dur = new
                 s["storm"] = {"kind": kind, "strength": round(strength, 2), "since": t, "until": t + dur * 60}
@@ -437,15 +493,27 @@ class Robot:
     def _finish(self, t):
         a = self.s["action"]
         s = self.s
+        if a == "wander":
+            weather.build_frostbot(self, t)      # only on a frosty morning, once a day
+        pw = s.setdefault("parts_wear", body.fresh_parts(s["wear"]))
         if a == "wander" and s["parts"] < config.MAX_PARTS and self.rng.random() < config.PART_FIND_CHANCE:
             s["parts"] += 1
             self.store.event(t, "part", "found a %s in the sand. spare parts: %d" % (
                 self.rng.choice(body.PARTS), s["parts"]))
         elif a == "tinker" and s["parts"] > 0 and s["wear"] > config.REPAIR_FROM:
             s["parts"] -= 1
-            s["wear"] = clamp(s["wear"] - config.REPAIR_FIX)
+            k = body.worst(pw)
+            body.fix(pw, k, config.REPAIR_FIX_PART, config.REPAIR_FIX_ALL)
+            s["wear"] = body.overall(pw)
             s["repairs_done"] = s.get("repairs_done", 0) + 1
-            self.store.event(t, "repair", "fixed %s with a spare part" % self.rng.choice(body.FIXES))
+            self.store.event(t, "repair", "fixed %s with a spare part" % body.BODY_PARTS[k][0].replace("his ", "my "))
+        elif a == "tinker" and body.squeaky_joint(pw):
+            k = body.squeaky_joint(pw)
+            body.fix(pw, k, config.OIL_FIX)
+            s["wear"] = body.overall(pw)
+            s["oilings"] = s.get("oilings", 0) + 1
+            self.store.event(t, "repair", "oiled %s. %s" % (body.BODY_PARTS[k][0].replace("his ", "my "),
+                                                            "less squeaky now." if k == "treads" else "it moves better now."))
         if a == "watch_sky":
             self._call_earth(t)
         salvage.find(self, a, t)
@@ -467,6 +535,10 @@ class Robot:
             sketches.finish(self, t)
         elif a == "draw" and self.s.get("topic"):
             self.store.event(t, "draw", "doodled %s again" % self.s["topic"])
+        elif a == "garden":
+            garden.finish(self, t)
+        elif a == "repair_shop":
+            fixit.finish(self, t)
 
     # ------------------------------------------------------------ memory work
     def recall_one(self, t):
@@ -510,13 +582,12 @@ class Robot:
         return lost
 
     def dream(self, t):
-        rows = self.store.memories("forgotten_at IS NULL AND hidden=0 AND racked_at IS NOT NULL "
-                                   "AND kind NOT IN ('dream','puzzle') AND superseded_by IS NULL",
-                                   order="RANDOM()", limit=2)
+        """Tonight's dream, from today's memories when he can (robot/dreams.py). He tells it in the morning."""
+        rows, from_today = dreams.day_memories(self, t)
         if len(rows) < 2:
             return None
         a, b = rows
-        text = "a dream where %s and %s were the same thing" % (a["topic"], b["topic"])
+        text, pattern = dreams.compose(self, t, a["topic"], b["topic"], self.mood(t))
         mid = self.store.add_memory({
             "kind": "dream", "verdict": "dream", "text": text, "topic": "dream",
             "normalized": "", "fingerprint": "", "confidence": 0, "base_strength": 1.0,
@@ -527,6 +598,7 @@ class Robot:
         })
         spec = drawing.dream(mid, a.get("drawing") or {}, b.get("drawing") or {}, self.skill())
         self.store.update_memory(mid, drawing=spec)
+        dreams.remember(self, t, mid, text, pattern, from_today)
         self.reinforce(a, t, taught=False)
         self.reinforce(b, t, taught=False)
         return mid
@@ -550,6 +622,7 @@ class Robot:
             self.store.event(t, "habit", "I noticed something about myself: I " + line + ".")
         for line in dropped:
             self.store.event(t, "habit", "I don't really " + line.replace("usually ", "", 1) + " any more.")
+        quirks.review(self, t)
         wants.review(self, t)
         beliefs.review(self, t)
         promises.review(self, t)

@@ -55,6 +55,12 @@ ACTIONS = {
     "browse":     {"dur": (15, 40),  "fx": {"curiosity": -0.3, "confusion": -0.02, "loneliness": -0.01, "battery": -0.05}},
     # a coffee run to the Tim Bolts kiosk (robot/cafe.py): warm oil and a chatty speaker
     "cafe":       {"dur": (15, 30),  "fx": {"battery": 0.25, "loneliness": -0.15, "curiosity": -0.02}},
+    # his greenhouse hobby (robot/garden.py): watering, planting, talking to the plants
+    "garden":     {"dur": (15, 35),  "fx": {"curiosity": -0.12, "confusion": -0.1, "loneliness": -0.05, "battery": -0.03}},
+    # rolling over the ridge to visit his neighbour (robot/neighbour.py)
+    "visit":      {"dur": (25, 60),  "fx": {"loneliness": -0.25, "curiosity": -0.08, "battery": -0.06}},
+    # a service at Sprocket's Fix-It Booth (robot/fixit.py), paid with Bolt coins
+    "repair_shop": {"dur": (20, 40), "fx": {"curiosity": -0.05, "loneliness": -0.05, "battery": 0.1}},
 }
 
 # questions he asks visitors (robot/questions.py)
@@ -308,7 +314,7 @@ LETTER_MAX_CHARS = 1400
 CHARACTER_MIN_DAYS = 7     # he doesn't judge himself in his first week
 CHARACTER_WINDOW_DAYS = 14 # evidence from this many days
 CHARACTER_FORGET_NIGHTS = 30   # a line with no evidence for this long is crossed out
-CHARACTER_MAX_LINES = 8
+CHARACTER_MAX_LINES = 10
 
 # ------------------------------------------------------------------ Tim Bolts (robot/cafe.py, added 2026-12-04 at the owner's request)
 # An original parody coffee kiosk at the edge of his base. Research earns coins; coffee runs spend them.
@@ -331,3 +337,94 @@ CAFE_PULL_LONELY = 0.35    # how much loneliness does
 CAFE_CRAVE_HOURS = 20      # no coffee for this long: he starts to crave one ...
 CAFE_CRAVE = 0.12          # ... this much
 CAFE_SAVE_PULL = 0.06      # with an empty card, reading and research pull this much harder
+
+# ------------------------------------------------------------------ More alive, part 3 (added 2026-12-04 at the owner's request)
+# Weather and seasons, dreams told in the morning, a garden, wear and repair by part, a neighbour,
+# little habits. All plain rules, all work with no key; none earns fuel, memories or progress.
+
+# Weather and seasons (robot/weather.py). Real Mars seasons from the solar longitude (Ls); the day's
+# weather comes from a hash of the date and the season, so it is the same for everyone and can't be moved.
+MARS_LATITUDE = float(os.environ.get("BOZO_MARS_LATITUDE", "-40"))   # south of the equator: seasons follow that half
+WEATHER_SEED = "bozo-weather"
+SEASON_DAYLIGHT = {"summer": (6.5, 19.5), "spring": (7, 19), "autumn": (7, 19), "winter": (7.5, 18.5)}
+SKY_SOLAR = {"clear": 1.0, "hazy": 0.9, "clouds": 0.85, "windy": 0.92}   # share of sunlight reaching his panel
+FOG_SOLAR = 0.8            # ... while the morning ice fog lasts
+FOG_UNTIL = 10             # morning fog and frost burn off by this hour ...
+FROST_UNTIL = 12           # ... frost (and his frostbot) sublimate by this one
+COLD_NIGHT_DRAIN = 0.006   # extra battery per minute on the coldest nights (x how cold, 0..1)
+GLOOM_LONELY = 0.008       # extra loneliness per minute on a grey day of ice clouds
+STAY_IN = 0.15             # fog, wind or flurries: outdoor moves score this much lower ...
+STAY_IN_INDOOR = 0.05      # ... and indoor ones this much higher
+FROST_PLAY = 0.25          # frost on the ground: he wants to go out and build a frostbot
+FROSTBOT_FX = {"loneliness": -6, "curiosity": -5}
+SUNSET_MIN = 40            # the sunset lasts this long, at the end of his daylight
+SUNSET_PULL = 0.3          # a clear sunset pulls him to his sky-watching spot ...
+SUNSET_SKY = 1.25          # ... and watching it eases loneliness this much more
+STORM_SEASON = {"spring": 1.6, "summer": 1.6, "autumn": 0.5, "winter": 0.5}   # dust storm odds (south: spring/summer)
+
+# Dreams (robot/dreams.py): made from that day's memories, told the next morning.
+DREAM_DAY_HOURS = 30       # memories made or recalled this recently count as "today's"
+DREAM_TELL_UNTIL = 14      # he tells visitors about last night's dream until this hour
+DREAMS_KEEP = 14           # dreams kept in his dream journal (state)
+
+# His garden (robot/garden.py): a little greenhouse he built from spare panel glass.
+GARDEN_POTS_START = 2      # pots at the start; one more for every GARDEN_POT_SKILL of skill ...
+GARDEN_POT_SKILL = 20
+GARDEN_POTS_MAX = 6        # ... up to this many
+GARDEN_SEEDS_START = 6
+GARDEN_SEEDS_MAX = 20
+GARDEN_WATER_DRY = -0.028  # water per minute (a full pot dries out in about 2.5 days)
+GARDEN_WATERING = 3.0      # water added per minute while he tends them
+GARDEN_THIRSTY = 35        # below this a plant wants water; below GARDEN_WILT it starts to wilt
+GARDEN_WILT = 10
+GARDEN_WILT_RATE = 0.02    # health lost per minute while wilting (about 29 a day)
+GARDEN_RECOVER = 0.01      # health regained per minute when well watered
+GARDEN_SKILL = 0.012       # skill gained per minute of gardening (0..100)
+GARDEN_BLOOM_DAYS = 5      # days in flower before he picks it and saves the seeds
+GARDEN_SEASON = {"summer": 1.2, "spring": 1.0, "autumn": 0.85, "winter": 0.6}   # growth under glass
+GARDEN_STORM_SLOW = 0.5    # growth x (1 - this x storm strength)
+
+# Wear and repair by part (robot/body.py, robot/fixit.py). `wear` stays as his overall condition.
+REPAIR_FIX_PART = 60       # a spare part fixes the worst part this much ...
+REPAIR_FIX_ALL = 12        # ... and, while he has the panels open, every part a little
+OIL_FIX = 10               # oiling a squeaky joint at his bench (no part needed)
+OIL_FROM = 45              # a joint squeaks from this wear on
+FROST_RUST = 0.004         # extra wear on his plates per minute on frosty mornings (frost and metal)
+SHOP_NAME = "Sprocket's Fix-It Booth"
+SHOP_PRICE = 5             # Bolt coins for a service
+SHOP_FIX_PART = 70         # the booth fixes the worst part this much ...
+SHOP_FIX_ALL = 20          # ... and tunes up every part this much
+SHOP_HOURS = (9, 17)
+SHOP_FROM = 42             # he only goes when a part is this worn
+SHOP_PULL = 1.2            # how much a worn part pulls him there (x how worn past SHOP_FROM)
+SHOP_EVERY_DAYS = 3        # at most one service this often
+
+# His neighbour (robot/neighbour.py): an old weather-station robot over the ridge.
+NEIGHBOUR_NAME = "Nimbus"
+NEIGHBOUR_MEET_DAY = 2     # she first rolls over the ridge on about this day
+NEIGHBOUR_VISIT_CHANCE = 0.35   # chance per day she comes to see him (more as they get friendly)
+NEIGHBOUR_VISIT_MIN = (20, 50)
+NEIGHBOUR_COMFORT = -0.12  # his loneliness per minute while she is over
+NEIGHBOUR_ARGUE = 0.2      # chance a visit (either way) turns into an argument (x her grumpiness)
+NEIGHBOUR_ARGUE_FX = {"confusion": 4, "loneliness": -2}
+NEIGHBOUR_FRIEND_VISIT = 2 # friendship (0..100) gained by a visit ...
+NEIGHBOUR_FRIEND_ARGUE = -6   # ... lost in an argument ...
+NEIGHBOUR_FRIEND_MAKEUP = 8   # ... and gained making up afterwards
+NEIGHBOUR_FRIEND_DRIFT = -0.5 # a day without seeing each other
+NEIGHBOUR_HELP_FROM = 45   # she tightens his worst part on a visit if it is this worn ...
+NEIGHBOUR_HELP_FIX = 10    # ... by this much
+VISIT_PULL_LONELY = 0.7    # how much loneliness pulls him over the ridge
+VISIT_PULL_FRIEND = 0.35   # ... and friendship
+VISIT_PER_DAY = 1
+
+# Little habits (robot/quirks.py): mannerisms he picks up on his own, favourite spots and a morning routine.
+QUIRK_CHANCE = 0.02        # chance per minute he does a fitting little thing (x3 once it's his)
+QUIRK_MIN = (1, 3)         # it lasts this long (3D and the thought bubble)
+QUIRK_DAYS = 5             # done on this many days ...
+QUIRK_WINDOW_DAYS = 14     # ... within this many = he has picked it up
+QUIRK_FORGET_DAYS = 21
+FAV_DECAY = 0.9            # each night his happy minutes per place fade by this
+FAV_MIN = 300              # happy minutes before a place can be his favourite
+FAV_PULL = 0.04            # a favourite spot pulls a little
+ROUTINE_DAYS = 5           # the same first thing on this many of the last 7 mornings = a routine
+ROUTINE_PULL = 0.15        # pull toward it at his first choice of the morning

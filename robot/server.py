@@ -14,7 +14,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import beliefs, belongings, body, cafe, character, config, engine, faces, fuel, letter, mars, moods, pet, planner, promises, safety, salvage, sketches, wants, whatson
+from . import beliefs, belongings, body, cafe, character, config, dreams, engine, faces, fixit, fuel, garden, letter, mars, moods, neighbour, pet, planner, promises, quirks, safety, salvage, sketches, wants, weather, whatson
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
 from .chat import Chat
@@ -114,7 +114,11 @@ class App:
                 "question": (s.get("question") or {}).get("text", ""),
                 "mars": self.mars_view(now),
                 "body": {"condition": body.condition(s["wear"]), "parts": s["parts"],
-                         "glitch": r.glitching(now) or ""},
+                         "glitch": r.glitching(now) or "", "worn": body.complaints(s.get("parts_wear") or {}, 2),
+                         "by_part": body.public_parts(s.get("parts_wear") or {})},
+                "weather": weather.public(now, s), "garden": garden.public(s, now),
+                "neighbour": neighbour.public(s, now), "quirk": quirks.public(s, now),
+                "fixit": fixit.public(s, now), "dream": dreams.tell_line(s, now),
                 "events": [{"t": e["ts"], "text": e["text"]} for e in ev],
                 "work": self.work_view(),
                 "why": s.get("why", ""), "chosen_by": s.get("chosen_by", "rules"),
@@ -181,6 +185,10 @@ class App:
                 "asleep": s["action"] == "sleep",
                 "wants": wants.public(s), "belongings": belongings.public(s),
                 "habits": [{"line": h["line"], "since": h["since"]} for h in s.get("habits") or []],
+                "quirks": quirks.public(s, now), "dreams": dreams.public(s), "weather": weather.public(now, s),
+                "garden": garden.public(s, now), "neighbour": neighbour.public(s, now),
+                "body": {"condition": body.condition(s["wear"]), "parts": s["parts"],
+                         "by_part": body.public_parts(s.get("parts_wear") or {})},
                 "who": character.FIXED, "character": character.public(s),
                 "promises": promises.public(s), "pet": pet.public(s),
                 "mood_today": arc, "mood_line": moods.arc_line(arc), "shifts": shifts,
@@ -200,6 +208,9 @@ class App:
         with self.lock:
             lv = faces.level(self.store, who) if not self.store.is_banned(who) else "new"
             news = [promises.report_line(p) for p in promises.told(self.robot, who, now)] if who else []
+            d = dreams.tell_line(self.robot.s, now)     # this morning he tells everyone his dream
+            if d:
+                news.append(d)
             if news:
                 self.robot.save()
             objs, places = salvage.allowed(lv)
