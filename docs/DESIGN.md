@@ -858,3 +858,59 @@ time, mostly from tinker and ponder; need, mood, memory and fuel numbers stay in
   drawings on, teal shelves on brackets, a crossbar with a sign board hung above it (the page draws "MY RESEARCH"),
   a clip lamp, a jar of pencils, pins and a crumpled try on the floor. The block rack is the fallback. Empty spots
   show a blank sheet with a "?" pinned up, so a new rack doesn't look broken.
+
+## 32. Weather and seasons, dreams told in the morning, a garden, wear and repair, a neighbour, little habits (added 2026-12-04 at the owner's request)
+Six ideas to make him feel more alive, all on plain rules, all working with no key. None of it earns fuel, adds lesson
+memories (except the nightly dream, as before), changes verdicts or shows progress. Numbers are in `config.py` under
+"More alive, part 3".
+
+- **Weather and seasons** (`robot/weather.py`). Seasons are real Mars seasons from the solar longitude Ls
+  (`mars.solar_longitude`, Allison & McEwen 2000 as used by Mars24; checked against Ls 0 on 2022-12-26 and 2024-11-12),
+  so each lasts five to seven months. His spot is in the south by default (`BOZO_MARS_LATITUDE`, -40): autumn now
+  (Ls about 31 on 2026-12-04), winter from about June 2027. It never rains on Mars, so his weather is what Mars has:
+  morning ice fog, thin water-ice clouds (commoner around Ls 40-140), frost on cold mornings (gone by noon, straight to
+  air), light ice-crystal flurries on winter nights, windy days, blue sunsets, and the dust storms from section 17, now
+  likelier in southern spring and summer (`STORM_SEASON`, about the same yearly total). Each day's weather is a hash of
+  the date and the season (like "what's on"), so it is the same for everyone and can be forecast. The frequencies and
+  the "about" temperatures are tuned for the story, not measured, and the site doesn't state them as facts. Effects:
+  a little less sun on grey or foggy days, cold nights cost a little battery, grey days are a little lonelier,
+  daylight is half an hour longer in summer and shorter in winter, fog, wind and flurries keep him in, frost tempts him
+  out to build a **frostbot** by the door, and a clear sunset pulls him to his sky spot (watching it eases loneliness
+  more). In 3D: falling ice crystals, pale frosty ground, fog, drifting ice clouds, a blue sky at sunset, the frostbot.
+- **Dreams** (`robot/dreams.py`). The nightly dream (section 3) now mixes two of *that day's* memories (taught, racked
+  or recalled in the last 30 hours; older ones only fill in), uses one of many hand-written patterns, picks up a bit of
+  his day (the weather, Nimbus, Pip, his plants, Tim Bolts, a gift) and his mood. When he wakes he tells it (thought
+  bubble and log), visitors see it on the page until 2 pm ("Bozo has something for you"), chat answers "what did you
+  dream?", the next diary repeats it, and the brain page keeps a dream journal of the last 7.
+- **His garden** (`robot/garden.py`). A small greenhouse of spare panel glass west of the door, an old seed tin from
+  his show trunk. Two pots to start, one more per 20 skill, up to six. Each kind takes its own days to flower (radish 14
+  to cactus 45), faster in summer, slower in winter, at night and in storms. Pots dry out in about 2.5 days; thirsty
+  plants wilt and, after a few more days, die. After 5 days in flower he picks the plant, saves 2-3 seeds and plants
+  again. The `garden` action is scored by thirst, an empty pot, a plant ready to pick and a little curiosity (daylight
+  only, not in a thick storm), and gently eases curiosity, confusion and loneliness.
+- **Wear and repair by part** (`robot/body.py`, `robot/fixit.py`). Treads, right arm, neck joint, eye lens, voice box and
+  body plates wear on their own: treads in the dunes, the arm at the easel, bench and greenhouse, the neck at the sky
+  spot, eye and plates in dust storms, plates on frosty mornings. `wear` (his overall condition, as before) is their
+  average pulled up a little by the worst. A spare part fixes the worst part properly and the rest a little; with no
+  spare part he oils a squeaky joint. **Sprocket's Fix-It Booth**, an original automatic repair booth east of his
+  panel (9:00 to 17:00), services him for 5 Bolt coins when a part is badly worn (at most every 3 days): worst part
+  -70, the rest -20. Worn parts show in 3D (a tilted neck, a flickering eye, juddering treads) and on the page.
+- **His neighbour, Nimbus** (`robot/neighbour.py`). An original character: a tall, precise weather-station robot with a
+  spinning wind cup on her head, at a station over the ridge. They meet on his second day. Friendship (0-100, words
+  only) grows with each visit (more slowly near the top), dips after an argument and grows again when they make up.
+  She comes over now and then by day; he can roll over (`visit`, once a day, scored by loneliness and friendship,
+  never at night or in a thick storm). Visits ease loneliness; sometimes they argue (fixed silly topics, or a bet on
+  tomorrow's weather that the next day settles); she may tighten a worn part; she always gives the forecast (right
+  about four times in five). She never teaches facts or touches memories, fuel or progress.
+- **Little habits** (`robot/quirks.py`). Mannerisms with triggers in his real state: humming while content and busy
+  with his hands, fiddling with his bow tie when muddled, tapping his antenna while thinking, counting rivets when
+  lonely, wiping his eye lens on dusty days, talking to his plants, waving goodnight to Earth. Done on 5 days in 14 they
+  become his (and come more often); 21 days without, he grows out of them. A **favourite spot** (where he spends the most
+  happy minutes, fading nightly; dock, panel and racks don't count) and a **morning routine** (the same first thing on 5
+  of the last 7 mornings) each pull a little. In 3D: music notes, hand-to-bow-tie, tapping the antenna and so on.
+
+Also: the character sheet can say he potters in his greenhouse, is good friends with Nimbus (or argues with her and
+always makes up) and can't resist a frostbot; with more possible lines it now holds 10 and a new line waits for room
+instead of pushing out one that is still true (this stops lines flickering on and off). The diary drops smaller items
+on a busy day so the sign-off always fits. `python3 sim.py --ending-now --keep-db file.db` simulates up to today, to
+look at with `devserver.py`.
