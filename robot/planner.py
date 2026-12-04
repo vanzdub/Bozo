@@ -22,13 +22,13 @@ PLACES = {
     "recharge": "the solar panel", "sleep": "his charging dock", "sort_racks": "the racks",
     "draw": "his easel", "research": "his terminal", "ponder": "the racks", "wander": "the dunes",
     "watch_sky": "his sky-watching spot", "tinker": "his tinker bench",
-    "browse": "his own computer",
+    "browse": "his own computer", "cafe": "the Tim Bolts kiosk",
 }
 VERBS = {
     "recharge": "recharge", "sleep": "sleep", "sort_racks": "sort his racks", "draw": "draw",
     "research": "look things up", "ponder": "think things over", "wander": "wander",
     "watch_sky": "look for Earth", "tinker": "tinker",
-    "browse": "read Wikipedia on his own computer",
+    "browse": "read Wikipedia on his own computer", "cafe": "get a coffee at Tim Bolts",
 }
 
 
@@ -71,6 +71,14 @@ def rule_why(robot, pick, now, info):
         return "he promised a visitor he'd look something up"
     if pick == "browse":
         return "he wants to entertain himself" if cu > 50 else "he feels like reading something fun"
+    if pick == "cafe":
+        if b < 40:
+            return "he earned some coins and fancies a warm double-double for his battery"
+        if lo > 55:
+            return "he feels lonely, and the kiosk's speaker always says hello"
+        return "he earned some coins with his research, so he treats himself"
+    if pick in ("research", "browse") and s.get("coins", 0) < config.COFFEE_PRICE and cu < 45:
+        return "he is saving up coins for a coffee at Tim Bolts"
     if pick == "draw":
         return "he wants to draw something he remembers"
     if pick == "ponder":

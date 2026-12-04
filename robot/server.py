@@ -14,7 +14,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import beliefs, belongings, body, character, config, engine, faces, fuel, letter, mars, moods, pet, planner, promises, safety, salvage, wants, whatson
+from . import beliefs, belongings, body, cafe, character, config, engine, faces, fuel, letter, mars, moods, pet, planner, promises, safety, salvage, wants, whatson
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
 from .chat import Chat
@@ -123,6 +123,7 @@ class App:
                 "belongings": belongings.public(s), "admiring": belongings.admiring(s, now),
                 "computer": self.computer.view(now),
                 "pet": pet.public(s), "whats_on": whatson.public(now),
+                "cafe": cafe.public(s, now),
                 "brain": "rules + AI" if self.llm.enabled else "rules",
                 "honesty": HONESTY % (AI_NOTE if self.llm.enabled else ""),
                 "now": now,

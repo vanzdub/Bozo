@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import beliefs, belongings, body, character, computer, config, diary, drawing, fuel, habits, letter, mars, moods, pet, planner, promises, questions, salvage, voice, wants, whatson
+from . import beliefs, belongings, body, cafe, character, computer, config, diary, drawing, fuel, habits, letter, mars, moods, pet, planner, promises, questions, salvage, voice, wants, whatson
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -87,6 +87,7 @@ def new_state(now):
         "wants": [], "habits": [], "belongings": [],
         "beliefs": beliefs.fresh(), "storm_starts": [],
         "pet": pet.fresh(now), "promises": [], "character": [], "char_days": {},
+        "coins": 0, "cafe_day": None,
     }
 
 
@@ -191,17 +192,19 @@ class Robot:
             "sleep": (1.5 if night else -0.6) + (100 - b) / 100 * (0.5 if night else 0.2) + (0.6 if b < 8 and not day else 0),
             "sort_racks": 0.1 + co / 100 * 0.9 + min(inbox, 10) * 0.05,
             "draw": 0.05 + cu / 100 * 0.35 + (0.1 if have_mem else -0.2),
-            "research": 0.15 + cu / 100 * 0.6 + min(queue, 5) * 0.1,
+            "research": 0.15 + cu / 100 * 0.6 + min(queue, 5) * 0.1 + cafe.saving_pull(s),
             # his own computer, for fun: stronger with an open question or a book he wished for
             "browse": (0.07 + cu / 100 * 0.55 + (0.1 if s.get("question") or any(
                 w.get("key") == "book" and w.get("status") == "open" for w in s.get("wants") or []) else 0)
-                + (config.PROMISE_BROWSE_PULL if promises.next_topic(s) else 0))
+                + (config.PROMISE_BROWSE_PULL if promises.next_topic(s) else 0) + cafe.saving_pull(s))
             if b >= config.BROWSE_MIN_BATTERY else -9,
             "ponder": (0.15 + co / 100 * 0.5) if have_mem else -9,
             "wander": 0.15 + cu / 100 * 0.6,
             "watch_sky": 0.1 + lo / 100 * 0.9 + (0.15 if night else 0),
             "tinker": 0.2 + (0.2 if 30 < b < 70 else 0)
                       + (s["wear"] / 100 * 0.8 if s["parts"] > 0 and s["wear"] > config.REPAIR_FROM else 0),
+            # a coffee run to Tim Bolts, paid for with coins earned by research (robot/cafe.py)
+            "cafe": cafe.score(s, now),
         }
         if s["parts"] == 0 and s["wear"] > 45:
             scores["wander"] += 0.25   # go and look for spare parts
@@ -253,6 +256,8 @@ class Robot:
         s["thought"] = self._thought(pick, now)
         if pick == "browse":
             computer.start_session(self, now)
+        if pick == "cafe":
+            cafe.visit(self, now)
         s["action_counts"][pick] = s["action_counts"].get(pick, 0) + 1
         if pick in ("ponder", "watch_sky", "wander", "research", "browse"):
             self.maybe_ask(now)
@@ -439,6 +444,7 @@ class Robot:
         if a == "watch_sky":
             self._call_earth(t)
         salvage.find(self, a, t)
+        cafe.earn(self, a, t)
         if a == "sort_racks" and s.get("working") and s.get("work"):
             mid = s["work"].pop(0)
             m = self.store.memory(mid)

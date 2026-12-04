@@ -53,6 +53,8 @@ ACTIONS = {
     "tinker":     {"dur": (15, 40),  "fx": {"curiosity": -0.12, "battery": -0.03, "confusion": -0.04}},
     # his own computer: reading Wikipedia for fun, following links (robot/computer.py)
     "browse":     {"dur": (15, 40),  "fx": {"curiosity": -0.3, "confusion": -0.02, "loneliness": -0.01, "battery": -0.05}},
+    # a coffee run to the Tim Bolts kiosk (robot/cafe.py): warm oil and a chatty speaker
+    "cafe":       {"dur": (15, 30),  "fx": {"battery": 0.25, "loneliness": -0.15, "curiosity": -0.02}},
 }
 
 # questions he asks visitors (robot/questions.py)
@@ -300,3 +302,25 @@ CHARACTER_MIN_DAYS = 7     # he doesn't judge himself in his first week
 CHARACTER_WINDOW_DAYS = 14 # evidence from this many days
 CHARACTER_FORGET_NIGHTS = 30   # a line with no evidence for this long is crossed out
 CHARACTER_MAX_LINES = 8
+
+# ------------------------------------------------------------------ Tim Bolts (robot/cafe.py, added 2026-12-04 at the owner's request)
+# An original parody coffee kiosk at the edge of his base. Research earns coins; coffee runs spend them.
+# Coins are pocket money only: never fuel, never progress.
+COINS_RESEARCH = 2         # coins for a finished stint of looking things up at his terminal
+COINS_BROWSE = 1           # coins for a finished reading session on his own computer ...
+COINS_PAGES_MAX = 2        # ... plus one per two pages read, at most this many
+COINS_PER_DAY = 8          # he can earn at most this many coins a day
+COINS_MAX = 30             # his card holds at most this many
+COFFEE_PRICE = 3           # a double-double oil
+SNACK_PRICE = 2            # a box of Bolt Bits
+SNACK_CHANCE = 0.5         # with coins to spare, he gets Bolt Bits too about half the time
+COFFEE_FX = {"battery": 6, "loneliness": -6}     # the first warm sip
+SNACK_FX = {"battery": 3, "loneliness": -3, "curiosity": -2}
+CAFE_HOURS = (7, 21)       # the kiosk's opening hours (his local time)
+CAFE_VISITS_PER_DAY = 2
+CAFE_MIN_BATTERY = 8       # below this he can't roll that far
+CAFE_PULL_BATTERY = 0.5    # how much a low battery pulls him toward a coffee
+CAFE_PULL_LONELY = 0.35    # how much loneliness does
+CAFE_CRAVE_HOURS = 20      # no coffee for this long: he starts to crave one ...
+CAFE_CRAVE = 0.12          # ... this much
+CAFE_SAVE_PULL = 0.06      # with an empty card, reading and research pull this much harder

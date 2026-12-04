@@ -57,6 +57,9 @@ def compose(events, sol, mood, signal_minutes, conjunction, lost=0, dreamed=Fals
         out.append("I glitched %d time%s." % (len(by["glitch"]), "s" if len(by["glitch"]) > 1 else ""))
     if by.get("granted"):
         out.append(by["granted"][-1].split(" (", 1)[0])
+    if by.get("cafe"):
+        out.append("I went to Tim Bolts for a double-double%s." % (
+            " and Bolt Bits" if any("Bolt Bits" in t for t in by["cafe"]) else ""))
     if by.get("found"):
         n = len(by["found"])
         out.append("I found %s people left for me." % ("something" if n == 1 else "%d things" % n))
