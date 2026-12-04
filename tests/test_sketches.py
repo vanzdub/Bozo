@@ -105,6 +105,7 @@ class Rack(unittest.TestCase):
     def test_same_page_is_not_drawn_twice_on_his_rack(self):
         st, r, t = make()
         read_session(r, "sun", pages=1)
+        r.s["sketch_next"] = [{"rid": st.readings("title='Sun'")[0]["id"], "title": "Sun"}]   # he liked the Sun page best
         draw_now(r, T0 + 7200)
         read_session(r, "sun", pages=1, now=T0 + 86400 * 5)     # read the Sun page again days later
         self.assertNotIn("Sun", [x["title"] for x in r.s.get("sketch_next") or []])

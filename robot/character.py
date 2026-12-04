@@ -64,6 +64,9 @@ def stats(robot, t):
         "pip_cleaned": len([e for e in store.events_of("pet", since, 200) if e["text"].startswith("cleaned")]),
         "repairs": len(store.events_of("repair", since, 200)),
         "calls": len(store.events_of("call", since, 400)),
+        "friend": (s.get("neighbour") or {}).get("friend", 0) if (s.get("neighbour") or {}).get("met") else 0,
+        "argued": len([e for e in store.events_of("neighbour", since, 300) if " argued " in e["text"]]),
+        "frostbots": len([e for e in store.events_of("frostbot", since, 100) if not e["text"].startswith("my frostbot is gone")]),
     }
 
 
@@ -92,6 +95,12 @@ TRAITS = [
     ("pip", "pip", "looks after %s" % config.PET_NAME, lambda x: x["pip_cleaned"] >= 3),
     ("fixer", "fix", "patches himself up whenever he finds a spare part", lambda x: x["repairs"] >= 4),
     ("caller", "call", "says hello to Earth almost every day", lambda x: x["calls"] >= 12),
+    ("gardener", "garden", "potters about in his greenhouse", lambda x: x["share"].get("garden", 0) >= 0.03),
+    ("neighbourly", "neighbour", "is good friends with %s over the ridge" % config.NEIGHBOUR_NAME,
+     lambda x: x["friend"] >= 65),
+    ("squabbler", "neighbour", "argues with %s, then always makes up" % config.NEIGHBOUR_NAME,
+     lambda x: x["argued"] >= 3 and x["friend"] < 65),
+    ("frosty", "frost", "can't resist building a frostbot on a frosty morning", lambda x: x["frostbots"] >= 3),
 ]
 
 
@@ -106,15 +115,19 @@ def review(robot, t):
     added, dropped = [], []
     from .mars import sols_between
     sol = sols_between(s.get("born_at", t), t) + 1
+    holds = []
     for key, group, line, test in TRAITS:
         try:
             ok = bool(test(x))
         except ZeroDivisionError:
             ok = False
-        if not ok:
-            continue
+        if ok:
+            holds.append((key, group, line))
+    for key, group, line in holds:      # first refresh every line that still holds tonight ...
         if key in have:
             have[key]["last"], have[key]["last_sol"] = t, sol
+    for key, group, line in holds:      # ... then add new ones
+        if key in have:
             continue
         rival = next((c for c in sheet if c["group"] == group), None)
         if rival:          # the new pattern replaces the old one it contradicts
@@ -122,6 +135,8 @@ def review(robot, t):
             dropped.append(rival["line"])
         if len(sheet) >= config.CHARACTER_MAX_LINES:
             oldest = min(sheet, key=lambda c: c["last"])
+            if oldest["last"] >= t:
+                continue   # every line on the sheet is still true tonight: the new one waits for room
             sheet.remove(oldest)
             dropped.append(oldest["line"])
         c = {"key": key, "group": group, "line": line, "since": t, "sol": sol, "last": t, "last_sol": sol}
@@ -150,6 +165,9 @@ ME = {   # how he says each line himself
     "company": "am used to having visitors most days", "alone": "am used to long quiet days on my own",
     "muddled": "get muddled easily, then sort myself out", "pip": "look after %s" % config.PET_NAME,
     "fixer": "patch myself up whenever I find a spare part", "caller": "say hello to Earth almost every day",
+    "gardener": "potter about in my greenhouse", "neighbourly": "am good friends with %s over the ridge" % config.NEIGHBOUR_NAME,
+    "squabbler": "argue with %s, then always make up" % config.NEIGHBOUR_NAME,
+    "frosty": "can't resist building a frostbot on a frosty morning",
 }
 
 

@@ -50,10 +50,13 @@ def fake_ai(rng):
     return answer
 
 
-def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
+def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False, ending_now=False):
     rng = random.Random(seed)
     st = Store(db or os.path.join(tempfile.mkdtemp(), "sim.db"))
     t0 = time.mktime((2027, 1, 1, 0, 0, 0, 0, 0, -1))
+    if ending_now:     # finish at about the real time now, so the page shows today's weather and season
+        lt = time.localtime(time.time() - days * 86400)
+        t0 = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
     llm = LLM(st, key="fake", cap=config.LLM_DAILY_CAP, transport=fake_ai(random.Random(seed + 7))) if ai else None
     r = Robot(st, llm=llm, rng=random.Random(seed), now=t0)
     res = FakeResearcher(synthetic(6000))
@@ -70,6 +73,7 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
     pet_lo = {k: 100 for k in ("charge", "dust", "zoom")}; pet_hi = {k: 0 for k in ("charge", "dust", "zoom")}
     pet_doing = collections.Counter()
     coins_hi = [0]
+    parts_hi = {}
     for d in range(days):
         # who visits today (some quiet weeks)
         quiet = (d // 7) % 9 == 8
@@ -127,6 +131,8 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
             for k in config.NEEDS + ("wear",):
                 lo[k] = min(lo.get(k, 100), r.s[k]); hi[k] = max(hi.get(k, 0), r.s[k])
             wears.append(r.s["wear"])
+            for k_, v_ in (r.s.get("parts_wear") or {}).items():
+                parts_hi[k_] = max(parts_hi.get(k_, 0), round(v_))
             coins_hi[0] = max(coins_hi[0], r.s.get("coins", 0))
             p_ = r.s["pet"]
             pet_doing[p_["doing"]] += 1
@@ -181,12 +187,33 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False):
         whatson=[e["text"] for e in st.q("select text from events where type='whatson' and text like '%:%'")])
     mind["cafe"] = dict(earned=s.get("coins_earned", 0), visits=s.get("cafe_visits", 0), coins=s.get("coins", 0),
                         coins_hi=coins_hi[0], snacks=len(st.q("select id from events where type='cafe' and text like '%Bolt Bits%'")))
+    g = s.get("garden") or {}
+    nb = s.get("neighbour") or {}
+    dream_rows = st.q("select text from events where type='dream'")
+    mind["alive"] = dict(
+        weather=collections.Counter(s.get("weather_counts") or {}),
+        seasons=s.get("seasons_seen") or [],
+        frostbots=s.get("frostbots", 0),
+        garden=dict(pots=len(g.get("pots") or []), skill=round(g.get("skill", 0), 1), planted=g.get("planted", 0),
+                    picked=g.get("picked", 0), lost=g.get("lost", 0),
+                    now=[(p_["kind"], round(p_["growth"])) for p_ in g.get("pots") or [] if p_]),
+        neighbour=dict(met=nb.get("met"), friend=round(nb.get("friend", 0)), came=nb.get("visits_in", 0),
+                       went=nb.get("visits_out", 0), argued=nb.get("arguments", 0), made_up=nb.get("made_up", 0),
+                       helped=nb.get("helped", 0)),
+        parts={k: round(v) for k, v in (s.get("parts_wear") or {}).items()}, parts_hi=parts_hi,
+        oilings=s.get("oilings", 0), shop=s.get("shop_visits", 0),
+        quirks=[m["line"] for m in (s.get("quirks") or {}).get("mine") or []],
+        fav=(s.get("fav") or {}).get("spot"), routine=(s.get("routine") or {}).get("action"),
+        quirk_events=[e["text"] for e in st.q("select text from events where type='quirk' order by id")],
+        dreams_told=s.get("dreams_told", 0), dreams=st.count_memories("kind='dream'"),
+        last_dreams=[e["text"] for e in st.q("select text from events where type='dream' order by id desc limit 3")],
+        last_diary=(st.one("select text from diary order by id desc limit 1") or {}).get("text", ""))
     return dict(mind=mind, body=body, acts=acts, moods=moods, lo=lo, hi=hi, monthly=monthly, look=look, hits=hits, miss=miss,
                 fuel_by=fuel_by, lessons=st.count_memories(), rejected=st.q("select name, sum(value) v from counters where name like 'rejected_%' group by name"))
 
 
-def report(days, visitors, scenario, ai=False, db=None, grant=False):
-    out = run(days, visitors, scenario, ai=ai, db=db, grant=grant)
+def report(days, visitors, scenario, ai=False, db=None, grant=False, ending_now=False):
+    out = run(days, visitors, scenario, ai=ai, db=db, grant=grant, ending_now=ending_now)
     tot = sum(out["acts"].values())
     lines = ["Simulation: %d days, ~%d visitors/day, scenario=%s" % (days, visitors, scenario), "", "Action mix:"]
     lines += ["  %-11s %5.1f %%" % (a, 100 * n / tot) for a, n in out["acts"].most_common()]
@@ -241,6 +268,17 @@ def report(days, visitors, scenario, ai=False, db=None, grant=False):
               "Character changes: %d (%d new, %d crossed out)" % (len(x["character_events"]),
                   sum(1 for e in x["character_events"] if "new" in e), sum(1 for e in x["character_events"] if "crossed" in e)),
               "Weekly letters: %d. Last one:" % x["letters"], "  " + x["last_letter"]]
+    al = mi["alive"]
+    lines += ["", "Weather: " + ", ".join("%s %d" % kv for kv in al["weather"].most_common()) + "; %d frostbots" % al["frostbots"],
+              "Seasons that came: " + (", ".join(al["seasons"]) or "no change"),
+              "Garden: %(pots)d pots, skill %(skill)s, planted %(planted)d, picked %(picked)d, lost %(lost)d, growing %(now)s" % al["garden"],
+              "Neighbour: met %(met)s, friendship %(friend)d, she came %(came)d times, he went %(went)d times, "
+              "%(argued)d arguments, made up %(made_up)d, she fixed something %(helped)d times" % al["neighbour"],
+              "Parts now %s, highest %s; %d oilings, %d services at the Fix-It Booth" % (al["parts"], al["parts_hi"], al["oilings"], al["shop"]),
+              "Little habits: %s; favourite spot: %s; morning routine: %s" % ("; ".join(al["quirks"]) or "none", al["fav"], al["routine"]),
+              "  " + " | ".join(al["quirk_events"][-6:]),
+              "Dreams: %d dreamed, %d told in the morning. Last: %s" % (al["dreams"], al["dreams_told"], " | ".join(al["last_dreams"])),
+              "Last diary: " + al["last_diary"]]
     lines += ["Rejected: " + (", ".join("%s %d" % (r["name"][9:], r["v"]) for r in out["rejected"]) or "none")]
     return "\n".join(lines)
 
@@ -253,5 +291,6 @@ if __name__ == "__main__":
     ap.add_argument("--ai", action="store_true", help="let a careless fake model choose actions from the menu")
     ap.add_argument("--grant", action="store_true", help="the owner grants every wish that has waited two days")
     ap.add_argument("--keep-db", default=None, help="save the simulated Bozo to this file (to look at with devserver.py)")
+    ap.add_argument("--ending-now", action="store_true", help="simulate the days up to today (handy with --keep-db)")
     a = ap.parse_args()
-    print(report(a.days, a.visitors, a.scenario, a.ai, a.keep_db, a.grant))
+    print(report(a.days, a.visitors, a.scenario, a.ai, a.keep_db, a.grant, a.ending_now))

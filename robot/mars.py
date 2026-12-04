@@ -94,6 +94,28 @@ def earth_mars(now):
             "conjunction": elong < config.CONJUNCTION_DEG}
 
 
+# ---------------------------------------------------------------- seasons
+MY1_START = -463622400       # 1955-04-11 00:00 UTC: Ls 0 of Mars Year 1 (the Clancy et al. 2000 count)
+MARS_YEAR_DAYS = 686.973
+
+
+def solar_longitude(now):
+    """Ls in degrees (0 = northern spring equinox), from Allison & McEwen (2000) as used by Mars24.
+    Checked: Ls 0 on 2022-12-26 and 2024-11-12 (start of Mars Years 37 and 38)."""
+    dt = now / 86400.0 + 2440587.5 + TT_MINUS_UTC / 86400.0 - 2451545.0
+    m = math.radians((19.3871 + 0.52402073 * dt) % 360)
+    alpha = 270.3871 + 0.524038496 * dt
+    eq = ((10.691 + 3.0e-7 * dt) * math.sin(m) + 0.623 * math.sin(2 * m) + 0.050 * math.sin(3 * m)
+          + 0.005 * math.sin(4 * m) + 0.0005 * math.sin(5 * m))
+    return (alpha + eq) % 360
+
+
+def mars_year(now):
+    ls = solar_longitude(now)
+    years = (now - MY1_START) / 86400.0 / MARS_YEAR_DAYS - ls / 360.0
+    return 1 + int(round(years))
+
+
 # ---------------------------------------------------------------- dust storms
 def solar_factor(storm):
     """How much of the usual sunlight reaches his panel."""
@@ -102,10 +124,10 @@ def solar_factor(storm):
     return max(config.STORM_MIN_SOLAR, 1.0 - storm["strength"])
 
 
-def maybe_storm(rng, minutes):
-    """Start a storm? Returns (kind, strength, duration_minutes) or None."""
+def maybe_storm(rng, minutes, season_mult=1.0):
+    """Start a storm? Returns (kind, strength, duration_minutes) or None. Storms are likelier in dust season."""
     for kind, (every_days, days, strength) in config.STORMS.items():
-        if rng.random() < minutes / (every_days * 1440.0):
+        if rng.random() < minutes * season_mult / (every_days * 1440.0):
             return kind, rng.uniform(*strength), int(rng.uniform(*days) * 1440)
     return None
 

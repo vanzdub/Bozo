@@ -37,7 +37,7 @@ const LOBES = [
   { k: "believe", name: "Believing", cx: 180, cy: 66, rx: 62, ry: 36 },
 ];
 const BUSY = { browse: "wonder", wander: "wonder", research: "wonder", ponder: "remember", sort_racks: "remember",
-  draw: "remember", watch_sky: "feel", tinker: "want", cafe: "feel" };
+  draw: "remember", watch_sky: "feel", tinker: "want", cafe: "feel", visit: "feel", garden: "habit", repair_shop: "want" };
 
 function squiggle(cx, y, half, amp) {
   let d = "M" + (cx - half) + " " + y;
@@ -265,6 +265,22 @@ function render(d) {
     li.appendChild(el("div", "muted", p.status_text + " · " + ago(p.at)));
     return li;
   }, "no promises right now.");
+  const q = d.quirks || {};
+  const ways = (q.mine || []).map((l) => "he " + l);
+  if (q.favourite) ways.push("his favourite spot is " + q.favourite);
+  if (q.routine) ways.push("he " + q.routine.replace("starts most mornings: ", "starts most mornings by going to "));
+  list("quirks", ways, (w) => el("li", null, w), "none yet. give him a couple of weeks.");
+  const g = d.garden;
+  $("garden-line").textContent = g ? "He is " + g.skill + ". " + (g.pots || []).map((p) => p.kind ? p.name + " (" + p.stage + ")" : "an empty pot").join(", ")
+    + ". " + plural(g.picked, "plant") + " picked, " + plural(g.lost, "plant") + " lost, " + plural(g.seeds, "seed") + " saved." : "";
+  list("dreams", d.dreams || [], (x) => { const li = el("li", null, x.text); li.appendChild(el("div", "muted", ago(x.at))); return li; },
+    "no dreams yet. he dreams after his first night.");
+  const nb = d.neighbour;
+  $("nb-line").textContent = nb ? nb.name + " lives at the old weather station over the ridge. They are " + nb.friendship + ". "
+    + plural(nb.visits, "visit") + ", " + plural(nb.arguments, "argument") + ", made up " + plural(nb.made_up, "time") + "."
+    + (nb.sore ? " They had a little argument and haven't made up yet." : "") : "He hasn't met anyone yet.";
+  const wx = d.weather;
+  $("wx-line").textContent = wx ? "It's " + wx.season_text + ". Right now: " + wx.words + ". Tomorrow: " + wx.tomorrow + "." : "";
   list("habits", d.habits, (h) => { const li = el("li", null, "he " + h.line); li.appendChild(el("div", "muted", "noticed " + ago(h.since))); return li; },
     "none yet. he's still finding his routine.");
   $("honesty").textContent = d.honesty;

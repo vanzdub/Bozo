@@ -320,6 +320,14 @@ THOUGHTS = {
 }
 from .cafe import SAVING as _SAVING, THOUGHTS as _CAFE
 THOUGHTS["cafe"] = _CAFE
+from .garden import THOUGHTS as _GARDEN
+from .fixit import THOUGHTS as _SHOP
+THOUGHTS["garden"] = [l for l in _GARDEN if "{plant}" not in l]
+THOUGHTS["visit"] = ["rolling over the ridge. the wind cups are spinning, so she's home.",
+                     "visiting my neighbour. she's measuring something, as usual.",
+                     "her station is full of dials. I like the one that goes round.",
+                     "we sat and watched the weather. she named every cloud."]
+THOUGHTS["repair_shop"] = _SHOP
 EMPTY_TOPIC = ["nothing", "the sand", "the dark", "my own name", "the wind", "that rock"]
 MOOD_LINES = {
     "drained": ["my battery is so low...", "so... tired...", "need... sun..."],

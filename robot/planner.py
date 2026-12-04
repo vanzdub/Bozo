@@ -23,12 +23,14 @@ PLACES = {
     "draw": "his easel", "research": "his terminal", "ponder": "the racks", "wander": "the dunes",
     "watch_sky": "his sky-watching spot", "tinker": "his tinker bench",
     "browse": "his own computer", "cafe": "the Tim Bolts kiosk",
+    "garden": "his greenhouse", "visit": "Nimbus's weather station", "repair_shop": "Sprocket's Fix-It Booth",
 }
 VERBS = {
     "recharge": "recharge", "sleep": "sleep", "sort_racks": "sort his racks", "draw": "draw",
     "research": "look things up", "ponder": "think things over", "wander": "wander",
     "watch_sky": "look for Earth", "tinker": "tinker",
     "browse": "read Wikipedia on his own computer", "cafe": "get a coffee at Tim Bolts",
+    "garden": "look after his plants", "visit": "visit Nimbus", "repair_shop": "get a service at the Fix-It Booth",
 }
 
 
@@ -53,6 +55,18 @@ def rule_why(robot, pick, now, info):
         key, ev = whatson.current(now)
         if key:
             return "it's on today: %s" % whatson.low(ev[0])
+    if info.get("routine") == pick:
+        return "it's how he starts most mornings"
+    sky = info.get("weather")
+    if sky == "frost" and pick == "wander":
+        return "there's frost on the ground and he wants to build a frostbot"
+    if sky == "sunset" and pick == "watch_sky":
+        return "the sun is setting, and he loves a blue sunset"
+    if sky in ("fog", "windy", "flurry") and pick in ("draw", "browse", "ponder", "research"):
+        return {"fog": "it's foggy outside, so he stays in", "windy": "it's too windy to go out",
+                "flurry": "ice crystals are falling, so he stays in"}[sky]
+    if info.get("fav") == pick:
+        return "it's his favourite spot"
     if pick == "recharge":
         return "his battery is low and the sun is up" if b < 50 else "the sun is up, so he tops up his battery"
     if pick == "sleep":
@@ -77,6 +91,29 @@ def rule_why(robot, pick, now, info):
         if lo > 55:
             return "he feels lonely, and the kiosk's speaker always says hello"
         return "he earned some coins with his research, so he treats himself"
+    if pick == "garden":
+        g = s.get("garden") or {}
+        ps = [p for p in g.get("pots") or [] if p]
+        if ps and min(p["water"] for p in ps) < config.GARDEN_THIRSTY:
+            return "his plants are thirsty"
+        if any(p is None for p in g.get("pots") or []) and sum((g.get("seeds") or {}).values()):
+            return "he has seeds to plant"
+        if any(p.get("bloomed_at") for p in ps):
+            return "his plants are flowering and he wants to see them"
+        return "he likes pottering in his greenhouse"
+    if pick == "visit":
+        n = s.get("neighbour") or {}
+        if n.get("sore"):
+            return "he wants to make up with %s after their argument" % n.get("name", "Nimbus")
+        if lo > 55:
+            return "he feels lonely and wants to see %s" % n.get("name", "Nimbus")
+        return "he likes visiting his neighbour %s" % n.get("name", "Nimbus")
+    if pick == "repair_shop":
+        from . import body
+        pw = s.get("parts_wear") or {}
+        k = body.worst(pw)
+        return "%s %s, and he has coins for a service" % (
+            body.BODY_PARTS[k][0] if k else "something", "are worn" if k in ("treads", "plates") else "is worn")
     if pick in ("research", "browse") and s.get("coins", 0) < config.COFFEE_PRICE and cu < 45:
         return "he is saving up coins for a coffee at Tim Bolts"
     if pick == "draw" and s.get("sketch_next"):
@@ -86,7 +123,7 @@ def rule_why(robot, pick, now, info):
     if pick == "ponder":
         return "some things don't add up yet" if co > 40 else "he wants to remember things better"
     if pick == "wander":
-        if s["parts"] == 0 and s["wear"] > 45:
+        if s["parts"] == 0 and (s["wear"] > 45 or max((s.get("parts_wear") or {"x": 0}).values()) > 55):
             return "his body is worn and he hopes to find spare parts"
         return "he is curious about what's out there" if cu > 50 else "a walk in the dunes"
     if pick == "watch_sky":
@@ -111,6 +148,11 @@ def wants_plan(robot, now):
     return now - s.get("last_plan_ask", 0) >= config.LLM_ACT_EVERY_MIN * 60
 
 
+def weather_words(now):
+    from . import weather
+    return weather.words(weather.now_view(now))
+
+
 def prompt(robot, now, options):
     s = robot.s
     from .engine import hour
@@ -119,6 +161,7 @@ def prompt(robot, now, options):
         "confusion": round(s["confusion"]), "loneliness": round(s["loneliness"]),
         "mood": robot.mood(now), "hour_of_day": round(hour(now), 1),
         "dust_storm": bool(robot.storm_strength(now)), "body_wear": round(s["wear"]), "spare_parts": s["parts"],
+        "weather": weather_words(now), "season": (s.get("season") or ""),
         "minutes_since_a_visitor": round((now - s["last_visit_at"]) / 60) if s.get("last_visit_at") else None,
         "doing_now": s["action"], "habits": [h["line"] for h in s.get("habits") or []][:6],
         "wants": [w["text"] for w in s.get("wants") or [] if w["status"] == "open"][:5],

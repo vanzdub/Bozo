@@ -10,7 +10,7 @@ story of who his people are, which the owner approves first.
 """
 from .textutil import clean_text
 
-MAX_CHARS = 600
+MAX_CHARS = 900
 
 
 def _list(items):
@@ -50,7 +50,8 @@ def compose(events, sol, mood, signal_minutes, conjunction, lost=0, dreamed=Fals
     elif any("over" in t for t in by.get("storm", [])):
         out.append("the dust storm ended!")
     if by.get("repair"):
-        out.append(by["repair"][-1].replace("fixed", "I fixed", 1) + ".")
+        rep = by["repair"][-1].rstrip(".")
+        out.append((("I " + rep) if rep.startswith(("fixed", "oiled")) else rep) + ".")
     if by.get("part"):
         out.append("I found spare parts in the sand.")
     if by.get("glitch"):
@@ -60,6 +61,29 @@ def compose(events, sol, mood, signal_minutes, conjunction, lost=0, dreamed=Fals
     if by.get("cafe"):
         out.append("I went to Tim Bolts for a double-double%s." % (
             " and Bolt Bits" if any("Bolt Bits" in t for t in by["cafe"]) else ""))
+    told = [t.split(": ", 1)[1] for t in by.get("dream", []) if t.startswith("told my dream: ")]
+    if told:
+        d = told[-1]
+        out.append("last night " + d if d.startswith("I dreamed") else "last night: " + d)
+    if by.get("season"):
+        out.append(by["season"][-1])
+    sky = [t for t in by.get("weather", []) if not t.startswith("watched the sun")]
+    if sky:
+        out.append(sky[0])
+    if any(t.startswith("watched the sun set") for t in by.get("weather", [])):
+        out.append("I watched the blue sunset.")
+    if any(not t.startswith("my frostbot is gone") for t in by.get("frostbot", [])):
+        out.append("I built a frostbot!")
+    if by.get("garden"):
+        g = by["garden"]
+        best = next((t for t in g if "flowering" in t or "picked" in t or "harvest" in t or "didn't make it" in t
+                     or "sprouted" in t), g[-1])
+        out.append(best)
+    nb = by.get("neighbour", [])
+    if nb:
+        out.append(next((t for t in nb if " argued " in t or "made up" in t or "a neighbour" in t.lower()), nb[0]))
+    if by.get("quirk"):
+        out.append(by["quirk"][-1])
     if by.get("found"):
         n = len(by["found"])
         out.append("I found %s people left for me." % ("something" if n == 1 else "%d things" % n))
@@ -83,14 +107,28 @@ def compose(events, sol, mood, signal_minutes, conjunction, lost=0, dreamed=Fals
         out.append("tonight I will dream.")
     if mood_arc:
         out.append(mood_arc)
-    out.append({"drained": "I'm so tired.", "muddled": "my head is full of static.", "lonely": "I felt alone.",
-                "proud": "I'm proud of what I learned.", "restless": "I want to learn more!",
-                "wistful": "I miss somewhere I can't remember."}.get(mood, "I'm all right."))
+    tail = [{"drained": "I'm so tired.", "muddled": "my head is full of static.", "lonely": "I felt alone.",
+             "proud": "I'm proud of what I learned.", "restless": "I want to learn more!",
+             "wistful": "I miss somewhere I can't remember."}.get(mood, "I'm all right.")]
     if conjunction:
-        out.append("the Sun is between us, so this message will wait.")
+        tail.append("the Sun is between us, so this message will wait.")
     else:
-        out.append("sending this now. it will take about %d minutes to reach you. is anyone there?" % signal_minutes)
-    return clean_text(" ".join(out), MAX_CHARS)
+        tail.append("sending this now. it will take about %d minutes to reach you. is anyone there?" % signal_minutes)
+    # a busy day: leave out the later, smaller things so the sign-off always fits
+    while len(out) > 2 and len(" ".join(out + tail)) > MAX_CHARS:
+        out.pop(-1 if len(out) < 4 else _least(out))
+    return clean_text(" ".join(out + tail), MAX_CHARS)
+
+
+KEEP_FIRST = ("sol ", "today people", "nobody came", "I learned about", "last night")
+
+
+def _least(out):
+    """Index of the line to drop first: the last one that isn't part of the core of the day."""
+    for i in range(len(out) - 1, 1, -1):
+        if not out[i].startswith(KEEP_FIRST):
+            return i
+    return len(out) - 1
 
 
 def llm_prompt(rules_text):

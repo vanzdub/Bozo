@@ -1,7 +1,7 @@
 """Unit and scenario tests. No network: research uses canned answers."""
 import os, sys, tempfile, time, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from robot import fuel, safety, config
+from robot import body, fuel, safety, config
 from robot.classify import classify
 from robot.engine import Robot, strength
 from robot.lessons import Teacher
@@ -224,10 +224,16 @@ class Tours(unittest.TestCase):
 class Body(unittest.TestCase):
     def test_wear_rises_and_a_spare_part_fixes_it(self):
         st, r, t = make()
-        r.s.update(wear=50.0, parts=1, action="tinker", left=1)
+        r.s.update(parts=1, action="tinker", left=1)
+        r.s["parts_wear"] = body.fresh_parts(50.0)
+        r.s["parts_wear"]["treads"] = 70.0
+        r.s["wear"] = body.overall(r.s["parts_wear"])
         r._finish(T0)
         self.assertEqual(r.s["parts"], 0)
-        self.assertAlmostEqual(r.s["wear"], 50 - config.REPAIR_FIX)
+        self.assertAlmostEqual(r.s["parts_wear"]["treads"], 70 - config.REPAIR_FIX_PART)     # the worst part
+        self.assertAlmostEqual(r.s["parts_wear"]["arm"], 50 - config.REPAIR_FIX_ALL)         # and the rest a bit
+        self.assertLess(r.s["wear"], 40)
+        self.assertIn("my treads", st.recent_events(1)[0]["text"])
         before = r.s["wear"]; r.s["action"] = "wander"; r.s["left"] = 999
         r._step(T0 + 60, 60)
         self.assertGreater(r.s["wear"], before)

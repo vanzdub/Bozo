@@ -77,11 +77,13 @@
       <span id="daytime" class="pill"></span>
       <span id="body" class="pill"></span>
       <span id="coins" class="pill" title="Bolt coins on his Tim Bolts card. He earns them by reading and research, and spends them on coffee runs."></span>
+      <span id="weather" class="pill" title="The weather at his spot on Mars right now"></span>
       <span id="storm" class="pill pill-storm" hidden></span>
       <span id="glitch" class="pill pill-glitch" hidden></span>
     </div>
     <div class="status mars-strip">
       <span id="sol" class="pill"></span>
+      <span id="season" class="pill" title="Real Mars seasons: each one lasts five to seven months"></span>
       <span id="signal" class="pill" title="How long a radio message from Bozo takes to reach Earth right now"></span>
       <span id="creator" class="pill creator" hidden>he knows you: his creator</span>
     </div>
@@ -90,6 +92,22 @@
       <div class="pip-head"><span class="pip-icon" aria-hidden="true"></span><b id="pip-name">Pip</b>
         <span id="pip-doing" class="muted"></span></div>
       <div id="pip-needs" class="pip-needs" aria-label="How Pip is doing"></div>
+    </div>
+    <div id="life" class="life" aria-label="His days">
+      <div class="life-row" id="life-quirk" hidden><b>right now</b> <span></span></div>
+      <div class="life-row" id="life-dream" hidden><b>last night</b> <span></span></div>
+      <div class="life-row"><b>outside</b> <span id="life-weather"></span></div>
+      <div class="life-row"><b>tomorrow</b> <span id="life-forecast"></span></div>
+      <div class="life-row" id="life-nb" hidden><b>neighbour</b> <span></span></div>
+      <div class="life-block">
+        <b>his greenhouse</b> <span id="garden-skill" class="muted"></span>
+        <ul id="garden-pots" class="pots" aria-label="His plants"></ul>
+      </div>
+      <div class="life-block">
+        <b>his parts</b>
+        <ul id="parts" class="parts" aria-label="How each of his parts is doing"></ul>
+      </div>
+      <div class="life-row" id="life-ways" hidden><b>his little ways</b> <span></span></div>
     </div>
     <div id="pc-sec" class="pc" aria-label="His own computer">
       <div class="pc-head">
