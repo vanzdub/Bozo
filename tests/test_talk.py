@@ -152,6 +152,10 @@ class Conversation(unittest.TestCase):
             self.assertFalse(say(c, m, T0 + 30 * i)["learned"], m)
         self.assertEqual(st.q("select count(*) n from lessons")[0]["n"], 0)
         self.assertTrue(say(c, "hey bozo! a dog is a mammal", T0 + 200)["learned"])
+        for i, m in enumerate(["hey how are you my good friend", "hi bozo how are you doing", "yo what are you up to",
+                               "hello! are you alive?", "thank you, you are the best"]):
+            self.assertFalse(say(c, m, T0 + 300 + 30 * i, "g%d" % i)["learned"], m)
+        self.assertTrue(say(c, "hey bozo a cat is a mammal", T0 + 600, "h")["learned"])
 
     def test_everyday_small_talk_is_lively_but_knows_nothing_new(self):
         from robot import smalltalk

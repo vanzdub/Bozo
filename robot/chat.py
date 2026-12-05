@@ -99,7 +99,7 @@ LINES = dict(smalltalk.LINES, **{
                       "oh! {creator}! the one who made me! hello hello hello!",
                       "my creator is here! {creator}, look how many racks I have now!"],
     "creator_how": ["better now that you're here, {creator}. I'm {mood}, battery {battery}%, and my body is {condition}.",
-                    "{mood}, {creator}! I've been learning. did you see my racks?"],
+                    "{mood}, {creator}! I've been learning. how are you?"],
     "creator_who": ["you're {creator}, my creator! you wrote the rules I run on. I'm Bozo, your lost robot.",
                     "I'm Bozo, and you made me, {creator}. well, you made the program. the lost robot part is our story."],
     "creator_bye": ["bye, {creator}! I'll keep learning while you're gone. I promise.",
@@ -194,6 +194,8 @@ DOING = {"recharge": "recharging", "sleep": "sleeping", "sort_racks": "sorting m
          "watch_sky": "watching the sky for Earth", "tinker": "tinkering at my bench",
          "browse": "browsing Wikipedia on my computer", "cafe": "getting a coffee at Tim Bolts",
          "garden": "looking after my plants", "visit": "visiting Nimbus", "repair_shop": "at the Fix-It Booth"}
+
+GREETING = re.compile(r"^(?:(?:hi|hello|hey|hiya|yo|oh|ok|okay|so|well|wow|um|uh)\b[\s,!.]*)+(?:bozo\b[\s,!.]*)?", re.I)
 
 # the shape of a fact in chat: "a dog IS a mammal", "bees MAKE honey", "Einstein WAS BORN in Ulm"
 FACT_VERB = re.compile(r"\b(is|are|was|were|isn't|aren't|wasn't|has|have|had|can|lives?|lived|eats?|ate|makes?|made|"
@@ -321,6 +323,7 @@ class Chat:
             follow = opener[1]
         if not follow and main.rstrip().endswith("?"):
             c["ask"] = (self._small[3] if self._small and len(self._small) > 3
+                        else {"kind": "feeling", "text": ""} if kind == "how"
                         else {"kind": "chat", "text": ""})     # "what's new on Earth?" inside a line: he'll listen for it
         lines = [opener and opener[0], main, follow and follow["text"]]
         if follow:
@@ -412,10 +415,10 @@ class Chat:
     # ------------------------------------------------------------ learning
     def worth_learning(self, text):
         """The first sentence that is a checkable fact or correction, or None."""
-        for s in re.split(r"(?<=[.!])\s+", text):
-            s = s.strip()
-            if len(s) < 6:
-                continue
+        for s in re.split(r"(?<=[.!?])\s+", text):
+            s = GREETING.sub("", s.strip())          # "hey bozo, a dog is a mammal" -> "a dog is a mammal"
+            if len(s) < 6 or self.kind_of(s):
+                continue            # "how are you my good friend", "thank you": talk, never a lesson
             first = (re.findall(r"[a-z']+", s.lower()) or [""])[0]
             if not FACT_VERB.search(s.lower()):
                 continue            # "long day at work" is chatter; a fact says what something is, has or does
