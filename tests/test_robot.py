@@ -462,9 +462,7 @@ class ChatBox(unittest.TestCase):
 
     def say(self, c, text, who="a", now=T0):
         res, job = c.prepare(text, "Ana", who, now)
-        if job:
-            res["reply"] = c.run_ai(job)
-        return res
+        return c.finish(res, job) if job else res
 
     def test_small_talk_works_without_a_key_and_is_not_stored(self):
         st, c = self.make_chat()
@@ -498,8 +496,8 @@ class ChatBox(unittest.TestCase):
         self.assertIn("rejected", got)
 
     def test_ai_reply_used_when_safe_and_rules_otherwise(self):
-        st, c = self.make_chat(lambda *a: "oh hello! i'm just sorting my racks. what's new on earth?")
-        self.assertEqual(self.say(c, "hello")["reply"], "oh hello! i'm just sorting my racks. what's new on earth?")
+        st, c = self.make_chat(lambda *a: "oh! i'm just sorting my racks, it's dusty work.")
+        self.assertIn("oh! i'm just sorting my racks, it's dusty work.", self.say(c, "tell me about you")["reply"])
         st, c = self.make_chat(lambda *a: "I am conscious and alive")
         self.assertNotIn("conscious and alive", self.say(c, "hello")["reply"])
         st, c = self.make_chat(lambda *a: "visit http://example.com now")

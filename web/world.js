@@ -872,6 +872,63 @@ function blocked(x, z) {
     Math.hypot(x - bozo.position.x, z - bozo.position.z) < 1.3 || Math.hypot(x, z) > 120;
 }
 
+// ---------------------------------------------------------------- talking with you (chat -> "bozo-talk", app.js)
+// While he "types" he looks at you and blinks his bulb; when a line arrives it shows in his speech bubble and he
+// moves with it (wave, nod, think, shrug, a happy bounce, arms up, a yawn...). Typing in the chat box makes him
+// turn to you and listen. Only looks: nothing here changes his state.
+const talk = { until: 0, t0: 0, emote: "", text: "", typing: false, listenUntil: 0 };
+addEventListener("bozo-talk", (e) => {
+  const d = e.detail || {}, now = clock.elapsedTime;
+  if (d.typing) { talk.typing = true; talk.until = now + 4; talk.text = "· · ·"; talk.emote = "typing"; talk.t0 = now; }
+  else {
+    talk.typing = false; talk.text = String(d.text || "").slice(0, 160); talk.emote = d.emote || "";
+    talk.t0 = now; talk.until = now + Math.max(5, Math.min(10, 2 + talk.text.length * 0.06));
+    talk.asks = !!d.asks;
+  }
+  bubble.textContent = talk.text;
+  bubble.classList.add("speak");
+  bubble.classList.toggle("dots", talk.typing);
+});
+addEventListener("bozo-listen", () => { talk.listenUntil = clock.elapsedTime + 4; });
+function talkFrame(t, dt, a, moving) {
+  const talking = t < talk.until, listening = t < talk.listenUntil;
+  if (!talking && bubble.classList.contains("speak")) {
+    bubble.classList.remove("speak", "dots");
+    bubble.textContent = st ? st.thought : "";
+  }
+  if (!talking && !listening) { eyes.forEach((e) => { if (e.userData.s0) e.scale.copy(e.userData.s0); }); return false; }
+  // turn to face you (he can talk while he works, but he looks up)
+  const want = Math.atan2(you.x - bozo.position.x, you.z - bozo.position.z);
+  let dr = want - bozo.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+  if (!moving) bozo.rotation.y += dr * Math.min(1, dt * 5);
+  const k = t - talk.t0, sway = Math.sin(t * 3);
+  head.rotation.x = -0.08; head.rotation.y = 0;
+  head.rotation.z = listening && !talking ? 0.18 : 0;          // listening: a little head tilt
+  if (talking) {
+    // his eyes pulse as he "speaks" a line
+    eyes.forEach((e) => {
+      if (!e.userData.s0) e.userData.s0 = e.scale.clone();
+      const p = talk.typing ? 1 : k < talk.text.length * 0.045 ? 1 + 0.18 * Math.abs(Math.sin(t * 16)) : 1;
+      e.scale.copy(e.userData.s0).multiplyScalar(p);
+    });
+    const em = talk.typing ? "typing" : talk.emote;
+    if (em === "typing") { head.rotation.z = 0.15 + Math.sin(t * 2) * 0.05; bulb.material.color.set(Math.sin(t * 10) > 0 ? "#f2c94c" : "#e0455a"); }
+    else if (em === "wave") arms[0].rotation.z = -2.4 + Math.sin(t * 8) * 0.45;
+    else if (em === "happy") { body.position.y = Math.abs(Math.sin(t * 9)) * 0.09 * Math.max(0, 1 - k / 2.5); arms[0].rotation.z = -0.5; arms[1].rotation.z = 0.5; }
+    else if (em === "excited") { arms[0].rotation.z = -2.6 + Math.sin(t * 9) * 0.25; arms[1].rotation.z = 2.6 - Math.sin(t * 9) * 0.25;
+      body.position.y = Math.abs(Math.sin(t * 7)) * 0.07 * Math.max(0, 1 - k / 2); bulb.material.color.set("#f2c94c"); }
+    else if (em === "nod") head.rotation.x = k < 1.4 ? Math.sin(k * 9) * 0.2 : -0.05;
+    else if (em === "think") { head.rotation.z = 0.22; head.rotation.x = -0.15; arms[1].rotation.x = -1.7; arms[1].rotation.z = 0.35; }
+    else if (em === "sad") { head.rotation.x = 0.32; arms[0].rotation.z = -0.08; arms[1].rotation.z = 0.08; }
+    else if (em === "shrug") { const u = k < 1.2 ? Math.sin(k * Math.PI / 1.2) : 0; arms[0].rotation.z = -0.7 * u; arms[1].rotation.z = 0.7 * u; head.rotation.z = 0.15 * u; }
+    else if (em === "yawn") { const u = k < 2 ? Math.sin(k * Math.PI / 2) : 0; arms[0].rotation.z = -2.8 * u; arms[1].rotation.z = 2.8 * u; head.rotation.x = -0.35 * u; }
+    else if (em === "wistful") head.rotation.x = -0.45;
+    else if (em === "busy") arms[1].rotation.x = -1.2 + Math.sin(t * 6) * 0.3;
+    if (talk.asks && k > talk.text.length * 0.03) head.rotation.z = 0.24 + sway * 0.03;   // a question: tilt and wait
+  }
+  return true;
+}
+
 // ---------------------------------------------------------------- live state
 let st = null;
 const bubble = document.getElementById("bubble3d");
@@ -897,7 +954,7 @@ addEventListener("bozo-state", (e) => {
   bulb.material.color.set(st.mood === "proud" ? "#f2c94c" : "#e0455a");
   const b = (st.needs.battery || 0) / 100;
   chest.scale.x = Math.max(0.05, b); chest.material.color.set(b < 0.2 ? "#e0455a" : "#7fe08a");
-  bubble.textContent = st.thought;
+  if (!bubble.classList.contains("speak")) bubble.textContent = st.thought;
   const bd = st.body || {};
   spareParts.forEach((p, i) => (p.visible = i < (bd.parts || 0)));
   showThings(st.belongings);
@@ -1490,7 +1547,7 @@ function frame() {
   // Bozo rolls toward his spot, slowly (he is old)
   tmp.copy(target).sub(bozo.position); tmp.y = 0;
   const dist = tmp.length();
-  const moving = dist > 0.3 && glitch !== "freeze";
+  const moving = dist > 0.3 && glitch !== "freeze" && !(t < talk.until);   // he stops to talk to you
   if (moving) {
     // go through the door, not the wall
     const insideB = bozo.position.z < W.z1 && bozo.position.z > W.z0;
@@ -1528,6 +1585,8 @@ function frame() {
     bozo.rotation.y += dr * Math.min(1, dt * 2);
     head.rotation.x = -0.1; arms[0].rotation.z = -0.6 + Math.sin(t * 3) * 0.15;
   }
+  arms[0].rotation.x = 0; arms[1].rotation.z = 0;             // (habits and talk poses may set these)
+  const talkingNow = t < talk.until;
   if (things.lamp.visible) {    // his lamp: on at night while he works on the racks
     const on = !!(st && st.night && (a === "sort_racks" || working));
     lampLight.intensity += ((on ? 22 : 0) - lampLight.intensity) * Math.min(1, dt * 3);
@@ -1582,16 +1641,17 @@ function frame() {
   tmp.set(bozo.position.x, bozo.position.y + 3.1, bozo.position.z).project(camera);
   const behind = tmp.z > 1;
   const camDist = camera.position.distanceTo(bozo.position);
-  if (!behind && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1 && camDist < 45) {
+  if (!behind && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1 && (camDist < 45 || (talkingNow && camDist < 90))) {
     bubble.hidden = false;
     bubble.style.left = ((tmp.x + 1) / 2) * box.clientWidth + "px";
     bubble.style.top = ((1 - tmp.y) / 2) * box.clientHeight + "px";
-    bubble.style.opacity = String(Math.max(0.35, 1 - camDist / 50));
+    bubble.style.opacity = talkingNow ? "1" : String(Math.max(0.35, 1 - camDist / 50));
   } else bubble.hidden = true;
 
   pipFrame(t, dt);
   onFrame(t, dt);
   lifeFrame(t, dt, a, moving);
+  talkFrame(t, dt, a, moving);       // after his habits, so he looks at you while you talk
   if (onKey === "bulbs" && a === "tinker" && !moving) bulb.material.color.set(["#f2c94c", "#e0455a", "#6fa8ff", "#7fe08a"][Math.floor(t * 3) % 4]);
   if ((miniTick++ % 4) === 0) drawMini();
   showLabel();

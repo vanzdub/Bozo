@@ -4,7 +4,6 @@
 
 const $ = (id) => document.getElementById(id);
 let state = null;
-let greetedCreator = false;
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -47,11 +46,6 @@ async function loadState() {
     state = await r.json();
   } catch (e) { return; }
   $("creator").hidden = !state.creator;
-  if (state.creator && !greetedCreator) {
-    greetedCreator = true;
-    const who = state.creator_name || "you";
-    chatLine("bozo", "oh! " + who + "! my creator is here! talk to me?");
-  }
   $("thought").textContent = "“" + state.thought + "”";
   const why = $("why"); why.textContent = "";
   if (state.why) {
@@ -540,25 +534,80 @@ $("teach").addEventListener("submit", async (e) => {
     $("reply").textContent = "Bozo: *static* ...I couldn't hear you. try again?";
   } finally { btn.disabled = false; }
 });
-// ---------------------------------------------------------------- chat (kept only in this page)
+// ---------------------------------------------------------------- chat (kept only in this page, and this tab)
+// He answers in short lines, one after another, with a "typing..." pause before each one (slower when he is
+// tired), moves in the 3D view as he speaks ("bozo-talk" -> world.js), and offers quick replies.
+const CHAT_KEY = "bozo-chat";
+let chatBusy = false;
+function chatSave() {
+  try {
+    const lines = [...$("chat-log").children].filter((li) => !li.classList.contains("typing"))
+      .map((li) => [li.classList.contains("me") ? "me" : "bozo", li.firstChild ? li.firstChild.textContent : "", (li.querySelector(".badge") || {}).textContent || ""]);
+    sessionStorage.setItem(CHAT_KEY, JSON.stringify(lines.slice(-40)));
+  } catch (e) { /* private mode: fine */ }
+}
 function chatLine(who, text, badge) {
   const li = document.createElement("li");
-  li.className = who;
-  li.textContent = text;
+  li.className = who + " pop";
+  li.appendChild(document.createTextNode(text));
   if (badge) { const b = document.createElement("span"); b.className = "badge"; b.textContent = badge; li.appendChild(b); }
   const log = $("chat-log");
   log.appendChild(li);
   while (log.children.length > 40) log.removeChild(log.firstChild);
   log.scrollTop = log.scrollHeight;
+  chatSave();
+  return li;
 }
-$("chat").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const box = $("chat-text");
-  const text = box.value.trim().slice(0, 280);
-  if (!text) return;
-  const btn = e.target.querySelector("button");
-  btn.disabled = true;
+function chatTyping(on) {
+  const log = $("chat-log");
+  let t = log.querySelector("li.typing");
+  if (on && !t) {
+    t = document.createElement("li");
+    t.className = "bozo typing";
+    t.setAttribute("aria-label", "Bozo is typing");
+    t.innerHTML = '<span class="tdots"><i></i><i></i><i></i></span>';
+    log.appendChild(t);
+    log.scrollTop = log.scrollHeight;
+  } else if (!on && t) t.remove();
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const talkEvent = (detail) => window.dispatchEvent(new CustomEvent("bozo-talk", { detail }));
+function chatChips(list) {
+  const box = $("chat-chips");
+  box.replaceChildren();
+  (list || []).forEach((c) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = c;
+    b.addEventListener("click", () => { if (!chatBusy) sendChat(c); });
+    box.appendChild(b);
+  });
+  box.hidden = !box.children.length;
+}
+// say his lines one at a time: typing dots, then the line, with his 3D self moving along
+async function playReply(res, badge) {
+  const parts = res.parts && res.parts.length ? res.parts : [res.reply || "..."];
+  const typing = res.typing || [];
+  const quick = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (let i = 0; i < parts.length; i++) {
+    chatTyping(true);
+    talkEvent({ typing: true, emote: res.emote });
+    await wait(quick ? 250 : Math.max(500, Math.min(3200, typing[i] || 900)));
+    chatTyping(false);
+    const last = i === parts.length - 1;
+    chatLine("bozo", parts[i], last ? badge : "");
+    talkEvent({ text: parts[i], emote: i === 0 || !last ? res.emote : (res.asks ? "ask" : res.emote), asks: last && res.asks });
+    if (!last) await wait(quick ? 100 : 350);
+  }
+  $("chat-text").placeholder = res.asks ? "answer him..." : "say anything...";
+  chatChips(res.chips);
+}
+async function sendChat(text) {
+  const box = $("chat-text"), btn = $("chat").querySelector("button");
+  text = (text || "").trim().slice(0, 280);
+  if (!text || chatBusy) return;
+  chatBusy = true; btn.disabled = true;
   chatLine("me", text);
+  chatChips([]);
   box.value = "";
   try {
     const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -566,13 +615,41 @@ $("chat").addEventListener("submit", async (e) => {
     const res = await r.json();
     (res.news || []).forEach((n) => chatLine("bozo", n, "a promise he kept"));
     showNews(res.news);
-    chatLine("bozo", res.reply || "...", res.learned ? "noted as a lesson: " + (res.badge || "checking...") : res.promised ? "he promised" : "");
+    await playReply(res, res.learned ? "noted as a lesson: " + (res.badge || "checking...") : res.promised ? "he promised" : "");
     if (res.learned) { loadWall(false); loadState(); loadTable(); }
     loadYou();
   } catch (err) {
+    chatTyping(false);
     chatLine("bozo", "*static* ...I couldn't hear you. try again?");
-  } finally { btn.disabled = false; box.focus(); }
+  } finally { chatBusy = false; btn.disabled = false; box.focus({ preventScroll: true }); }
+}
+$("chat").addEventListener("submit", (e) => { e.preventDefault(); sendChat($("chat-text").value); });
+// while you type, he turns to you and listens
+let listenT = 0;
+$("chat-text").addEventListener("input", () => {
+  const now = Date.now();
+  if (now - listenT > 1500) { listenT = now; window.dispatchEvent(new CustomEvent("bozo-listen")); }
 });
+// he speaks first when you open the chat (once per conversation), unless this tab already has one
+(function chatStart() {
+  let saved = [];
+  try { saved = JSON.parse(sessionStorage.getItem(CHAT_KEY) || "[]"); } catch (e) { saved = []; }
+  saved.forEach(([who, text, badge]) => chatLine(who, text, badge));
+  let started = saved.length > 0;
+  const start = async () => {
+    if (started) return;
+    const card = $("chat");
+    if (!card || !card.offsetParent) return;      // the Teach tab isn't open yet
+    started = true;
+    try {
+      const r = await fetch("/api/chat/hello");
+      const res = await r.json();
+      if (res.parts && res.parts.length && !$("chat-log").querySelector("li.me")) { await wait(700); await playReply(res, ""); }
+    } catch (e) { started = false; }
+  };
+  setTimeout(start, 1500);
+  document.addEventListener("bozo-tab", () => setTimeout(start, 600));
+})();
 $("more-wall").addEventListener("click", () => loadWall(true));
 // "what is a dog?" -> start the answer for them: "A dog is "
 $("ask-answer").addEventListener("click", () => {
