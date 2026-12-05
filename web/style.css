@@ -644,3 +644,54 @@ form .hint { margin-top: 10px; }
   .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
   .tabs [role="tab"] { padding: 7px 4px; text-align: center; }
 }
+
+/* ================================================================ ambient night background (2026-12-05)
+   A dark room lit only by a few soft, coloured lights: warm Mars rust, a cool
+   violet and a faint teal, drifting very slowly. Panels are smoked glass over it. */
+:root, :root:is(*) {
+  --bg: #0b0a0c; --ink: #ece7e1; --muted: #9d958d; --card: rgba(24, 21, 24, 0.66); --line: rgba(255, 255, 255, 0.08);
+  --sunk: rgba(255, 255, 255, 0.04); --accent: #e47a4a; --accent-soft: rgba(228, 122, 74, 0.16);
+  --ok: #6fca8f; --warn: #e3b55c; --bad: #ea8075; --soft: #aaa6ec;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
+  --head-bg: rgba(11, 10, 12, 0.55); --head-ink: #f1ebe4;
+  --glow-a: rgba(214, 94, 46, 0.30); --glow-b: rgba(104, 84, 214, 0.22); --glow-c: rgba(46, 170, 170, 0.12);
+  color-scheme: dark;
+}
+html { background: var(--bg); }
+body { background: transparent; position: relative; min-height: 100vh; }
+body::before, body::after { content: ""; position: fixed; z-index: -1; pointer-events: none; border-radius: 50%; filter: blur(80px); }
+body::before { width: 70vmax; height: 70vmax; left: -25vmax; top: -30vmax;
+  background: radial-gradient(circle, var(--glow-a), transparent 65%); animation: drift-a 38s ease-in-out infinite alternate; }
+body::after { width: 65vmax; height: 65vmax; right: -25vmax; bottom: -30vmax;
+  background: radial-gradient(circle, var(--glow-b), transparent 65%), radial-gradient(circle at 20% 20%, var(--glow-c), transparent 55%);
+  animation: drift-b 46s ease-in-out infinite alternate; }
+@keyframes drift-a { to { transform: translate(8vmax, 6vmax) scale(1.08); } }
+@keyframes drift-b { to { transform: translate(-7vmax, -5vmax) scale(1.06); } }
+/* a whisper of grain so the dark doesn't band */
+html::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+@media (prefers-reduced-motion: reduce) { body::before, body::after { animation: none; } }
+
+/* smoked-glass panels */
+.card, .panel, .bubble, .workbar, .tabs, .tile, .rack, .wall li, .diary li, .tour-card, .chat-log li.bozo, #table-wrap {
+  background: var(--card); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
+.wall li, .diary li, .rack { background: rgba(255, 255, 255, 0.03); }
+header.top { background: var(--head-bg); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom-color: var(--line); }
+header.top::after { opacity: 0.35; }
+.tabs [role="tab"][aria-selected="true"] { background: rgba(255, 255, 255, 0.92); color: #141113; }
+.tabs [role="tab"]:hover { background: rgba(255, 255, 255, 0.06); }
+.bubble::before { background: #1b181b; }
+button { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06) inset; }
+button:not(.ghost):not(.fold):not([role="tab"]):not(.bulb):not(.tour-x):hover { box-shadow: 0 0 18px rgba(228, 122, 74, 0.35); }
+button.ghost { background: rgba(255, 255, 255, 0.04); }
+.tour-x { background: rgba(255, 255, 255, 0.06); }
+.need .bar, .meter { background: rgba(255, 255, 255, 0.07); }
+.need .bar span { box-shadow: 0 0 10px rgba(228, 122, 74, 0.45); }
+.pill, .mars-strip .pill { background: rgba(255, 255, 255, 0.04); }
+.pc-links li { color: #8fb4ff; }
+.world { box-shadow: 0 0 0 1px var(--line), 0 20px 50px rgba(0, 0, 0, 0.45); }
+.tour { background: rgba(5, 4, 6, 0.72); }
+footer { border-top-color: var(--line); }
+.tabs [role="tab"], .fold { box-shadow: none; }
+.tabs [role="tab"][aria-selected="true"], .tabs [role="tab"][aria-selected="true"]:hover { background: rgba(255, 255, 255, 0.92); color: #141113; }
+.fold:hover { background: rgba(255, 255, 255, 0.05); }
