@@ -44,6 +44,7 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = next((a for a in argv if a.endswith(".blend")), os.path.join(HERE, "..", "blender", "bozo_world.blend"))
 PREVIEWS = argv[argv.index("--previews") + 1] if "--previews" in argv else ""
 SAMPLES = int(argv[argv.index("--samples") + 1]) if "--samples" in argv else 48
+PLAIN = "--plain" in argv     # the old flat colours, without tools/realism.py's surfaces
 
 # three.js space -> Blender space: (x, y, z) -> (x, -z, y)
 C = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
@@ -877,9 +878,25 @@ def build_lights_and_cameras():
     world.name = "Mars Sky"
     bpy.context.scene.world = world
     world.use_nodes = True
-    bg = world.node_tree.nodes.get("Background")
+    nt = world.node_tree
+    bg = nt.nodes.get("Background")
     bg.inputs["Color"].default_value = srgb("#e2a98a")
     bg.inputs["Strength"].default_value = 0.9
+    if not PLAIN:
+        # butterscotch at the horizon, deeper and redder overhead, like the page's sky dome
+        sd.energy = 5.0
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        nt.links.new(tc.outputs["Generated"], sep.inputs[0])
+        nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
+        cr = ramp.color_ramp
+        cr.elements[0].position, cr.elements[0].color = 0.42, srgb("#7a4a36")
+        cr.elements[1].position, cr.elements[1].color = 0.5, srgb("#e2a98a")
+        top = cr.elements.new(0.85)
+        top.color = srgb("#a5634a")
+        nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
+        bg.inputs["Strength"].default_value = 0.8
     # an evening version to try: set the world's colour to #16132b (the page's night sky)
 
 
@@ -890,6 +907,7 @@ def scene_setup():
     sc.unit_settings.scale_length = 1.0
     sc.render.engine = "CYCLES"
     sc.cycles.samples = SAMPLES
+    sc.view_settings.look = "None"
     sc.cycles.use_denoising = True
     sc.render.resolution_x, sc.render.resolution_y = 1600, 1000
     sc.view_settings.view_transform = "AgX" if "AgX" in [i.identifier for i in sc.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
@@ -901,7 +919,8 @@ STEPS = [("ground, rocks and sky", build_ground), ("the warehouse", None), ("his
          ("outside: solar panel, antenna, bench, shelf", build_outside), ("his belongings", build_belongings),
          ("Tim Bolts kiosk", build_kiosk), ("the greenhouse", build_greenhouse), ("Sprocket's Fix-It Booth", build_booth),
          ("Nimbus's weather station", build_station), ("Bozo, Pip, Nimbus and a frostbot", build_characters),
-         ("game spots, sun and cameras", lambda: (build_spots(), build_lights_and_cameras()))]
+         ("game spots, sun and cameras", lambda: (build_spots(), build_lights_and_cameras())),
+         ("near-realistic surfaces", lambda: dress_materials())]
 
 
 def start():
@@ -951,6 +970,17 @@ def save(path):
     bpy.ops.wm.save_as_mainfile(filepath=out, compress=True)
     print("Bozo's world saved: %s (%d KB, %d objects, %d materials)" % (
         out, os.path.getsize(out) // 1024, len(bpy.data.objects), len(bpy.data.materials)))
+
+
+def dress_materials():
+    """Give every plain material its near-realistic surface (tools/realism.py)."""
+    if PLAIN:
+        return 0
+    sys.path.insert(0, HERE)
+    import realism
+    n = realism.dress(bpy.data.materials)
+    print("Realistic surfaces on %d materials" % n)
+    return n
 
 
 if "--" in sys.argv:

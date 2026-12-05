@@ -7,9 +7,23 @@ import * as THREE from "/vendor/three.module.min.js";
 import { GLTFLoader } from "/vendor/GLTFLoader.js";
 
 const box = document.getElementById("world");
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+// Graphics quality: phones and small screens get the light version (fewer pixels, smaller
+// shadow map, no fine bumps on small parts). ?gfx=low or ?gfx=high forces one; ?gfx=flat turns
+// the realistic surfaces off altogether (the plain colours from before).
+const GFX = (() => {
+  const q = (new URLSearchParams(location.search).get("gfx") || "").toLowerCase();
+  if (q === "low" || q === "high" || q === "flat") return q;
+  const phone = (window.matchMedia && matchMedia("(pointer: coarse)").matches) || Math.min(window.screen.width, window.screen.height) < 700;
+  return phone ? "low" : "high";
+})();
+const LOW = GFX !== "high";
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(LOW ? 1.5 : 2, window.devicePixelRatio || 1));
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// camera-like tone mapping: bright sunlit sand and dim corners in one picture
+renderer.toneMapping = THREE.AgXToneMapping;   // natural colours, soft highlights
+renderer.toneMappingExposure = 1.15;
 box.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -19,13 +33,88 @@ scene.background = DAY_SKY.clone();
 scene.fog = new THREE.Fog(DAY_SKY.clone(), 40, 160);
 
 const hemi = new THREE.HemisphereLight("#ffe2c8", "#7a3a22", 0.9);
+const HEMI_DAY = new THREE.Color("#ffe2c8"), HEMI_NIGHT = new THREE.Color("#7f8fc4");
 scene.add(hemi);
 const sun = new THREE.DirectionalLight("#fff1dc", 1.4);
+const SUN_DIR = new THREE.Vector3(40, 60, 20).normalize();
 sun.position.set(40, 60, 20);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50 });
-scene.add(sun);
+// the shadow box follows you (see frame()), so it can be small and sharp
+const SH = LOW ? 32 : 45;
+sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 1, far: 220 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
+scene.add(sun); scene.add(sun.target);
+
+// ---------------------------------------------------------------- realistic surfaces
+// Seamless textures baked in Blender by tools/realism.py (colour, roughness, bumps), all made
+// from code, none traced from photos. If one fails to load the plain colour stays.
+const texLoader = new THREE.TextureLoader();
+const TEXSET = {};
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+function tex(name, kind) {
+  const key = name + "_" + kind;
+  if (!TEXSET[key]) {
+    const t = texLoader.load("/textures/" + key + ".webp", undefined, undefined, () => {});
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = Math.min(LOW ? 4 : 8, maxAniso);
+    if (kind === "color") t.colorSpace = THREE.SRGBColorSpace;
+    TEXSET[key] = t;
+  }
+  return TEXSET[key];
+}
+// A material wearing one of the baked surfaces. Textures are in metres (see worldUV), so a
+// tile is the same size on every wall.
+function surface(name, extra) {
+  const e = Object.assign({ color: "#ffffff", roughness: 1, metalness: 0 }, extra || {});
+  const flat = e.flat; delete e.flat;
+  const m = new THREE.MeshStandardMaterial(e);
+  if (GFX === "flat") { m.color.set(flat || "#888"); m.metalness = 0; m.roughness = 0.9; m.vertexColors = false; return m; }
+  m.map = tex(name, "color"); m.roughnessMap = tex(name, "rough"); m.normalMap = tex(name, "normal");
+  return m;
+}
+// Everything else (the props, racks, kiosk, greenhouse, Bozo himself) keeps its own colour and
+// gets a fine layer of grime, scuffs and dents on top. dress() looks for new meshes now and then,
+// so models that load later get it too. Glowing, see-through and printed parts are left alone.
+function dress(root) {
+  if (GFX === "flat") return;
+  root.traverse((o) => {
+    if (!o.isMesh || o.userData.dressed) return;
+    o.userData.dressed = true;
+    const m = o.material;
+    if (!m || Array.isArray(m) || !m.isMeshStandardMaterial || m.map || m.transparent || m.opacity < 1) return;
+    if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01) return;
+    const g = o.geometry;
+    if (!g.userData.dressedUV) {
+      const sc = new THREE.Vector3(); o.getWorldScale(sc);
+      worldUV(g, 1.5, 1.5, sc); g.userData.dressedUV = true;
+    }
+    if (m.userData.grime) return;
+    m.userData.grime = true;
+    m.map = tex("grime", "color"); m.roughnessMap = tex("grime", "rough");
+    if (!LOW) { m.normalMap = tex("grime", "normal"); m.normalScale.set(0.7, 0.7); }
+    m.needsUpdate = true;
+  });
+}
+// Texture coordinates in metres from the shape itself (box projection): each face takes the two
+// axes it lies along, divided by the tile size. Works for boxes, cylinders and the Blender models.
+function worldUV(geo, su, sv, scaleVec) {
+  const p = geo.attributes.position, n = geo.attributes.normal;
+  if (!p || !n) return geo;
+  const k = scaleVec || { x: 1, y: 1, z: 1 };
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) * k.x, y = p.getY(i) * k.y, z = p.getZ(i) * k.z;
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    let u, v;
+    if (ay >= ax && ay >= az) { u = x; v = z; }        // floors and tops
+    else if (ax >= az) { u = z; v = y; }               // faces looking along x
+    else { u = x; v = y; }                             // faces looking along z
+    uv[i * 2] = u / su; uv[i * 2 + 1] = v / (sv || su);
+  }
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
 
 const mat = (c, extra) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.9 }, extra || {}));
 function mesh(geo, m, x, y, z, parent) {
@@ -46,11 +135,36 @@ function duneHeight(x, z) {
 }
 for (let i = 0; i < pos.count; i++) pos.setY(i, duneHeight(pos.getX(i), pos.getZ(i)));
 groundGeo.computeVertexNormals();
-const ground = mesh(groundGeo, mat("#b4592f"), 0, 0, 0);
-ground.castShadow = false;
+// big soft colour patches across the plain, so the 8 m sand tile never looks repeated
+{
+  const col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    const n = 0.5 + 0.25 * Math.sin(x * 0.045 + Math.cos(z * 0.031) * 2) + 0.25 * Math.sin(z * 0.052 - x * 0.017);
+    const k = 0.86 + n * 0.22;
+    col[i * 3] = k; col[i * 3 + 1] = k * (0.97 + n * 0.04); col[i * 3 + 2] = k * (0.95 + n * 0.06);
+  }
+  groundGeo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  worldUV(groundGeo, 8);
+}
+const groundMat = GFX === "flat" ? mat("#b4592f") : surface("regolith", { vertexColors: true, color: "#cdb2a0", normalScale: new THREE.Vector2(1.2, 1.2) });
+const ground = mesh(groundGeo, groundMat, 0, 0, 0);
+ground.castShadow = false; ground.userData.dressed = true;
 
 // rocks
-const rockMat = mat("#7d3c22");
+const rockMat = GFX === "flat" ? mat("#7d3c22") : surface("rock", { color: "#d8b8a8", normalScale: new THREE.Vector2(1.5, 1.5) });
+// a lumpy rock: an icosphere pushed in and out by a few waves, then textured in metres
+function rockGeo(s, seed) {
+  const g = new THREE.IcosahedronGeometry(s, 2), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = v.clone().normalize();
+    const k = 1 + 0.18 * Math.sin(n.x * 4.1 + seed) * Math.cos(n.y * 3.3 - seed) + 0.1 * Math.sin(n.z * 7.7 + seed * 2) - (n.y < -0.3 ? 0.25 : 0);
+    v.multiplyScalar(k); v.y *= 0.72; p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return worldUV(g, 2);
+}
 for (let i = 0; i < 70; i++) {
   const a = i * 2.39, r = 14 + ((i * 37) % 80);
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -58,8 +172,8 @@ for (let i = 0; i < 70; i++) {
   if (Math.hypot(x + 28, z + 2) < 9) continue;     // keep the ground clear around the Tim Bolts kiosk
   if (Math.hypot(x + 11, z - 2) < 5 || Math.hypot(x - 33, z + 1) < 5 || Math.hypot(x - 40, z - 24) < 6) continue;   // greenhouse, booth, station
   const s = 0.3 + ((i * 13) % 10) / 8;
-  const rock = mesh(new THREE.DodecahedronGeometry(s, 0), rockMat, x, duneHeight(x, z) + s * 0.4, z);
-  rock.rotation.set(i, i * 2, 0);
+  const rock = mesh(GFX === "flat" ? new THREE.DodecahedronGeometry(s, 0) : rockGeo(s, i), rockMat, x, duneHeight(x, z) + s * (GFX === "flat" ? 0.4 : 0.25), z);
+  rock.rotation.set(GFX === "flat" ? i : 0, i * 2, 0); rock.userData.dressed = true;
 }
 
 // stars + Earth (visible at night)
@@ -79,15 +193,78 @@ const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 16), new THREE.Me
 sunDisc.position.set(120, 110, -220);
 scene.add(sunDisc);
 
+// a real sky: a dome that fades from the dusty horizon to a deeper zenith, with a glow around the
+// sun. Its colours follow the old flat sky (day, night, dust storms, fog, blue sunsets).
+const skyU = {
+  top: { value: new THREE.Color("#a5634a") }, horizon: { value: new THREE.Color("#e2a98a") },
+  bottom: { value: new THREE.Color("#b07055") }, sunDir: { value: sunDisc.position.clone().normalize() },
+  sunCol: { value: new THREE.Color("#fff0d8") }, sunAmt: { value: 1 },
+};
+const SKY_VERT = "varying vec3 vDir; void main() { vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; }";
+const SKY_FRAG = `uniform vec3 top, horizon, bottom, sunDir, sunCol; uniform float sunAmt; varying vec3 vDir;
+  void main() {
+    vec3 d = normalize(vDir); float h = d.y;
+    vec3 c = h > 0.0 ? mix(horizon, top, smoothstep(0.0, 0.55, h)) : mix(horizon, bottom, smoothstep(0.0, -0.15, h));
+    float s = max(dot(d, normalize(sunDir)), 0.0);
+    c += sunCol * sunAmt * (pow(s, 900.0) * 2.0 + pow(s, 60.0) * 0.18 + pow(s, 8.0) * 0.05);
+    gl_FragColor = vec4(c, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16),
+  new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false }));
+skyDome.renderOrder = -1; skyDome.frustumCulled = false;
+if (GFX !== "flat") scene.add(skyDome);
+
+// The same sky, blurred, lights everything a little and shows in shiny metal (image-based
+// lighting). Rebuilt only when the sky colour changes or you step in or out of the warehouse.
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envScene = new THREE.Scene();
+const envU = Object.assign({}, skyU, { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, bottom: { value: new THREE.Color() }, sunAmt: { value: 0 } });
+const envMat = new THREE.ShaderMaterial({ uniforms: envU, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG.replace("#include <tonemapping_fragment>", ""), side: THREE.BackSide, depthWrite: false });
+envMat.toneMapped = false;
+envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 12), envMat));
+const envGround = new THREE.Mesh(new THREE.CircleGeometry(9.5, 24), new THREE.MeshBasicMaterial({ color: "#5a2a18", side: THREE.DoubleSide }));
+envGround.rotation.x = -Math.PI / 2; envGround.position.y = -0.6; envScene.add(envGround);
+let envRT = null, envKey = "";
+function updateEnv(inside, force) {
+  if (GFX === "flat") return;
+  const k = inside ? 0.28 : 1.0;   // under the roof most of the sky is hidden
+  const key = skyU.horizon.value.getHexString() + skyU.top.value.getHexString() + (inside ? "i" : "o");
+  if (!force && key === envKey) return;
+  envKey = key;
+  envU.top.value.copy(skyU.top.value).multiplyScalar(k);
+  envU.horizon.value.copy(skyU.horizon.value).multiplyScalar(k);
+  envU.bottom.value.copy(skyU.bottom.value).multiplyScalar(k * 0.6);
+  envU.sunAmt.value = 0;
+  envGround.material.color.copy(skyU.bottom.value).multiplyScalar(k * 0.35);
+  const rt = pmrem.fromScene(envScene, 0.02, 0.1, 50);
+  scene.environment = rt.texture;
+  if (envRT) envRT.dispose();
+  envRT = rt;
+}
+const _skyTmp = new THREE.Color();
+function updateSky(bg, night, sunUp) {
+  skyU.horizon.value.copy(bg);
+  // the zenith is darker and a little redder by day, deep blue-black at night
+  _skyTmp.copy(bg).multiplyScalar(night ? 0.35 : 0.55); _skyTmp.r *= night ? 0.8 : 1.05; _skyTmp.b *= night ? 1.4 : 0.9;
+  skyU.top.value.copy(_skyTmp);
+  skyU.bottom.value.copy(bg).multiplyScalar(0.75);
+  skyU.sunAmt.value += ((sunUp ? 1 : 0) - skyU.sunAmt.value) * 0.05;
+  skyDome.position.copy(camera.position);
+}
+
 // ---------------------------------------------------------------- the warehouse (his mind)
 // A big steel shed: 40 wide (x), 11 tall, 36 deep (z from -50 to -14), roll-up door in front.
 const W = { x0: -20, x1: 20, z0: -50, z1: -14, h: 11, doorHalf: 4.5, doorH: 7 };
-const wallMat = mat("#8a8f93"), ribMat = mat("#6d7377"), roofMat = mat("#4c5054"), floorMat = mat("#7b7d7c");
+const wallMat = surface("wall", { color: "#e4e8ea", metalness: 0.3, flat: "#8a8f93" }), ribMat = mat("#6d7377");
+const roofMat = surface("roof", { color: "#d8dcdd", metalness: 0.3, flat: "#4c5054" }), floorMat = surface("concrete", { color: "#d6d6d2", flat: "#7b7d7c" });
 const steelMat = mat("#c27c2c"), beamMat = mat("#3d4146");
 const walls = [];   // for collisions: [xmin, xmax, zmin, zmax]
 function wall(x0, x1, z0, z1, h = W.h, y = 0) {
   const w = x1 - x0, d = z1 - z0;
-  mesh(new THREE.BoxGeometry(w, h, d), wallMat, (x0 + x1) / 2, y + h / 2, (z0 + z1) / 2);
+  const wg = new THREE.BoxGeometry(w, h, d); wg.translate(0, y + h / 2, 0);   // so the wall texture starts at the floor
+  mesh(worldUV(wg, 4, W.h), wallMat, (x0 + x1) / 2, 0, (z0 + z1) / 2).userData.dressed = true;
   if (y === 0) walls.push([x0, x1, z0, z1]);
 }
 wall(W.x0, W.x1, W.z0, W.z0 + 0.4);
@@ -106,7 +283,7 @@ for (let x = W.x0 + 1; x < W.x1; x += 1.2) mesh(new THREE.BoxGeometry(0.25, W.h,
 mesh(new THREE.CylinderGeometry(0.45, 0.45, W.doorHalf * 2 + 0.6, 12), beamMat, 0, W.doorH + 0.2, W.z1 - 0.8).rotation.z = Math.PI / 2;
 [-1, 1].forEach((s) => mesh(new THREE.BoxGeometry(0.3, W.doorH, 0.5), mat("#d9b02b"), s * (W.doorHalf + 0.15), W.doorH / 2, W.z1 - 0.2));
 // roof, steel columns and ceiling beams
-mesh(new THREE.BoxGeometry(W.x1 - W.x0 + 1, 0.4, W.z1 - W.z0 + 1), roofMat, 0, W.h + 0.2, (W.z0 + W.z1) / 2);
+mesh(worldUV(new THREE.BoxGeometry(W.x1 - W.x0 + 1, 0.4, W.z1 - W.z0 + 1), 4), roofMat, 0, W.h + 0.2, (W.z0 + W.z1) / 2).userData.dressed = true;
 for (let z = W.z0 + 3; z < W.z1; z += 6) {
   mesh(new THREE.BoxGeometry(W.x1 - W.x0, 0.6, 0.3), beamMat, 0, W.h - 0.4, z);
   [W.x0 + 0.8, W.x1 - 0.8].forEach((x) => mesh(new THREE.BoxGeometry(0.4, W.h, 0.4), beamMat, x, W.h / 2, z));
@@ -115,8 +292,8 @@ for (let z = W.z0 + 3; z < W.z1; z += 6) {
 for (let z = W.z0 + 6; z < W.z1 - 2; z += 6)
   mesh(new THREE.PlaneGeometry(3, 2.2), new THREE.MeshBasicMaterial({ color: "#e8c9a8" }), 0, W.h - 0.01, z).rotation.x = Math.PI / 2;
 // concrete floor with painted aisle lines
-const floor = mesh(new THREE.BoxGeometry(W.x1 - W.x0, 0.1, W.z1 - W.z0), floorMat, 0, 0.05, (W.z0 + W.z1) / 2);
-floor.castShadow = false;
+const floor = mesh(worldUV(new THREE.BoxGeometry(W.x1 - W.x0, 0.1, W.z1 - W.z0), 4), floorMat, 0, 0.05, (W.z0 + W.z1) / 2);
+floor.castShadow = false; floor.userData.dressed = true;
 const lineMat = new THREE.MeshBasicMaterial({ color: "#d9b02b" });
 [-12.6, -9.6, -4.4, 4.4, 9.6, 12.6].forEach((x) =>
   mesh(new THREE.BoxGeometry(0.15, 0.02, 30), lineMat, x, 0.11, -33).castShadow = false);
@@ -1268,6 +1445,7 @@ grip.addEventListener("pointermove", (e) => { if (drag) setHeight(drag.h + e.cli
 grip.addEventListener("pointerup", () => { if (drag) setHeight(box.clientHeight, true); drag = null; });
 
 const clock = new THREE.Clock();
+let envTick = 0, envInside = null;
 const tmp = new THREE.Vector3();
 function frame() {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
@@ -1387,8 +1565,15 @@ function frame() {
   const fogFar = Math.min(160 - storm * 130, wnow.fog ? 32 : wnow.flurry ? 70 : wnow.sky === "hazy" ? 120 : 160);
   scene.fog.far += (fogFar - scene.fog.far) * dt; scene.fog.near = Math.min(40, scene.fog.far * 0.25);
   const k = night ? 0 : 1;
-  sun.intensity += (1.4 * k * (1 - storm * 0.75) + 0.05 - sun.intensity) * dt;
-  hemi.intensity += ((night ? 0.25 : 0.9) - hemi.intensity) * dt;
+  sun.intensity += ((GFX === "flat" ? 1.4 : 2.6) * k * (1 - storm * 0.75) + 0.05 - sun.intensity) * dt;
+  hemi.intensity += ((night ? 0.25 : GFX === "flat" ? 0.9 : 0.35) - hemi.intensity) * dt;
+  if (GFX !== "flat") hemi.color.lerp(night ? HEMI_NIGHT : HEMI_DAY, dt);   // moonless Mars nights are cold and blue
+  // sky dome, image lighting, and the sun's shadow box centred on you (snapped, so edges don't shimmer)
+  updateSky(scene.background, night, !night && !dusk && storm < 0.6);
+  if ((envTick++ % 45) === 0 || inside !== envInside) { envInside = inside; updateEnv(inside); }
+  if ((envTick % 120) === 1) dress(scene);
+  const sx = Math.round(you.x / 2) * 2, sz = Math.round(you.z / 2) * 2;
+  sun.target.position.set(sx, 0, sz); sun.position.set(sx + SUN_DIR.x * 100, SUN_DIR.y * 100, sz + SUN_DIR.z * 100);
   stars.material.opacity = 1 - k; stars.material.transparent = true; stars.visible = !!night;
   earth.visible = !!(night || dusk) && storm < 0.6; sunDisc.visible = !night && !dusk && storm < 0.6; stars.visible = !!(night || dusk) && storm < 0.6;
   if (dusk) stars.material.opacity = 0.8;
@@ -1413,4 +1598,5 @@ function frame() {
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
+dress(scene);
 requestAnimationFrame(frame);
