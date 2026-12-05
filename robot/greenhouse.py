@@ -5,7 +5,8 @@ visitor to walk in. It only works because a row of machines keeps it alive, the 
 greenhouse on Mars would need them:
 
 * power: a solar array and a battery bank (dust on the panels and dust storms cut the power;
-  when the battery runs low the machines shut down in order: lights, oxygen maker, heater last),
+  when the battery runs low the machines shut down in order: lights, oxygen maker, heater last;
+  in a big dust storm it hunkers down: no grow lights, a cooler thermostat),
   and a backup fuel cell that turns the oxygen maker's stored hydrogen (with a little oxygen) back
   into power when the battery is nearly flat;
 * an oxygen maker that splits water into oxygen and hydrogen and keeps the air at about 21 %;
@@ -159,20 +160,24 @@ def step(robot, t, minutes, daylight, storm, season):
     sun = (1.0 if daylight else 0.0) * (1 - 0.85 * storm) * (1 - f["dust"] / 100 * 0.8)
     made = C("GH_SOLAR", 2.0) * sun * (1 if works(f, "solar") else 0)
     shed = f["battery"] < 3
-    M["lights"]["on"] = not (f["battery"] < 25)
+    M["lights"]["on"] = not (f["battery"] < 40)      # the lights go first, early, to save the heater's power
     M["oxygen"]["on"] = not (f["battery"] < 12)
     M["heater"]["on"] = not shed
     for k in ("air", "water", "irrigation"):
         M[k]["on"] = not shed
+    # in a big dust storm the greenhouse hunkers down, like rovers do: no grow lights, a cooler thermostat
+    hunker = storm > 0.6
+    f["hunker"] = hunker
     # grow lights: at night and in thick dust, to stretch the plants' day
-    f["lights_on"] = works(f, "lights") and n > 0 and (not daylight or storm > 0.4)
-    # heater: a thermostat between 18 and 22 C
-    if f["temp"] < 18:
+    f["lights_on"] = works(f, "lights") and n > 0 and (not daylight or storm > 0.4) and not hunker
+    # heater: a thermostat between 18 and 22 C (10 and 14 C when hunkering down)
+    lo, hi = (10, 14) if hunker else (18, 22)
+    if f["temp"] < lo:
         f["heat_on"] = True
-    elif f["temp"] > 22:
+    elif f["temp"] > hi:
         f["heat_on"] = False
     heating = f["heat_on"] and works(f, "heater")
-    making_o2 = works(f, "oxygen") and f["o2_store"] < 100 and f["water"] > 5
+    making_o2 = works(f, "oxygen") and f["o2_store"] < (50 if hunker else 100) and f["water"] > 5
     load = C("GH_BASE_LOAD", 0.15) + (0.6 if heating else 0) + (0.35 if f["lights_on"] else 0) + (0.25 if making_o2 else 0)
     # the backup fuel cell: hydrogen from the oxygen maker (and a little stored oxygen) back into power
     f["fuel_cell"] = False
@@ -182,7 +187,7 @@ def step(robot, t, minutes, daylight, storm, season):
         f["o2_store"] = max(0.0, f["o2_store"] - fc * 0.02 * minutes)
         made += fc
         f["fuel_cell"] = True
-    f["battery"] = max(0.0, min(100.0, f["battery"] + (made - load) * minutes / C("GH_BATTERY", 12.0)))
+    f["battery"] = max(0.0, min(100.0, f["battery"] + (made - load) * minutes / C("GH_BATTERY", 16.0)))
     if f["battery"] <= 0 and not f.get("cut"):
         f["cut"] = True
         f["power_cuts"] += 1
@@ -190,7 +195,7 @@ def step(robot, t, minutes, daylight, storm, season):
     elif f["battery"] > 10:
         f["cut"] = False
     # dust settles on the panels, more in a storm
-    f["dust"] = min(100.0, f["dust"] + (C("GH_DUST", 0.004) + 0.05 * storm) * minutes)
+    f["dust"] = min(100.0, f["dust"] + (C("GH_DUST", 0.004) + 0.012 * storm) * minutes)
 
     # heat: sunlight through the glass, the heater, and the cold outside leaking in
     gain = 0.07 * sun + (0.3 if heating else 0)
@@ -207,7 +212,7 @@ def step(robot, t, minutes, daylight, storm, season):
                 add = min(85 - p["water"], 0.12 * minutes)
                 p["water"] += add
                 use += add * 0.05 / minutes
-        f["nutrients"] = max(0.0, f["nutrients"] - 0.0012 * n * minutes)
+        f["nutrients"] = max(0.0, f["nutrients"] - 0.0008 * n * minutes)
     transpire = 0.0025 * n * (1 if f["temp"] > 5 else 0.2)
     f["humidity"] = max(20.0, min(98.0, f["humidity"] + (transpire * 8 - (0.03 if air_ok else 0.004) * (f["humidity"] - 45) / 15) * minutes))
     back = transpire * 0.85 if air_ok and water_ok else 0.0
@@ -286,7 +291,7 @@ def plan(f, g, t):
     jobs = [("fix", k) for k in sorted(faults(f), key=lambda k: ORDER.index(k) if k not in ("heater", "hull") else -1)]
     if not works(f, "irrigation") and any(p["water"] < config.GARDEN_THIRSTY for p in _g.plants(g)):
         jobs.append(("water", ""))
-    if f["dust"] > 45:
+    if f["dust"] > 35:
         jobs.append(("brush", ""))
     if f["ice"] < 20:
         jobs.append(("ice", ""))
@@ -385,6 +390,8 @@ def pull(s, t, daylight):
         v += 0.35
     chores = sum(1 for task, _ in plan(f, g, t) if task in ("brush", "ice", "mix"))
     v += min(0.2, 0.08 * chores)
+    if f["dust"] > 60 or (f["battery"] < 25 and f["dust"] > 35) or f["nutrients"] < 12 or f["ice"] < 8:
+        v += 0.3             # dusty panels and a flat battery, no plant food, no ice: it can't wait
     if t - f.get("rounds_at", 0) > 20 * 3600:
         v += 0.12
     return v
@@ -467,7 +474,7 @@ def public(s, t):
                      "battery": int(f["battery"]), "water": int(f["water"]), "ice": int(f["ice"]),
                      "nutrients": int(f["nutrients"]), "o2_store": int(f["o2_store"]), "dust": int(f["dust"]),
                      "h2": int(f.get("h2", 0))},
-        "fuel_cell": bool(f.get("fuel_cell")),
+        "fuel_cell": bool(f.get("fuel_cell")), "hunker": bool(f.get("hunker")),
         "tank_max": C("GH_TANK", 250.0), "hopper_max": C("GH_HOPPER", 80.0),
         "heat_on": bool(f["heat_on"] and works(f, "heater")), "lights_on": bool(f["lights_on"]),
         "alarms": list(f.get("alarms") or []),

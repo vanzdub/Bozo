@@ -103,7 +103,9 @@ def score(s, t, daylight, storm):
     from . import greenhouse
     if not daylight or storm > 0.6:
         # only a real emergency in the greenhouse (freezing, losing pressure) gets him out of bed
-        return config.GH_NIGHT_CALL if greenhouse.night_call(s, t) else -9
+        # (in a thick storm by day, wilting plants count too: it's only a short walk)
+        urgent = greenhouse.night_call(s, t) or (daylight and greenhouse.critical(g["plant"], g) if g.get("plant") else False)
+        return config.GH_NIGHT_CALL if urgent else -9
     v = 0.04 + s["curiosity"] / 100 * 0.15 + thirst(g) * 0.75 + greenhouse.pull(s, t, daylight)
     if can_plant(g):
         v += 0.18

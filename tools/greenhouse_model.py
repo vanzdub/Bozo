@@ -282,18 +282,37 @@ def step_floor():
             box("BagSeam", (0.04, BASE - 0.08, 0.02), (x, BASE / 2, z), DARK, r)
 
 
+def rib(bm, x, n_seg=16, half_w=0.06, half_d=0.08):
+    """One steel rib: a rectangle swept along the arch (a single bent piece, no joints)."""
+    rings = []
+    for k in range(n_seg + 1):
+        th = math.pi * k / n_seg
+        z, y = arch(th)
+        # outward normal of the ellipse at this point (in the z-y plane)
+        nz, ny = math.cos(th) / HW, math.sin(th) / (TOP - BASE)
+        ln = math.hypot(nz, ny)
+        nz, ny = nz / ln, ny / ln
+        ring = []
+        for dx, dn in ((-half_w, -half_d), (half_w, -half_d), (half_w, half_d), (-half_w, half_d)):
+            ring.append(bm.verts.new(P(x + dx, y + ny * dn, z + nz * dn)))
+        rings.append(ring)
+    for k in range(n_seg):
+        a, b = rings[k], rings[k + 1]
+        for i in range(4):
+            j = (i + 1) % 4
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(rings[0])
+    bm.faces.new(list(reversed(rings[-1])))
+    bm.normal_update()
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+
+
 def step_ribs():
     r = ROOT["gh"]
     n = int(round((X1 - X0) / H["ribEvery"]))
     for i in range(n + 1):
         x = X0 + i * (X1 - X0) / n
-        n_seg = 12      # fewer pieces per rib than the glass has (a lighter file; it still reads as a curve)
-        pts = [(x, arch(math.pi * k / n_seg)[1], arch(math.pi * k / n_seg)[0]) for k in range(n_seg + 1)]
-        for k in range(n_seg):
-            (xa, ya, za), (xb, yb, zb) = pts[k], pts[k + 1]
-            ln = math.hypot(yb - ya, zb - za)
-            ang = math.atan2(yb - ya, zb - za)
-            box("Rib", (0.12, 0.16, ln + 0.16), (x, (ya + yb) / 2, (za + zb) / 2), FRAME, r, rot=(-ang, 0, 0))
+        make("Rib", lambda bm, x=x: rib(bm, x), Vector((0, 0, 0)), FRAME, r, smooth=False)
     # long purlins tying the ribs together
     for k in (2, 5, 9, 13, 16):
         z, y = arch(math.pi * k / ARCH_N)

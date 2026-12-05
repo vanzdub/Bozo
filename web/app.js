@@ -163,7 +163,7 @@ function showFacility(f) {
   $("gh-now").textContent = [f.job ? "he's " + f.job.words : "", f.alarms.length ? "alarm: " + f.alarms.join(", ") : ""].filter(Boolean).join(" · ");
   $("gh-now").classList.toggle("alarm", !!f.alarms.length);
   $("gh-read").textContent = "inside " + r.temp.toFixed(0) + " C (outside " + r.out_temp + " C) · oxygen " + r.o2.toFixed(1) + " % · CO2 " + r.co2 +
-    " ppm · " + r.pressure.toFixed(0) + " kPa · battery " + r.battery + " % · water " + r.water + " L" + (f.fuel_cell ? " · fuel cell on" : "");
+    " ppm · " + r.pressure.toFixed(0) + " kPa · battery " + r.battery + " % · water " + r.water + " L" + (f.fuel_cell ? " · fuel cell on" : "") + (f.hunker ? " · hunkered down for the dust storm" : "");
   f.machines.forEach((m) => {
     const li = el("li", "st-" + m.status);
     li.title = m.does;

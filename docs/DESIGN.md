@@ -1011,7 +1011,8 @@ still be what teaches him. `robot/smalltalk.py`:
   regulator that holds the air near 21 %; an air handler (fans, dust filter, a pump for Mars air: CO2 for the plants and
   pressure top-up); water recovery (ice hopper and melter, a condenser for the plants' breath, filters, a 250 L tank);
   drip irrigation with a nutrient doser; a heater against -70 C nights; grow lights for nights and storms; the pressure
-  hull (70 kPa). Low battery sheds the lights, then the oxygen maker, the heater last. Machines wear while they run and
+  hull (70 kPa). Low battery sheds the lights, then the oxygen maker, the heater last; in a big dust storm (strength
+  over 0.6) it hunkers down: no grow lights, thermostat 10-14 C, oxygen tanks kept half full. Machines wear while they run and
   fault by chance (more when worn): a clogged filter, a frozen ice line, a burnt-out element, a leaking seal... A fault
   stops that machine and the readings drift (cold nights, stale air, falling pressure, dry pots). The room's light,
   warmth, CO2, food and pressure set how fast the plants grow (`garden.env`); cold or thin air hurts them.
