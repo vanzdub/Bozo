@@ -115,6 +115,7 @@
     }
   }
   $("sound-toggle").addEventListener("click", () => setSound(!sound.on));
+  window.addEventListener("bozo-talk", (e) => { if (e.detail && !e.detail.typing) beep(); });   // he beeps as he speaks
   if (store.get("bozo-sound") === "1") {
     // browsers only allow sound after a click: switch it back on with the first one
     $("sound-toggle").setAttribute("aria-pressed", "true");

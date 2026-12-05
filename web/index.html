@@ -150,13 +150,14 @@
     <div class="card">
     <h2 class="chat-title">Chat with Bozo</h2>
     <ol id="chat-log" class="chat-log" aria-live="polite"></ol>
+    <div id="chat-chips" class="chat-chips" hidden aria-label="Quick replies"></div>
     <form id="chat">
       <div class="row">
         <label for="chat-text" class="visually-hidden">Say something to Bozo</label>
         <input id="chat-text" maxlength="280" placeholder="say anything..." autocomplete="off" required>
         <button type="submit">Send</button>
       </div>
-      <p class="hint">Chat isn't saved. If you mention a fact ("a cat is a mammal"), he checks it like a lesson and may remember it.</p>
+      <p class="hint">Chat isn't saved. He only remembers small things about you for next time (how you felt, a favourite thing you told him), never your words. If you mention a fact ("a cat is a mammal"), he checks it like a lesson and may remember it.</p>
     </form>
     </div>
   </section>

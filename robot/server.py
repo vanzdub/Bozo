@@ -1,6 +1,7 @@
 """Local web server (standard library only).
 
 Public:  GET /  /api/state  /api/wall  /api/racks  /api/research_rack     POST /api/teach  /api/chat
+         GET /api/chat/hello (he speaks first)
 Admin:   GET /admin and /api/admin/*  (only from this computer + admin token)
 
 The life loop runs in a background thread on the real clock.
@@ -409,6 +410,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, app.mind())
             if path == "/api/hello":       # who is this visitor to him, and does he have news for them?
                 return self._send(200, app.hello(self._who()))
+            if path == "/api/chat/hello":  # he speaks first when the chat opens (once per conversation)
+                with app.lock:
+                    return self._send(200, app.chat.greet(self._who(), creator=self._is_creator()))
             if path == "/api/you":         # what he remembers about this visitor, for this visitor only
                 with app.lock:
                     return self._send(200, faces.about(app.robot, self._who(), time.time()))
@@ -484,7 +488,7 @@ class Handler(BaseHTTPRequestHandler):
                 with app.lock:
                     res, job = app.chat.prepare(text, name, who, creator=self._is_creator())
                     if job:
-                        res["reply"] = app.chat.run_ai(job)
+                        app.chat.finish(res, job)
                     if res.get("lesson_id"):
                         res["badge"] = STATUS_TEXT.get(res.get("status"), res.get("status"))
                     app.robot.save()

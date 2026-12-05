@@ -947,3 +947,35 @@ Looks only: no game rule, spot, collision or timing changed.
 - **Phones** get `low` quality automatically (pixel ratio 1.5, 1024 shadow map, no fine bumps on small parts).
   `?gfx=low|high` forces one, `?gfx=flat` shows the old flat colours. The server serves only
   `/textures/<name>.webp` from `web/textures/`.
+
+## 35. Chatting feels like talking to him (2026-12-05, owner asked "make him feel like he's really talking to you")
+`robot/talk.py` and `robot/chat.py`. Plain rules; an AI key only rewords one line. The lesson, fact-check,
+promise and limit rules of section 19 are unchanged.
+- **He answers in lines, not a block.** `/api/chat` now also returns `parts` (one to three lines: an opener,
+  the answer, a question back), `typing` (ms of "typing..." before each line: longer lines, a drained or sleepy
+  robot and a muddled one type slower), `emote` (how he moves in 3D), `asks` and `chips` (quick replies).
+  `reply` is still the whole text, so older pages keep working.
+- **He speaks first.** `GET /api/chat/hello` (read only, once per conversation) gives an opener that depends on
+  how he is: woken up (yawn), busy racking a lesson, low battery, lonely, muddled, proud of something he learned
+  today, or the weather. Someone he has chatted with before is greeted by what he remembers about them.
+- **He asks back** and understands the answer: "and you? how are you?", favourite animal / food / colour / place /
+  season / game, "do you like dogs?", "what should I learn next?", his own open question ("what is a volcano?").
+  An answer to "what is a X?" ("an animal that barks") becomes the lesson "A X is an animal that barks" and goes
+  through `Teacher.teach` like any lesson. A favourite he knows nothing about becomes a promise to look it up.
+  A fact always wins over an answer. He doesn't ask again if his question was ignored, and lets it go.
+- **Conversation memory.** RAM only, by salted hash: the last 8 lines, his open question, gone after 30 quiet
+  minutes or a restart. Never written to disk.
+- **Pals** (kv `chat_pals`, by salted hash, at most 400, oldest dropped): number of chats, last time, the last
+  coarse feeling ("good"/"low"), up to 4 favourites as one short safety-checked word each, and up to 5 topics
+  *from his own memory* that came up. No chat text. Next visit: "are you feeling better than yesterday?",
+  "you're the one who likes octopus, right?", "who am I?" lists them.
+- **3D view** (`web/world.js`, event `bozo-talk`): while typing he stops walking, turns to you, tilts his head
+  and blinks his bulb; each line shows in a speech bubble (readable from further away) with a pose: wave, nod,
+  think (hand to chin), shrug, happy bounce, arms up, sad droop, yawn, looking up; a question ends with a
+  head tilt. Typing in the chat box makes him turn and listen (`bozo-listen`). With sound on he beeps each line.
+- **Page:** typing dots, lines pop in one at a time, quick-reply chips, the placeholder says "answer him..." when
+  he asked something, and the chat survives tab switches and reloads in this browser tab (sessionStorage only).
+- **AI key (optional):** the model gets the conversation so far, his mood, battery, weather, last dream and what
+  he remembers about the visitor, and may reword only the middle line, inside `LLM_CHAT_SHARE` of the daily cap.
+  If his own question follows, a model line that asks a question is dropped for the rules line.
+- Nothing here changes needs, memories, fuel, verdicts or progress (tested).
