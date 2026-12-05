@@ -812,7 +812,7 @@ numbers in `config.py` under "Tim Bolts".
 - Coins are pocket money only: never fuel, memories or hidden progress; visitors can't give coins; the AI can only
   pick `cafe` from the rules' menu when the world allows it. It feeds the event log ("went to Tim Bolts for..."),
   the diary, habits and a character line ("is a regular at Tim Bolts").
-- **3D**: the kiosk stands west of the antenna at (-28, -2) with a striped awning, a cup on the roof, a menu board
+- **3D**: the kiosk stands right beside the arrival path at (10, 8), its window facing the path with a striped awning, a cup on the roof, a menu board
   and an open/closed light; his cup steams on the counter while he is there. It is on the minimap (teal square)
   and looking at it shows his coins and opening hours. The status strip shows his card.
 - **Model** (2026-12-04): the kiosk itself is a glTF model, `web/models/kiosk.glb` (about 180 KB), built from code

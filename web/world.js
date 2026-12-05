@@ -170,7 +170,7 @@ for (let i = 0; i < 70; i++) {
   const a = i * 2.39, r = 14 + ((i * 37) % 80);
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   if (Math.abs(x) < 24 && z < 0 && z > -54) continue;
-  if (Math.hypot(x + 28, z + 2) < 9) continue;     // keep the ground clear around the Tim Bolts kiosk
+  if (Math.hypot(x - 10, z - 8) < 9) continue;     // keep the ground clear around the Tim Bolts kiosk
   if ((x > GH.x - 12 && x < GH.x + 16 && z > GH.z - 11 && z < GH.z + 6.5) || Math.hypot(x - 33, z + 1) < 5 || Math.hypot(x - 40, z - 24) < 6) continue;   // greenhouse, booth, station
   const s = 0.3 + ((i * 13) % 10) / 8;
   const rock = mesh(GFX === "flat" ? new THREE.DodecahedronGeometry(s, 0) : rockGeo(s, i), rockMat, x, duneHeight(x, z) + s * (GFX === "flat" ? 0.4 : 0.25), z);
@@ -666,8 +666,8 @@ function thingText(obj) {
 // ---------------------------------------------------------------- Tim Bolts, the old coffee kiosk (robot/cafe.py)
 // An original parody kiosk (its own teal-and-cream look, a lightning-bolt sign), not any real chain.
 // Research earns him Bolt coins; he rolls over here to spend them on warm oil and Bolt Bits.
-const KIOSK = { x: -28, z: -2 };
-const kiosk = new THREE.Group(); kiosk.position.set(KIOSK.x, 0, KIOSK.z); kiosk.rotation.y = Math.PI / 2; kiosk.scale.setScalar(1.25); scene.add(kiosk);
+const KIOSK = { x: 10, z: 8 };   // right beside the path where you arrive, serving window facing it
+const kiosk = new THREE.Group(); kiosk.position.set(KIOSK.x, 0, KIOSK.z); kiosk.rotation.y = -Math.PI / 2; kiosk.scale.setScalar(1.25); scene.add(kiosk);
 const kioskMeshes = [];
 const creamMat = mat("#efe3c8"), tealMat = mat("#1f7a78"), kioskTrim = mat("#2b2f33");
 const km = (geo, m, x, y, z) => { const o = mesh(geo, m, x, y, z, kiosk); kioskMeshes.push(o); return o; };
@@ -725,7 +725,7 @@ const kioskBits = mesh(new THREE.BoxGeometry(0.3, 0.16, 0.2), mat("#d9b02b"), -0
 const steam = [0, 1, 2].map((i) => mesh(new THREE.SphereGeometry(0.06, 6, 6),
   new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.5 }), 0, 0.4 + i * 0.15, 0, kioskCup));
 const kioskLight = new THREE.PointLight("#ffc27a", 0, 10, 1.5); kioskLight.position.set(0, 2.2, 3); kiosk.add(kioskLight);
-walls.push([KIOSK.x - 2.5, KIOSK.x + 3.4, KIOSK.z - 4.0, KIOSK.z + 3.4]);   // the bin stands out on one side
+walls.push([KIOSK.x - 3.4, KIOSK.x + 2.5, KIOSK.z - 3.4, KIOSK.z + 4.0]);   // the bin stands out on one side
 function kioskText() {
   const cf = (st && st.cafe) || {};
   const order = st && st.action === "cafe" && cf.order && cf.order.length ? "  · Bozo is having " + cf.order.join(" and ") : "";
@@ -810,7 +810,7 @@ if (MODEL !== "off") {
 // where he goes for each action
 const SPOTS = {
   recharge: [14, -3.5], sleep: [-13, -47.5], sort_racks: [0, -32], draw: [-12, -18.6], research: [13, -47.6], browse: [-4, -47.1],
-  ponder: [0, -40], wander: [24, 16], watch_sky: [-8, 14], tinker: [24, -8.5], cafe: [KIOSK.x + 4.4, KIOSK.z],
+  ponder: [0, -40], wander: [24, 16], watch_sky: [-8, 14], tinker: [24, -8.5], cafe: [KIOSK.x - 4.4, KIOSK.z],
   garden: [GH.x + 4.5, GH.z], visit: [36.6, 23.2], repair_shop: [30.2, -1],
 };
 bozo.position.set(0, 0, -10);
@@ -1504,7 +1504,7 @@ function frame() {
   arms[0].rotation.z = st && st.mood === "lonely" && !moving ? -2.4 + Math.sin(t * 5) * 0.3 : 0;
   // face the work when he is there
   if (!moving) {
-    const faceTo = { draw: Math.PI, research: Math.PI, browse: Math.PI, tinker: Math.PI, sort_racks: Math.PI, recharge: Math.PI * 0.75, watch_sky: Math.PI * 1.2, cafe: -Math.PI / 2,
+    const faceTo = { draw: Math.PI, research: Math.PI, browse: Math.PI, tinker: Math.PI, sort_racks: Math.PI, recharge: Math.PI * 0.75, watch_sky: Math.PI * 1.2, cafe: Math.PI / 2,
       garden: gh.spot().face, repair_shop: Math.PI / 2, visit: Math.PI * 0.25 }[a];
     if (faceTo != null) { let dr = faceTo - bozo.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); bozo.rotation.y += dr * Math.min(1, dt * 2); }
   }
