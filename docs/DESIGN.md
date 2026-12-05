@@ -305,6 +305,16 @@ stocks.
   Real people are drawn as crude symbolic sketches of associated things.
 - **Drawing skill** is a number that grows with log(memories): steadier lines,
   more objects, better colour matching over months.
+- **Details** (added 2026-12-05 at the owner's request, web/draw.js `DETAILS`):
+  each shape adds small touches once the drawing's own skill passes a step:
+  0.25 (~9 lessons) windows, faces, leaves, wing and fin lines; 0.4 (~40)
+  chimneys with smoke, apples, scales, feet, plus clouds and grass tufts in the
+  backdrop; 0.55 (~250) a sun or moon in the corner, pebbles, puffs, paths;
+  0.7 (~1,600) far-off birds and little flowers. Unsure lessons count 0.15 less.
+  Details use their own random stream, so the base picture never moves, and
+  they still go through the wobbly crayon so he stays childlike. Since every
+  spec already stores its skill, old pictures get the details that skill earned;
+  no redraw is needed and the curve itself is unchanged.
 - The browser renders specs with wobbly multi-pass strokes, crayon-like
   texture and a rough paper background. No web images are fetched or traced.
 
