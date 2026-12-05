@@ -580,7 +580,7 @@ def build_research_rack(wh):
 def build_kiosk():
     c = coll("Tim Bolts Kiosk")
     s = 1.25    # the page shows the kiosk 1.25x bigger than its model units
-    holder = empty("Tim Bolts Kiosk", (-28, 0, -2), (0, math.pi / 2, 0), size=2, kind="ARROWS", collection=c)
+    holder = empty("Tim Bolts Kiosk", (10, 0, 8), (0, -math.pi / 2, 0), size=2, kind="ARROWS", collection=c)
     root, _ = run_model_script("kiosk_model.py", "kiosk", "Kiosk Model", "Kiosk", holder, (0, 0, 0), scale=s, collection=c)
     CUR["coll"] = c
     sign = empty("Kiosk Sign", (-0.5 * s, 4.0 * s, 1.2 * s), parent=holder, size=0.3)
@@ -842,7 +842,7 @@ def build_characters():
 # ------------------------------------------------------------------ game spots, lights, cameras
 SPOTS = {"recharge": (14, -3.5), "sleep": (-13, -47.5), "sort_racks": (0, -32), "draw": (-12, -18.6), "research": (13, -47.6),
          "browse": (-4, -47.1), "ponder": (0, -40), "wander": (24, 16), "watch_sky": (-8, 14), "tinker": (24, -8.5),
-         "cafe": (-23.6, -2), "garden": (-14.5, 9), "visit": (36.6, 23.2), "repair_shop": (30.2, -1)}
+         "cafe": (5.6, 8), "garden": (-14.5, 9), "visit": (36.6, 23.2), "repair_shop": (30.2, -1)}
 
 
 def build_spots():
@@ -861,7 +861,7 @@ CAMS = {   # name: (three.js position, three.js target, lens mm)
     "Cam 1 Overview": ((52, 34, 34), (2, 0, -12), 30),
     "Cam 2 Warehouse Inside": ((-2, 4.2, -15.5), (2, 2.2, -44), 22),
     "Cam 3 Bozo at the Door": ((7.4, 2.4, -2.2), (2.4, 1.4, -8.8), 40),
-    "Cam 4 Tim Bolts Kiosk": ((-19, 3.6, -7.5), (-28, 2.4, -2), 32),
+    "Cam 4 Tim Bolts Kiosk": ((1, 3.6, 13.5), (10, 2.4, 8), 32),
     "Cam 5 Greenhouse": ((-1, 6.5, 22), (-19, 1.5, 9), 30),
     "Cam 8 Greenhouse Inside": ((-11.6, 1.8, 9.2), (-26, 1.3, 8.4), 22),
     "Cam 6 Fix-It Booth and Station": ((21, 7, -13), (37, 1.5, 9), 30),
