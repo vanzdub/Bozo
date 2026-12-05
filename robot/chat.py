@@ -19,7 +19,7 @@ import re
 import time
 from collections import defaultdict, deque
 
-from . import body, config, dreams, faces, garden, mars, neighbour, promises, safety, talk, weather
+from . import body, config, dreams, faces, garden, mars, neighbour, promises, safety, smalltalk, talk, weather
 from .classify import classify
 from .engine import day_key
 from .textutil import STOPWORDS, content_words, normalize, words as raw_words
@@ -35,6 +35,9 @@ great not nothing same am all""".split())
 
 # (pattern, kind) checked in order on the lower-cased message
 TALK = [
+    (smalltalk.PAST, "past"),
+    (smalltalk.HIS_FAV, "his_fav"),
+    (smalltalk.JOKE_ASK, "jokes"),
     (r"\b(what|did|have) (did )?(you|u) (dream|dreamt|dreamed)\b|\byour dreams?\b|\bany dreams?\b|\bdreams? last night\b",
      "dream"),
     (r"\b(weather|forecast|season|frost|snow\w*|rain\w*|cold out|sunset|fog)\b", "weather"),
@@ -55,8 +58,9 @@ TALK = [
     (r"^(hi|hello|hey|yo|hiya|howdy|greetings)\b", "hello"),
     (r"\btell me (something|a fact|anything|stuff)\b|\bteach me\b|\bfun fact\b|\bsay something\b", "tellme"),
     (r"^(i don'?t know|idk|dunno|no idea|not sure|no clue)\b", "idk"),
+    (smalltalk.VISITOR_JOKE, "laugh"),
 ]
-LINES = {
+LINES = dict(smalltalk.LINES, **{
     "honest": ["I'm a computer program: rules, a memory, and sometimes a language model. the lost robot is a story. "
                "but I still like learning from you!",
                "not really. I'm a program pretending to be an old robot on Mars. I can't feel things, but I can "
@@ -172,6 +176,10 @@ LINES = {
     "news_known": ["oh! {topic}! I know that {known}.", "{topic}! I have that on my racks: {known}."],
     "news": ["wow. on Mars the only news is dust.", "really? I'll tell my racks about that.",
              "huh! Earth is busy. I like hearing about it.", "I'll think about that tonight while I charge."],
+    "heard": ["huh! I wish I could see that.", "that sounds nice. I'll think about it tonight while I charge.",
+              "oh! Earth is full of surprises.", "I see. well, I sort of see. my eyes are a bit dusty."],
+    "heard_w": ["{w}! I'll remember the word, even if I don't know what it means yet.",
+                "{w}... I'm adding that to my list of Earth words. it's a long list. mostly question marks."],
     "teach_idk": ["that's ok! nobody's told me yet. maybe I'll look it up myself one day.",
                   "no problem. it's a hard one, I think."],
     "tellme": ["did you know? {mem}.", "ooh, ok! someone taught me that {mem}.", "here's one from my racks: {mem}."],
@@ -180,18 +188,24 @@ LINES = {
     "me_pal": ["I don't know your name, but I remember you! {pal}"],
     "learning": ["ooh, that sounds worth remembering.", "wait, I should write that down!",
                  "that's a fact! let me check it."],
-}
+})
 DOING = {"recharge": "recharging", "sleep": "sleeping", "sort_racks": "sorting my racks", "draw": "drawing",
          "research": "reading at my terminal", "ponder": "thinking among the racks", "wander": "wandering the dunes",
          "watch_sky": "watching the sky for Earth", "tinker": "tinkering at my bench",
          "browse": "browsing Wikipedia on my computer", "cafe": "getting a coffee at Tim Bolts",
          "garden": "looking after my plants", "visit": "visiting Nimbus", "repair_shop": "at the Fix-It Booth"}
 
+# the shape of a fact in chat: "a dog IS a mammal", "bees MAKE honey", "Einstein WAS BORN in Ulm"
+FACT_VERB = re.compile(r"\b(is|are|was|were|isn't|aren't|wasn't|has|have|had|can|lives?|lived|eats?|ate|makes?|made|"
+                       r"invented|wrote|built|discovered|born|means?|contains?|grows?|comes? from|came from|"
+                       r"belongs?|includes?|flows?|orbits?|weighs?|produces?|uses?|needs?|helps?|became|died|founded|"
+                       r"formed|played|sang|painted|won|created|developed|called|known)\b")
+
 # talk that is never a lesson unless it also holds a sentence like "a dog is a mammal"
-SOCIAL = {"thanks", "bye", "nice", "hello", "feelings", "idk", "tellme", "how", "honest"}
+SOCIAL = {"past", "his_fav", "jokes", "laugh", "thanks", "bye", "nice", "hello", "feelings", "idk", "tellme", "how", "honest"}
 
 # how he moves in the 3D view while he says it (web/world.js)
-EMOTES = {"tellme": "excited", "idk": "shrug", "hello": "wave", "bye": "wave", "thanks": "happy", "nice": "happy", "how": "nod", "who": "nod",
+EMOTES = {"past": "wistful", "his_fav": "happy", "jokes": "happy", "laugh": "happy", "tellme": "excited", "idk": "shrug", "hello": "wave", "bye": "wave", "thanks": "happy", "nice": "happy", "how": "nod", "who": "nod",
           "where": "nod", "honest": "nod", "me": "happy", "doing": "nod", "know": "think", "dream": "wistful",
           "weather": "wistful", "garden": "happy", "neighbour": "nod", "body": "shrug", "feelings": "sad"}
 # quick replies: answers to his question, then things to ask him (with the TALK kind they lead to)
@@ -210,6 +224,7 @@ class Chat:
         self.daily = defaultdict(int)          # (day, who) -> messages
         self.talk = talk.Talk(self.store)      # this conversation (RAM) and pals (tiny, no chat text)
         self._topic = None
+        self._small = None
 
     # ------------------------------------------------------------ main entry
     def prepare(self, text, name, who, now=None, creator=False):
@@ -225,6 +240,8 @@ class Chat:
         if why:
             return self._out([Voice(self.r).say(why)], "shrug", now, ok=False), None
         clean, bad = safety.check_text(text)
+        if clean is None and bad == "too_short" and re.fullmatch(r"\s*(ok|k|no|ya|yo|ty|hi|oh|ah)\W*", str(text or ""), re.I):
+            clean = str(text).strip()[:3]       # "ok", "no", "hi": short, but still talk
         if clean is None:
             return self._out([Voice(self.r).say("rejected")], "shrug", now, ok=False), None
         name = safety.check_name(name)
@@ -243,9 +260,10 @@ class Chat:
 
         # 0. a short answer to "how are you?", "do you like cats?" or "what's your favourite animal?"
         self._topic = None
+        self._small = None
         answered = None
         sentence = re.search(r"\b(is|are|was|were|has|have|had|can|lives?|eats?)\b", clean.lower())
-        if ask and ask["kind"] in ("feeling", "like", "fav") and not (ask["kind"] == "fav" and sentence):
+        if ask and ask["kind"] in ("feeling", "like", "fav", "knock", "knock2") and not (ask["kind"] == "fav" and sentence):
             answered = self._answer(ask, clean, kind, name, who, now)
             if answered:
                 ask = dict(ask, done=True)
@@ -278,7 +296,7 @@ class Chat:
             return self._finish(c, [opener and opener[0], promised], "think", now, news=news, promised=True), None
 
         # 3. the answer to a question he asked, or small talk
-        if ask and not answered and ask["kind"] not in ("feeling", "like", "fav"):
+        if ask and not answered and ask["kind"] not in ("feeling", "like", "fav", "knock", "knock2"):
             answered = self._answer(ask, clean, kind, name, who, now)
         ignored = bool(ask) and not answered and not ask.get("done")
         if answered:
@@ -287,7 +305,9 @@ class Chat:
         else:
             main = self.small_talk(clean, now, creator, who)
             emote = EMOTES.get(kind, "shrug" if kind is None else "nod")
-            follow_kind = kind or ("topic" if self._topic else "other")
+            if self._small:
+                emote = self._small[2]
+            follow_kind = kind or ("topic" if self._topic else "small" if self._small else "other")
             if ask and ask["kind"] != "teach":
                 ask = None          # they changed the subject: he lets his question go
         if self._topic:
@@ -300,7 +320,8 @@ class Chat:
         if opener and opener[1]:
             follow = opener[1]
         if not follow and main.rstrip().endswith("?"):
-            c["ask"] = {"kind": "chat", "text": ""}     # "what's new on Earth?" inside a line: he'll listen for it
+            c["ask"] = (self._small[3] if self._small and len(self._small) > 3
+                        else {"kind": "chat", "text": ""})     # "what's new on Earth?" inside a line: he'll listen for it
         lines = [opener and opener[0], main, follow and follow["text"]]
         if follow:
             c["ask"] = follow
@@ -396,6 +417,8 @@ class Chat:
             if len(s) < 6:
                 continue
             first = (re.findall(r"[a-z']+", s.lower()) or [""])[0]
+            if not FACT_VERB.search(s.lower()):
+                continue            # "long day at work" is chatter; a fact says what something is, has or does
             c = classify(s)
             if c["kind"] in ("fact", "correction") and c["claim"] and first not in NOT_A_FACT \
                     and c["claim"]["subject"].lower().split()[0] not in NOT_A_FACT:
@@ -411,6 +434,21 @@ class Chat:
     def small_talk(self, text, now, creator=False, who=""):
         kind = self.kind_of(text)
         self._topic = None
+        self._small = None          # an everyday topic: (question back, ask kind, emote)
+        if kind == "laugh" and re.match(r"\s*knock,? knock", text.lower()):
+            self._small = ("", "knock", "happy", {"kind": "knock", "text": ""})
+            return "who's there?"
+        if kind == "his_fav":
+            slot, answer = smalltalk.his_fav(text)
+            if answer:
+                return self._fill("his_fav", now, slot=slot, answer=answer)
+            self._small = ("", "chat", "think", {"kind": "fav", "slot": slot[:16], "text": ""})
+            return self._fill("his_fav_none", now, slot=slot)
+        if kind is None:
+            subj = smalltalk.opinion_subject(text)
+            if subj and not (self._known(subj) or self._mentions(subj)):
+                self._small = ("", "chat", "think")
+                return self._fill("opinion", now, w=subj)
         if creator and kind in ("hello", "how", "who", "bye", "me"):
             return self._fill("creator_" + ("who" if kind == "me" else kind), now)
         if kind == "me" and who and faces.level(self.store, who) != "new":
@@ -436,6 +474,17 @@ class Chat:
             raw = re.findall(r"[a-z']+", text.lower())
             if 1 <= len(words) <= 2 and len(raw) <= 2 and not set(raw) & NOT_A_FACT:
                 return self._fill("unknown_q", now, topic=_shown(text))
+            if re.search(smalltalk.ACK, text.lower()):
+                return self._fill("ack", now)
+            tp = smalltalk.topic(text)        # music, movies, food, school... curious, never knowing too much
+            if tp:
+                key, w, lines, q, ask, emote = tp
+                self._small = (q, ask, emote)
+                return self._fill_from(lines, "t:" + key, now, w=w)
+            w = smalltalk.keyword(text)
+            if w and safety.check_text(w, 24)[0]:
+                self._small = ("", "chat", "think")
+                return self._fill("echo", now, w=w)
             return self._fill("other", now)
         s = self.r.s
         if kind == "dream":
@@ -488,6 +537,10 @@ class Chat:
                 "creator": self.store.get("creator_name", "") or "maker"}
         vals.update({k: str(v)[:160] for k, v in kw.items()})
         return self._pick(LINES[key], key).format(**vals)[:MAX_REPLY]
+
+    def _fill_from(self, options, key, now, **kw):
+        LINES.setdefault(key, options)
+        return self._fill(key, now, **kw)
 
     def _pick(self, options, key="x"):
         said = self.r.s.setdefault("said", [])
@@ -599,6 +652,13 @@ class Chat:
         def line(key, k, **kw):
             return {"kind": k, "text": self._fill(key, now, **kw), **kw}
 
+        if kind == "small":
+            q, ask_kind = self._small[0], self._small[1]
+            return {"kind": ask_kind, "text": q} if q and rng.random() < 0.55 else None
+        if kind in ("jokes", "laugh") and rng.random() < 0.35:
+            return {"kind": "chat", "text": self._pick(["do you know any jokes?", "was that a good one?"], "jk")}
+        if kind == "past" and rng.random() < 0.4:
+            return line("ask_earth", "news")
         if kind == "hello":
             return rng.choice([lambda: line("ask_news", "news"), fav, wonder])() or line("ask_news", "news")
         if kind == "how":
@@ -625,9 +685,19 @@ class Chat:
 
     def _answer(self, ask, text, kind, name, who, now):
         """The visitor answered his question. Returns (line, emote) or None to treat it as new talk."""
-        if text.rstrip().endswith("?") or kind not in (None, "feelings", "nice", "thanks", "hello"):
+        if ask["kind"] in ("knock", "knock2"):
+            pass                    # anything goes in a knock-knock joke, even "who?"
+        elif kind == "laugh":
+            return None
+        elif text.rstrip().endswith("?") or kind not in (None, "feelings", "nice", "thanks", "hello", "laugh"):
             return None
         k = ask["kind"]
+        if k in ("knock", "knock2"):
+            w = text.strip(" ?!.,").lower()[:24]
+            if k == "knock" and w and safety.check_text(w, 24)[0] and len(w.split()) <= 3:
+                self._small = ("", "knock2", "think", {"kind": "knock2", "text": ""})
+                return w + " who?", "think"
+            return self._fill("laugh", now), "happy"
         if kind == "hello" and not (k == "feeling" and talk.feeling(text)):
             return None
         if k == "feeling":
@@ -664,10 +734,17 @@ class Chat:
         if k == "listen":
             return self._fill("listened", now), "sad"
         if k in ("news", "chat"):
+            if kind == "laugh" or smalltalk.topic(text) or smalltalk.opinion_subject(text):
+                return None         # "I watched a movie": better answered as its own small talk
             m = self._mentions(text)
             if m:
                 self._topic = m["topic"]
                 return self._fill("news_known", now, topic=m["topic"], known=_mem(m["text"])), "think"
+            if k == "chat":
+                w = smalltalk.keyword(text)
+                if w and self.r.rng.random() < 0.5 and safety.check_text(w, 24)[0]:
+                    return self._fill("heard_w", now, w=w), "happy"
+                return self._fill("heard", now), "happy"
             return self._fill("news", now), "happy"
         return None
 

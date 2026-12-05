@@ -2,7 +2,9 @@
 import os, tempfile, unittest
 
 from robot import talk
-from robot.chat import Chat
+from robot.chat import Chat, LINES
+
+LINES_OTHER = LINES["other"]
 from robot.engine import Robot
 from robot.lessons import Teacher
 from robot.llm import LLM
@@ -150,6 +152,52 @@ class Conversation(unittest.TestCase):
             self.assertFalse(say(c, m, T0 + 30 * i)["learned"], m)
         self.assertEqual(st.q("select count(*) n from lessons")[0]["n"], 0)
         self.assertTrue(say(c, "hey bozo! a dog is a mammal", T0 + 200)["learned"])
+
+    def test_everyday_small_talk_is_lively_but_knows_nothing_new(self):
+        from robot import smalltalk
+        st, r, c = make()
+        samples = {"music": "i love this song", "screen": "i watched a movie", "games": "i was playing minecraft",
+                   "sport": "i have hockey practice", "food": "i had pizza for dinner", "pets": "my kitten is asleep",
+                   "school": "my homework was annoying", "work": "long day at work", "people": "my sister is here",
+                   "travel": "we went to the beach", "party": "it's my birthday", "phone": "i'm on my phone",
+                   "sky": "look at the moon tonight"}
+        self.assertEqual(set(samples), {t[0] for t in smalltalk.TOPICS})
+        generic = set(smalltalk.LINES["echo"]) | set(LINES_OTHER)
+        for i, (key, msg) in enumerate(samples.items()):
+            self.assertEqual(smalltalk.topic(msg)[0], key, msg)
+            res = say(c, msg, T0 + 30 * i, who="t%d" % i)
+            self.assertNotIn(res["parts"][-1 if len(res["parts"]) == 1 else 0], generic, msg)
+        self.assertEqual(smalltalk.topic("we went to the beach")[1], "beach")
+        self.assertEqual(st.count_memories(), 0)              # talk never adds memories
+
+    def test_about_him_jokes_and_knock_knock(self):
+        st, r, c = make()
+        self.assertIn("rust", say(c, "what's your favourite colour?", T0)["reply"])
+        self.assertEqual(say(c, "how did you get to mars?", T0 + 20, "b")["emote"], "wistful")
+        c.talk.convo("c", T0)["greeted"] = True
+        self.assertIn(say(c, "tell me a joke", T0 + 40, "c")["parts"][0], LINES["jokes"])
+        c.talk.convo("k", T0)["greeted"] = True
+        self.assertEqual(say(c, "knock knock", T0 + 60, "k")["parts"][0], "who's there?")
+        self.assertEqual(say(c, "lettuce", T0 + 70, "k")["parts"][0], "lettuce who?")
+        res = say(c, "lettuce in, it's cold out here", T0 + 80, "k")
+        self.assertEqual(res["emote"], "happy")
+        self.assertFalse(res["learned"])
+        # he asks theirs back when he has no favourite, and remembers it
+        c.talk.convo("f", T0)["greeted"] = True
+        say(c, "what's your favourite shoe?", T0 + 90, "f")
+        say(c, "boots", T0 + 100, "f")
+        self.assertEqual(c.talk.pal("f")["favs"].get("shoe"), "boots")
+
+    def test_teaching_in_chat_still_works(self):
+        st, r, c = make()
+        res = say(c, "i had pizza today. a dog is a mammal", T0)
+        self.assertTrue(res["learned"])
+        self.assertEqual(res["status"], "confirmed")
+
+    def test_short_talk_is_not_rejected(self):
+        st, r, c = make()
+        for i, m in enumerate(["ok", "no", "hi"]):
+            self.assertTrue(say(c, m, T0 + 20 * i)["ok"], m)
 
     def test_helpers(self):
         self.assertEqual(talk.feeling("pretty good!"), "good")
