@@ -224,6 +224,171 @@ const SHAPES = {
   frog(c, x, y, r, rnd, o) { const b = circle(x, y, r * 0.5, 14, rnd, 2); fillScribble(c, b, rnd, o.color, r); crayon(c, b, rnd, o); [-0.25, 0.25].forEach((d) => crayon(c, circle(x + d * r, y - r * 0.45, r * 0.12, 8, rnd, 1), rnd, o)); },
 };
 
+// ---------------------------------------------------------------- details
+// The more he knows, the more little things he adds: windows, faces, scales,
+// leaves. Each detail needs a minimum drawing skill (spec.skill, the skill he
+// had when he drew it), so early pictures stay bare and later ones get busier.
+// Details still go through the wobbly crayon, so he never draws "too well".
+// They use their own random stream, so the base picture never moves.
+function darker(hex, k) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return "#3b2f28";
+  const n = parseInt(m[1], 16), f = 1 - (k || 0.35);
+  const ch = (v) => Math.max(0, Math.min(255, Math.round(v * f))).toString(16).padStart(2, "0");
+  return "#" + ch(n >> 16) + ch((n >> 8) & 255) + ch(n & 255);
+}
+function dot(c, x, y, r, color) { c.fillStyle = color; c.beginPath(); c.arc(x, y, Math.max(1.2, r), 0, 7); c.fill(); }
+function arc(cx, cy, r, a0, a1, n) { const p = []; n = n || 8; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return p; }
+function smile(c, x, y, r, rnd, o, color) { crayon(c, arc(x, y, r, 0.35, Math.PI - 0.35, 6), rnd, Object.assign({}, o, { color: color || "#3b2f28", passes: 1, width: Math.max(1.5, r * 0.25) })); }
+function tuft(c, x, y, r, rnd, o) { for (let i = -2; i <= 2; i++) crayon(c, [[x + i * r * 0.18, y], [x + i * r * 0.3 + (rnd() - 0.5) * r * 0.2, y - r * (0.6 + rnd() * 0.4)]], rnd, Object.assign({}, o, { color: "#4e8a3e", passes: 1, width: Math.max(1.5, r * 0.08) })); }
+function puff(c, x, y, r, rnd, o, color) { const p = circle(x, y, r, 10, rnd, 1.5); fillScribble(c, p, rnd, color || "#d6d3cc", r * 2); crayon(c, p, rnd, Object.assign({}, o, { color: "#9a958c", passes: 1 })); }
+
+// each entry: [[minimum skill, fn(c, x, y, r, rnd, o)], ...]
+const DETAILS = {
+  sun: [[0.25, (c, x, y, r, rnd, o) => { dot(c, x - r * 0.14, y - r * 0.08, r * 0.04, "#7a4a1a"); dot(c, x + r * 0.14, y - r * 0.08, r * 0.04, "#7a4a1a"); smile(c, x, y + r * 0.02, r * 0.18, rnd, o, "#7a4a1a"); }],
+        [0.55, (c, x, y, r, rnd, o) => { for (let i = 0; i < 9; i++) { const a = ((i + 0.5) / 9) * Math.PI * 2; crayon(c, [[x + Math.cos(a) * r * 0.58, y + Math.sin(a) * r * 0.58], [x + Math.cos(a) * r * 0.75, y + Math.sin(a) * r * 0.75]], rnd, Object.assign({}, o, { passes: 1 })); } }]],
+  star: [[0.4, (c, x, y, r, rnd, o) => { [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach((d) => crayon(c, [[x + d[0] * r * 0.75, y + d[1] * r * 0.75], [x + d[0] * r * 0.95, y + d[1] * r * 0.95]], rnd, Object.assign({}, o, { passes: 1 }))); }]],
+  moon: [[0.25, (c, x, y, r, rnd, o) => { [[-0.45, -0.25, 0.1], [-0.55, 0.25, 0.07]].forEach((k) => crayon(c, circle(x + k[0] * r, y + k[1] * r, k[2] * r, 8, rnd, 1), rnd, Object.assign({}, o, { color: darker(o.color, 0.3), passes: 1 }))); }],
+         [0.55, (c, x, y, r, rnd, o) => { crayon(c, arc(x - r * 0.5, y - r * 0.02, r * 0.08, 0.2, Math.PI - 0.2, 5), rnd, Object.assign({}, o, { color: "#5a5040", passes: 1 })); }]],
+  planet: [[0.25, (c, x, y, r, rnd, o) => { crayon(c, [[x - r * 0.55, y - r * 0.15], [x, y - r * 0.2], [x + r * 0.55, y - r * 0.12]], rnd, Object.assign({}, o, { color: darker(o.color, 0.3), passes: 1, width: Math.max(2, r * 0.06) })); }],
+           [0.4, (c, x, y, r, rnd, o) => { [[-0.2, 0.25, 0.08], [0.25, 0.3, 0.06], [0.15, -0.38, 0.05]].forEach((k) => crayon(c, circle(x + k[0] * r, y + k[1] * r, k[2] * r, 8, rnd, 1), rnd, Object.assign({}, o, { color: darker(o.color, 0.4), passes: 1 }))); }]],
+  rocket: [[0.25, (c, x, y, r, rnd, o) => { const w = circle(x, y - r * 0.35, r * 0.13, 10, rnd, 1); fillScribble(c, w, rnd, "#7fb0e0", r * 0.4, 2); crayon(c, w, rnd, Object.assign({}, o, { color: "#4a5866", passes: 1 })); }],
+           [0.4, (c, x, y, r, rnd, o) => { crayon(c, [[x - r * 0.3, y + r * 0.05], [x + r * 0.3, y + r * 0.05]], rnd, Object.assign({}, o, { color: "#d8443a", passes: 1, width: Math.max(2, r * 0.07) })); }],
+           [0.55, (c, x, y, r, rnd, o) => { puff(c, x - r * 0.15, y + r * 1.15, r * 0.14, rnd, o); puff(c, x + r * 0.15, y + r * 1.25, r * 0.11, rnd, o); }]],
+  tree: [[0.25, (c, x, y, r, rnd, o) => { for (let i = 0; i < 4; i++) crayon(c, arc(x + (rnd() - 0.5) * r * 0.6, y - r * 0.2 + (rnd() - 0.5) * r * 0.5, r * 0.1, 0.3, Math.PI - 0.3, 5), rnd, Object.assign({}, o, { color: darker(o.color, 0.35), passes: 1 })); }],
+         [0.4, (c, x, y, r, rnd, o) => { for (let i = 0; i < 3; i++) { const p = circle(x + (rnd() - 0.5) * r * 0.7, y - r * 0.2 + (rnd() - 0.5) * r * 0.55, r * 0.06, 8, rnd, 1); fillScribble(c, p, rnd, "#d8443a", r * 0.2, 2); } }],
+         [0.55, (c, x, y, r, rnd, o) => { crayon(c, arc(x, y + r * 0.55, r * 0.04, 0, Math.PI * 2, 6), rnd, Object.assign({}, o, { color: "#4a2f1a", passes: 1 })); tuft(c, x - r * 0.25, y + r, r * 0.25, rnd, o); }]],
+  flower: [[0.25, (c, x, y, r, rnd, o) => { const l = poly(x, y, r, [[0.03, 0.6], [0.25, 0.42], [0.3, 0.5], [0.03, 0.62]]); fillScribble(c, l, rnd, "#5aa64b", r * 0.4, 2); crayon(c, l, rnd, Object.assign({}, o, { color: "#3e7a34", passes: 1 })); }],
+           [0.4, (c, x, y, r, rnd, o) => { const l = poly(x, y, r, [[0.02, 0.78], [-0.22, 0.6], [-0.28, 0.68], [0.02, 0.8]]); fillScribble(c, l, rnd, "#5aa64b", r * 0.4, 2); crayon(c, l, rnd, Object.assign({}, o, { color: "#3e7a34", passes: 1 })); for (let i = 0; i < 3; i++) dot(c, x + (rnd() - 0.5) * r * 0.12, y - r * 0.2 + (rnd() - 0.5) * r * 0.12, r * 0.02, "#8a5a1a"); }],
+           [0.55, (c, x, y, r, rnd, o) => tuft(c, x, y + r, r * 0.25, rnd, o)]],
+  grass: [[0.4, (c, x, y, r, rnd, o) => { for (let i = 0; i < 3; i++) dot(c, x + (rnd() - 0.5) * r * 1.4, y - r * 0.1 + rnd() * r * 0.3, r * 0.05, ["#f2c94c", "#ea7fb0", "#f4f1ea"][i]); }]],
+  fruit: [[0.25, (c, x, y, r, rnd, o) => { const l = poly(x, y, r, [[0.06, -0.62], [0.35, -0.8], [0.3, -0.6], [0.06, -0.6]]); fillScribble(c, l, rnd, "#5aa64b", r * 0.4, 2); crayon(c, l, rnd, Object.assign({}, o, { color: "#3e7a34", passes: 1 })); }],
+          [0.4, (c, x, y, r, rnd, o) => crayon(c, arc(x - r * 0.18, y - r * 0.18, r * 0.2, Math.PI * 1.05, Math.PI * 1.45, 4), rnd, Object.assign({}, o, { color: "#fff6e0", passes: 1, width: Math.max(2, r * 0.06) }))]],
+  animal: [[0.25, (c, x, y, r, rnd, o) => { const h = animalHead(x, y, r, o.f); smile(c, h[0] + r * 0.12, h[1] + r * 0.06, r * 0.07, rnd, o); }],
+           [0.4, (c, x, y, r, rnd, o) => { const h = animalHead(x, y, r, o.f); dot(c, h[0] + r * 0.09, h[1] - r * 0.065, r * 0.013, "#fff"); c.save(); c.globalAlpha = 0.35; dot(c, h[0] + r * 0.02, h[1] + r * 0.08, r * 0.05, "#e0455a"); c.restore();
+             const legLen = o.f && o.f.legs === "long" ? 0.95 : 0.75; [-0.4, -0.15, 0.2, 0.45].forEach((dx) => crayon(c, [[x + dx * r - r * 0.04, y + r * legLen], [x + dx * r + r * 0.06, y + r * legLen]], rnd, Object.assign({}, o, { color: "#3b2f28", passes: 1, width: Math.max(2, r * 0.06) }))); }],
+           [0.55, (c, x, y, r, rnd, o) => tuft(c, x + r * 0.05, y + r * ((o.f && o.f.legs === "long") ? 0.95 : 0.75), r * 0.22, rnd, o)]],
+  bird: [[0.25, (c, x, y, r, rnd, o) => { for (let i = 0; i < 2; i++) crayon(c, [[x - r * 0.15 + i * r * 0.08, y - r * 0.05], [x - r * 0.05 + i * r * 0.08, y - r * 0.35]], rnd, Object.assign({}, o, { color: darker(o.color, 0.35), passes: 1 })); }],
+         [0.4, (c, x, y, r, rnd, o) => { [-0.08, 0.1].forEach((d) => crayon(c, [[x + d * r, y + r * 0.42], [x + d * r, y + r * 0.62], [x + d * r + r * 0.1, y + r * 0.65]], rnd, Object.assign({}, o, { color: "#e0a030", passes: 1 }))); }],
+         [0.55, (c, x, y, r, rnd, o) => { [-0.2, 0, 0.2].forEach((d) => crayon(c, [[x - r * 0.42, y], [x - r * 0.72, y + d * r]], rnd, Object.assign({}, o, { passes: 1 }))); }]],
+  fish: [[0.25, (c, x, y, r, rnd, o) => crayon(c, arc(x + r * 0.15, y, r * 0.2, -Math.PI * 0.4, Math.PI * 0.4, 5), rnd, Object.assign({}, o, { color: darker(o.color, 0.35), passes: 1 }))],
+         [0.4, (c, x, y, r, rnd, o) => { for (let i = 0; i < 3; i++) for (let k = -1; k <= 1; k += 2) crayon(c, arc(x - r * 0.15 - i * r * 0.13, y + k * r * 0.08, r * 0.06, Math.PI * 0.5, Math.PI * 1.5, 4), rnd, Object.assign({}, o, { color: darker(o.color, 0.3), passes: 1 })); }],
+         [0.55, (c, x, y, r, rnd, o) => { [[0.7, -0.3, 0.05], [0.8, -0.5, 0.035], [0.75, -0.68, 0.025]].forEach((k) => crayon(c, circle(x + k[0] * r, y + k[1] * r, k[2] * r * 1.5, 8, rnd, 1), rnd, Object.assign({}, o, { color: "#7fb0e0", passes: 1 }))); }]],
+  wave: [[0.4, (c, x, y, r, rnd, o) => { for (let i = 0; i < 3; i++) crayon(c, arc(x - r * 0.6 + i * r * 0.6, y - r * 0.42, r * 0.08, Math.PI, Math.PI * 2.2, 6), rnd, Object.assign({}, o, { color: "#e8f1fb", passes: 1 })); }]],
+  rain: [[0.4, (c, x, y, r, rnd, o) => crayon(c, arc(x, y + r * 0.75, r * 0.5, 0, Math.PI * 2, 14).map((q) => [q[0], y + r * 0.75 + (q[1] - y - r * 0.75) * 0.2]), rnd, Object.assign({}, o, { passes: 1 }))]],
+  snow: [[0.25, (c, x, y, r, rnd, o) => { for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, px = x + Math.cos(a) * r * 0.45, py = y + Math.sin(a) * r * 0.45; crayon(c, [[px, py], [px + Math.cos(a + 0.7) * r * 0.15, py + Math.sin(a + 0.7) * r * 0.15]], rnd, Object.assign({}, o, { color: "#7fb0e0", passes: 1 })); crayon(c, [[px, py], [px + Math.cos(a - 0.7) * r * 0.15, py + Math.sin(a - 0.7) * r * 0.15]], rnd, Object.assign({}, o, { color: "#7fb0e0", passes: 1 })); } }]],
+  cloud: [[0.4, (c, x, y, r, rnd, o) => crayon(c, arc(x - r * 0.1, y - r * 0.05, r * 0.2, Math.PI * 0.9, Math.PI * 1.9, 6), rnd, Object.assign({}, o, { color: darker(o.color, 0.2), passes: 1 }))]],
+  bolt: [[0.4, (c, x, y, r, rnd, o) => { [[-0.6, -0.3], [0.6, 0.2], [-0.5, 0.5]].forEach((d) => crayon(c, [[x + d[0] * r, y + d[1] * r], [x + d[0] * r * 1.3, y + d[1] * r * 1.3]], rnd, Object.assign({}, o, { passes: 1 }))); }]],
+  mountain: [[0.25, (c, x, y, r, rnd, o) => { const p = poly(x, y, r, [[0.35, -0.8], [0.18, -0.42], [0.3, -0.48], [0.38, -0.4], [0.5, -0.45]]); fillScribble(c, p, rnd, "#f4f1ea", r * 0.4, 2); crayon(c, p, rnd, Object.assign({}, o, { color: "#c8cdd6", passes: 1 })); }],
+             [0.4, (c, x, y, r, rnd, o) => { [[-0.3, -0.6, -0.5, -0.2], [0.35, -0.8, 0.55, -0.3]].forEach((k) => crayon(c, [[x + k[0] * r, y + k[1] * r], [x + k[2] * r, y + k[3] * r]], rnd, Object.assign({}, o, { color: darker(o.color, 0.3), passes: 1 }))); }],
+             [0.55, (c, x, y, r, rnd, o) => { [-0.75, 0.8].forEach((d) => { const t = poly(x + d * r, y + r * 0.55, r * 0.15, [[-0.6, 0.6], [0, -1], [0.6, 0.6]]); fillScribble(c, t, rnd, "#3e7a34", r * 0.3, 2); crayon(c, t, rnd, Object.assign({}, o, { color: "#2f5f2a", passes: 1, close: true })); }); }]],
+  dune: [[0.25, (c, x, y, r, rnd, o) => { for (let i = 0; i < 3; i++) crayon(c, arc(x - r * 0.4 + i * r * 0.35, y + r * 0.1 + i * r * 0.04, r * 0.15, Math.PI * 1.1, Math.PI * 1.9, 5), rnd, Object.assign({}, o, { color: darker(o.color, 0.25), passes: 1 })); }]],
+  house: [[0.25, (c, x, y, r, rnd, o) => { [-0.36, 0.36].forEach((d) => { const w = poly(x + d * r, y + r * 0.15, r * 0.12, [[-1, -1], [1, -1], [1, 1], [-1, 1]]); fillScribble(c, w, rnd, "#f2e6a0", r * 0.3, 2); crayon(c, w, rnd, Object.assign({}, o, { color: "#5a3a1a", passes: 1, close: true })); crayon(c, [[x + d * r, y + r * 0.03], [x + d * r, y + r * 0.27]], rnd, Object.assign({}, o, { color: "#5a3a1a", passes: 1 })); crayon(c, [[x + d * r - r * 0.12, y + r * 0.15], [x + d * r + r * 0.12, y + r * 0.15]], rnd, Object.assign({}, o, { color: "#5a3a1a", passes: 1 })); }); }],
+          [0.4, (c, x, y, r, rnd, o) => { const ch = poly(x, y, r, [[0.32, -0.42], [0.32, -0.7], [0.46, -0.7], [0.46, -0.28]]); fillScribble(c, ch, rnd, darker(o.color, 0.25), r * 0.4, 2); crayon(c, ch, rnd, Object.assign({}, o, { passes: 1 })); puff(c, x + r * 0.42, y - r * 0.85, r * 0.08, rnd, o); puff(c, x + r * 0.5, y - r * 1.0, r * 0.06, rnd, o); dot(c, x + r * 0.07, y + r * 0.52, r * 0.025, "#f2c94c"); }],
+          [0.55, (c, x, y, r, rnd, o) => { crayon(c, [[x - r * 0.12, y + r * 0.72], [x - r * 0.2, y + r * 0.95]], rnd, Object.assign({}, o, { color: "#8a7a6a", passes: 1 })); crayon(c, [[x + r * 0.12, y + r * 0.72], [x + r * 0.22, y + r * 0.95]], rnd, Object.assign({}, o, { color: "#8a7a6a", passes: 1 })); tuft(c, x - r * 0.6, y + r * 0.72, r * 0.18, rnd, o); tuft(c, x + r * 0.6, y + r * 0.72, r * 0.18, rnd, o); }],
+          [0.7, (c, x, y, r, rnd, o) => { for (let i = 1; i < 3; i++) crayon(c, [[x - r * (0.75 - i * 0.22), y - r * (0.05 + i * 0.2)], [x + r * (0.75 - i * 0.22), y - r * (0.05 + i * 0.2)]], rnd, Object.assign({}, o, { color: darker(o.color, 0.3), passes: 1 })); }]],
+  tower: [[0.25, (c, x, y, r, rnd, o) => { [-0.25, 0.2].forEach((d) => { const w = poly(x, y + d * r, r * 0.08, [[-1, -1.4], [1, -1.4], [1, 1], [-1, 1]]); fillScribble(c, w, rnd, "#3b3b3b", r * 0.2, 2); }); }],
+          [0.4, (c, x, y, r, rnd, o) => { crayon(c, [[x, y - r], [x, y - r * 1.25]], rnd, Object.assign({}, o, { color: "#5a3a1a", passes: 1 })); const f = poly(x, y, r, [[0, -1.25], [0.25, -1.18], [0, -1.1]]); fillScribble(c, f, rnd, "#d8443a", r * 0.2, 2); }],
+          [0.55, (c, x, y, r, rnd, o) => { for (let i = 0; i < 4; i++) crayon(c, [[x - r * 0.26, y + r * (0.45 + i * 0.12)], [x + r * 0.26, y + r * (0.45 + i * 0.12)]], rnd, Object.assign({}, o, { color: darker(o.color, 0.3), passes: 1 })); }]],
+  bridge: [[0.25, (c, x, y, r, rnd, o) => { for (let i = 1; i < 6; i++) { const t = i / 6, yy = y + r * 0.2 - Math.sin(t * Math.PI) * r * 0.5; crayon(c, [[x - r + 2 * r * t, yy], [x - r + 2 * r * t, yy - r * 0.15]], rnd, Object.assign({}, o, { passes: 1 })); } }],
+           [0.4, (c, x, y, r, rnd, o) => { for (let k = 0; k < 2; k++) crayon(c, arc(x, y + r * 0.35 + k * r * 0.12, r * 0.5, 0.2, Math.PI - 0.2, 8).map((q) => [q[0], y + r * 0.35 + k * r * 0.12 + Math.sin(q[0] / r * 6) * r * 0.03]), rnd, Object.assign({}, o, { color: "#3d7dd8", passes: 1 })); }]],
+  flag: [[0.25, (c, x, y, r, rnd, o) => crayon(c, [[x - r * 0.48, y - r * 0.58], [x + r * 0.64, y - r * 0.52]], rnd, Object.assign({}, o, { color: darker(o.color, 0.35), passes: 1, width: Math.max(3, r * 0.1) }))],
+         [0.4, (c, x, y, r, rnd, o) => { for (let i = 0; i < 2; i++) crayon(c, [[x + r * 0.8, y - r * (0.75 - i * 0.25)], [x + r * 1.0, y - r * (0.72 - i * 0.25)]], rnd, Object.assign({}, o, { color: "#9a8f80", passes: 1 })); }]],
+  crown: [[0.25, (c, x, y, r, rnd, o) => { [[-0.4, "#d8443a"], [0, "#3d7dd8"], [0.4, "#5aa64b"]].forEach((k) => { const g = circle(x + k[0] * r, y + r * 0.15, r * 0.08, 8, rnd, 1); fillScribble(c, g, rnd, k[1], r * 0.2, 2); }); }],
+          [0.4, (c, x, y, r, rnd, o) => { [-0.7, 0, 0.7].forEach((d) => dot(c, x + d * r, y - r * (d ? 0.45 : 0.65), r * 0.05, "#f2e6a0")); }]],
+  note: [[0.4, (c, x, y, r, rnd, o) => { const h = circle(x + r * 0.85, y - r * 0.4, r * 0.09, 8, rnd, 1); fillScribble(c, h, rnd, o.color, r * 0.2, 2); crayon(c, [[x + r * 0.93, y - r * 0.4], [x + r * 0.93, y - r * 0.8], [x + r * 1.05, y - r * 0.7]], rnd, Object.assign({}, o, { passes: 1 })); }]],
+  guitar: [[0.25, (c, x, y, r, rnd, o) => { for (let i = -1; i <= 1; i++) crayon(c, [[x - r * 0.15 + i * r * 0.04, y + r * 0.55], [x + r * 0.68 + i * r * 0.03, y - r * 0.88]], rnd, Object.assign({}, o, { color: "#e8e0d0", passes: 1, width: 1 })); }],
+           [0.4, (c, x, y, r, rnd, o) => { [0, 1, 2].forEach((i) => dot(c, x + r * (0.62 + i * 0.05), y - r * (0.78 + i * 0.06), r * 0.03, "#3b2f28")); }]],
+  piano: [[0.25, (c, x, y, r, rnd, o) => { for (let i = -3; i < 3; i++) { if (i === 0) continue; c.fillStyle = "#2b2b2b"; c.fillRect(x + (i + 0.35) * r * 0.24, y - r * 0.3, r * 0.1, r * 0.25); } }],
+          [0.4, (c, x, y, r, rnd, o) => SHAPES.note(c, x + r * 0.7, y - r * 0.85, r * 0.3, rnd, Object.assign({}, o, { color: "#3b3b6b", passes: 1 }))]],
+  drum: [[0.25, (c, x, y, r, rnd, o) => { const p = []; for (let i = 0; i <= 8; i++) p.push([x - r * 0.6 + i * r * 0.15, y + (i % 2 ? r * 0.4 : -r * 0.2)]); crayon(c, p, rnd, Object.assign({}, o, { color: "#f4f1ea", passes: 1 })); }],
+         [0.4, (c, x, y, r, rnd, o) => crayon(c, [[x + r * 0.3, y - r * 0.9], [x + r * 0.05, y - r * 0.35]], rnd, Object.assign({}, o, { color: "#5a3a1a", passes: 1 }))]],
+  book: [[0.25, (c, x, y, r, rnd, o) => { for (let i = 0; i < 3; i++) [-1, 1].forEach((s) => crayon(c, [[x + s * r * 0.15, y - r * (0.2 - i * 0.2)], [x + s * r * 0.65, y - r * (0.3 - i * 0.2)]], rnd, Object.assign({}, o, { color: "#f4f1ea", passes: 1 }))); }],
+         [0.4, (c, x, y, r, rnd, o) => crayon(c, [[x + r * 0.05, y - r * 0.38], [x + r * 0.1, y + r * 0.85], [x + r * 0.15, y + r * 0.75]], rnd, Object.assign({}, o, { color: "#d8443a", passes: 1, width: Math.max(2, r * 0.05) }))]],
+  car: [[0.25, (c, x, y, r, rnd, o) => { [[-0.2, 0.0], [0.1, 0.32]].forEach((k) => { const w = poly(x, y, r, [[k[0] - 0.01, -0.12], [k[0] + 0.02, -0.38], [k[1], -0.38], [k[1] + 0.12, -0.12]]); fillScribble(c, w, rnd, "#bfe0f5", r * 0.3, 2); }); }],
+        [0.4, (c, x, y, r, rnd, o) => { dot(c, x + r * 0.84, y + r * 0.08, r * 0.06, "#f2c94c"); crayon(c, [[x + r * 0.05, y - r * 0.1], [x + r * 0.05, y + r * 0.25]], rnd, Object.assign({}, o, { color: darker(o.color, 0.4), passes: 1 })); }],
+        [0.55, (c, x, y, r, rnd, o) => { puff(c, x - r * 1.0, y + r * 0.22, r * 0.08, rnd, o); for (let i = 0; i < 3; i++) crayon(c, [[x - r * 0.9 + i * r * 0.6, y + r * 0.62], [x - r * 0.7 + i * r * 0.6, y + r * 0.62]], rnd, Object.assign({}, o, { color: "#f4f1ea", passes: 1, width: Math.max(2, r * 0.05) })); }]],
+  boat: [[0.25, (c, x, y, r, rnd, o) => { [-0.4, 0, 0.4].forEach((d) => crayon(c, circle(x + d * r, y + r * 0.28, r * 0.07, 8, rnd, 1), rnd, Object.assign({}, o, { color: "#4a5866", passes: 1 }))); }],
+         [0.4, (c, x, y, r, rnd, o) => { crayon(c, [[x + r * 0.05, y - r * 0.45], [x + r * 0.35, y - r * 0.4]], rnd, Object.assign({}, o, { color: "#d8443a", passes: 1, width: Math.max(2, r * 0.06) })); const f = poly(x, y, r, [[0, -0.9], [-0.25, -0.82], [0, -0.75]]); fillScribble(c, f, rnd, "#d8443a", r * 0.2, 2); }],
+         [0.55, (c, x, y, r, rnd, o) => { for (let i = 0; i < 2; i++) crayon(c, arc(x - r * 0.5 + i * r, y + r * 0.62, r * 0.18, Math.PI * 1.1, Math.PI * 1.9, 5), rnd, Object.assign({}, o, { color: "#3d7dd8", passes: 1 })); }]],
+  robot: [[0.25, (c, x, y, r, rnd, o) => { dot(c, x - r * 0.12, y - r * 0.4, r * 0.05, "#2b9fd6"); dot(c, x + r * 0.12, y - r * 0.4, r * 0.05, "#2b9fd6"); }],
+          [0.4, (c, x, y, r, rnd, o) => { ["#d8443a", "#f2c94c", "#5aa64b"].forEach((col, i) => dot(c, x - r * 0.15 + i * r * 0.15, y + r * 0.15, r * 0.045, col)); [-1, 1].forEach((s) => crayon(c, [[x + s * r * 0.4, y + r * 0.05], [x + s * r * 0.62, y + r * 0.3], [x + s * r * 0.6, y + r * 0.42]], rnd, Object.assign({}, o, { passes: 1 }))); }],
+          [0.55, (c, x, y, r, rnd, o) => { smile(c, x, y - r * 0.3, r * 0.1, rnd, o); dot(c, x, y - r * 0.92, r * 0.05, "#e0455a"); }]],
+  screen: [[0.25, (c, x, y, r, rnd, o) => { [0, 0.12].forEach((d) => crayon(c, [[x + r * (0.35 + d), y - r * 0.45], [x + r * (0.6 + d), y - r * 0.2]], rnd, Object.assign({}, o, { color: "#e8f1fb", passes: 1 }))); }],
+           [0.4, (c, x, y, r, rnd, o) => { dot(c, x - r * 0.2, y - r * 0.15, r * 0.04, "#f4f1ea"); dot(c, x + r * 0.05, y - r * 0.15, r * 0.04, "#f4f1ea"); smile(c, x - r * 0.08, y - r * 0.05, r * 0.12, rnd, o, "#f4f1ea"); }]],
+  gear: [[0.25, (c, x, y, r, rnd, o) => { for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; crayon(c, circle(x + Math.cos(a) * r * 0.38, y + Math.sin(a) * r * 0.38, r * 0.06, 8, rnd, 1), rnd, Object.assign({}, o, { color: darker(o.color, 0.4), passes: 1 })); } }],
+         [0.4, (c, x, y, r, rnd, o) => crayon(c, arc(x, y, r * 0.95, -0.6, 0.3, 6), rnd, Object.assign({}, o, { color: "#9a8f80", passes: 1 }))]],
+  flame: [[0.25, (c, x, y, r, rnd, o) => { const p = poly(x, y, r, [[0, -0.4], [0.22, 0.15], [0, 0.5], [-0.22, 0.15]]); fillScribble(c, p, rnd, "#f2c94c", r * 0.4, 2); }],
+          [0.4, (c, x, y, r, rnd, o) => { for (let i = 0; i < 3; i++) dot(c, x + (rnd() - 0.5) * r * 0.9, y - r * (0.9 + rnd() * 0.3), r * 0.03, "#ec8a2e"); }]],
+  bowl: [[0.25, (c, x, y, r, rnd, o) => crayon(c, arc(x, y, r * 0.65, 0.25, Math.PI - 0.25, 10).map((q) => [q[0], y + (q[1] - y) * 0.55 + r * 0.05]), rnd, Object.assign({}, o, { color: darker(o.color, 0.35), passes: 1, width: Math.max(2, r * 0.05) }))],
+         [0.4, (c, x, y, r, rnd, o) => { crayon(c, [[x + r * 0.35, y + r * 0.05], [x + r * 0.95, y - r * 0.55]], rnd, Object.assign({}, o, { color: "#8d8d8d", passes: 1, width: Math.max(2, r * 0.05) })); }]],
+  heart: [[0.25, (c, x, y, r, rnd, o) => crayon(c, arc(x - r * 0.35, y - r * 0.25, r * 0.15, Math.PI * 1.0, Math.PI * 1.5, 4), rnd, Object.assign({}, o, { color: "#fff0f0", passes: 1, width: Math.max(2, r * 0.06) }))],
+          [0.4, (c, x, y, r, rnd, o) => { SHAPES.heart(c, x + r * 0.8, y - r * 0.7, r * 0.18, rnd, Object.assign({}, o, { passes: 1 })); }]],
+  ball: [[0.4, (c, x, y, r, rnd, o) => { for (let i = 0; i < 3; i++) crayon(c, [[x - r * 0.7, y - r * 0.2 + i * r * 0.2], [x - r * 0.95, y - r * 0.2 + i * r * 0.2]], rnd, Object.assign({}, o, { color: "#9a8f80", passes: 1 })); }]],
+  brush: [[0.25, (c, x, y, r, rnd, o) => crayon(c, [[x + r * 0.18, y - r * 0.12], [x + r * 0.34, y - r * 0.28]], rnd, Object.assign({}, o, { color: "#b8bcc2", passes: 1, width: Math.max(4, r * 0.12) }))],
+          [0.4, (c, x, y, r, rnd, o) => { for (let i = 0; i < 4; i++) dot(c, x + r * (0.3 + rnd() * 0.5), y + r * (rnd() * 0.5), r * 0.04, o.color); }]],
+  person: [[0.25, (c, x, y, r, rnd, o) => { const pose = (o.f && o.f.pose) || "stand"; const lean = pose === "dance" || pose === "singdance" ? r * 0.08 : pose === "run" ? r * 0.12 : 0;
+             dot(c, x + lean - r * 0.06, y - r * 0.65, r * 0.022, "#3b2f28"); dot(c, x + lean + r * 0.06, y - r * 0.65, r * 0.022, "#3b2f28"); smile(c, x + lean, y - r * 0.6, r * 0.06, rnd, o); }],
+           [0.4, (c, x, y, r, rnd, o) => { const pose = (o.f && o.f.pose) || "stand"; const legs = pose === "dance" || pose === "singdance" ? [[-0.32, 0.6], [0.55, 0.42]] : pose === "run" ? [[-0.45, 0.6], [0.15, 0.75]] : [[-0.22, 0.75], [0.22, 0.75]];
+             legs.forEach((l) => crayon(c, [[x + l[0] * r - r * 0.04, y + l[1] * r], [x + l[0] * r + r * 0.07, y + l[1] * r]], rnd, Object.assign({}, o, { color: "#3b2f28", passes: 1, width: Math.max(3, r * 0.07) }))); }]],
+  mic: [[0.25, (c, x, y, r, rnd, o) => { crayon(c, [[x - r * 0.15, y - r * 0.3], [x + r * 0.15, y - r * 0.3]], rnd, Object.assign({}, o, { color: "#2b2b2b", passes: 1 })); crayon(c, [[x, y - r * 0.48], [x, y - r * 0.12]], rnd, Object.assign({}, o, { color: "#2b2b2b", passes: 1 })); }]],
+  pizza: [[0.4, (c, x, y, r, rnd, o) => { for (let i = 0; i < 4; i++) { const a = rnd() * 7, d = r * (0.15 + rnd() * 0.35); dot(c, x + Math.cos(a) * d, y + Math.sin(a) * d, r * 0.035, "#4e9a46"); } }]],
+  atom: [[0.4, (c, x, y, r, rnd, o) => { [0, 1, 2].forEach((i) => { const rot = (i / 3) * Math.PI, a = 0.8 + i; const px = Math.cos(a) * r * 0.8, py = Math.sin(a) * r * 0.28; dot(c, x + px * Math.cos(rot) - py * Math.sin(rot), y + px * Math.sin(rot) + py * Math.cos(rot), r * 0.05, "#3d7dd8"); }); }]],
+  clock: [[0.25, (c, x, y, r, rnd, o) => { for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; crayon(c, [[x + Math.cos(a) * r * 0.48, y + Math.sin(a) * r * 0.48], [x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55]], rnd, Object.assign({}, o, { color: "#333", passes: 1, width: 1.5 })); } dot(c, x, y, r * 0.04, "#333"); }]],
+  coin: [[0.25, (c, x, y, r, rnd, o) => crayon(c, arc(x - r * 0.15, y - r * 0.15, r * 0.25, Math.PI * 1.05, Math.PI * 1.45, 4), rnd, Object.assign({}, o, { color: "#fff6d0", passes: 1, width: Math.max(2, r * 0.05) }))],
+          [0.4, (c, x, y, r, rnd, o) => SHAPES.star(c, x, y, r * 0.18, rnd, Object.assign({}, o, { color: darker(o.color, 0.25), passes: 1 }))]],
+  bug: [[0.25, (c, x, y, r, rnd, o) => { [-1, 1].forEach((s) => crayon(c, [[x + s * r * 0.1, y - r * 0.3], [x + s * r * 0.25, y - r * 0.6], [x + s * r * 0.32, y - r * 0.58]], rnd, Object.assign({}, o, { passes: 1 }))); }],
+        [0.4, (c, x, y, r, rnd, o) => { for (let i = 0; i < 4; i++) dot(c, x + (rnd() - 0.5) * r * 0.4, y + (rnd() - 0.5) * r * 0.4, r * 0.045, "#f4f1ea"); }],
+        [0.55, (c, x, y, r, rnd, o) => { [-1, 1].forEach((s) => crayon(c, circle(x + s * r * 0.25, y - r * 0.35, r * 0.15, 8, rnd, 1), rnd, Object.assign({}, o, { color: "#9fb8d0", passes: 1 }))); }]],
+  snake: [[0.25, (c, x, y, r, rnd, o) => { dot(c, x + r * 0.92, y - r * 0.02, r * 0.035, "#222"); crayon(c, [[x + r * 1.0, y + r * 0.02], [x + r * 1.15, y + r * 0.02], [x + r * 1.2, y - r * 0.03]], rnd, Object.assign({}, o, { color: "#d8443a", passes: 1 })); }],
+          [0.4, (c, x, y, r, rnd, o) => { for (let i = 1; i < 8; i++) { const t = i / 8; dot(c, x - r + 2 * r * t, y + Math.sin(t * Math.PI * 3) * r * 0.3, r * 0.03, darker(o.color, 0.4)); } }]],
+  frog: [[0.25, (c, x, y, r, rnd, o) => { [-0.25, 0.25].forEach((d) => dot(c, x + d * r, y - r * 0.45, r * 0.045, "#222")); smile(c, x, y - r * 0.1, r * 0.22, rnd, o); }],
+         [0.4, (c, x, y, r, rnd, o) => { for (let i = 0; i < 3; i++) dot(c, x + (rnd() - 0.5) * r * 0.5, y + r * 0.15 + (rnd() - 0.5) * r * 0.2, r * 0.05, darker(o.color, 0.3)); [-1, 1].forEach((s) => crayon(c, [[x + s * r * 0.35, y + r * 0.4], [x + s * r * 0.55, y + r * 0.5], [x + s * r * 0.45, y + r * 0.55]], rnd, Object.assign({}, o, { passes: 1 }))); }]],
+  spiral: [[0.4, (c, x, y, r, rnd, o) => { for (let i = 0; i < 5; i++) dot(c, x + (rnd() - 0.5) * r * 1.8, y + (rnd() - 0.5) * r * 1.8, r * 0.025, "#f2d04c"); }]],
+};
+function animalHead(x, y, r, f) { f = f || {}; const neck = f.neck || 0; return [x + r * (neck ? 0.62 : 0.7), y - r * (0.3 + neck * 0.35)]; }
+
+// unsure lessons stay a little sparser, like his object count
+function detailLevel(spec) {
+  const sk = spec.skill == null ? 0 : spec.skill;
+  return sk - (spec.style === "scribbly" || spec.style === "messy" ? 0.15 : 0);
+}
+
+function addDetails(ctx, o, x, y, r, rnd, opt, level) {
+  (DETAILS[o.s] || []).forEach((d) => { if (level >= d[0]) d[1](ctx, x, y, r, rnd, opt); });
+}
+
+// little extras in the backdrop: clouds, grass, pebbles, a sun, birds far away
+function sceneDetails(ctx, w, h, rnd, sc, level, objects) {
+  if (!sc || sc.stage || level < 0.4) return;
+  const hz = sc.horizon * h, size = Math.min(w, h), o = { wobble: 1, size: size * 0.3, passes: 1 };
+  const has = (s) => (objects || []).some((q) => q.s === s);
+  const clear = (px, py, pad) => !(objects || []).some((q) => Math.abs(q.x * w - px) < (q.r * size + pad) && Math.abs(q.y * h - py) < (q.r * size + pad));
+  if (!sc.night) for (let i = 0; i < 2; i++) {
+    const px = w * (0.12 + i * 0.6 + rnd() * 0.15), py = hz * (0.18 + rnd() * 0.15);
+    if (clear(px, py, size * 0.05)) SHAPES.cloud(ctx, px, py, size * 0.07, rnd, Object.assign({}, o, { color: "#f4f6fa", size: size * 0.07 }));
+  }
+  if (!sc.water) for (let i = 0; i < 5; i++) {
+    const px = w * (0.05 + i * 0.22 + rnd() * 0.06), py = hz + h * (0.03 + rnd() * 0.12);
+    if (clear(px, py, size * 0.02)) tuft(ctx, px, py, size * 0.035, rnd, o);
+  }
+  if (level < 0.55) return;
+  if (!has("sun") && !has("moon") && !has("planet") && clear(w * 0.9, h * 0.1, size * 0.08))
+    SHAPES[sc.night ? "moon" : "sun"](ctx, w * 0.9, h * 0.1, size * 0.07, rnd, Object.assign({}, o, { color: sc.night ? "#d9d6c8" : "#f2b632", size: size * 0.07, wobble: 1 }));
+  if (!sc.water) for (let i = 0; i < 6; i++) {
+    const px = rnd() * w, py = hz + h * (0.06 + rnd() * 0.2);
+    if (clear(px, py, size * 0.01)) { const p = circle(px, py, size * 0.008 + rnd() * size * 0.006, 7, rnd, 2); fillScribble(ctx, p, rnd, "#8a7a6a", size * 0.05, 2); }
+  }
+  if (level < 0.7 || sc.night) return;
+  for (let i = 0; i < 3; i++) {
+    const px = w * (0.3 + rnd() * 0.4), py = hz * (0.1 + rnd() * 0.25), s = size * 0.018;
+    if (clear(px, py, s)) crayon(ctx, [[px - s, py - s * 0.5], [px, py], [px + s, py - s * 0.5]], rnd, Object.assign({}, o, { color: "#3b2f28", size: s * 4 }));
+  }
+  if (!sc.water) for (let i = 0; i < 3; i++) {
+    const px = w * (0.1 + rnd() * 0.8), py = hz + h * (0.12 + rnd() * 0.12);
+    if (clear(px, py, size * 0.02)) SHAPES.flower(ctx, px, py, size * 0.03, rnd, Object.assign({}, o, { color: ["#ea7fb0", "#f2c94c", "#f4f1ea"][i], size: size * 0.03 }));
+  }
+}
+
 // ---------------------------------------------------------------- whole picture
 function paper(ctx, w, h, rnd, bg) {
   ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
@@ -283,6 +448,8 @@ function drawSpec(canvas, spec) {
   const size = Math.min(w, h);
   const wobble = spec.wobble == null ? 0.6 : spec.wobble;
   if (spec.scene) backdrop(ctx, w, h, rnd, spec.scene, wobble);
+  const level = detailLevel(spec), drnd = mulberry32(((spec.seed || 1) ^ 0x5eed) >>> 0);
+  if (spec.scene && spec.style !== "dream") sceneDetails(ctx, w, h, drnd, spec.scene, level, spec.objects);
   (spec.objects || []).forEach((o) => {
     const fn = SHAPES[o.s] || SHAPES.blob;
     ctx.save();
@@ -291,7 +458,9 @@ function drawSpec(canvas, spec) {
       ctx.fillStyle = "rgba(60,40,30,0.18)"; ctx.beginPath();
       ctx.ellipse(o.x * w, spec.scene.horizon * h + 2, o.r * size * 0.7, o.r * size * 0.1, 0, 0, 7); ctx.fill();
     }
-    fn(ctx, o.x * w, o.y * h, o.r * size, rnd, { color: o.c, wobble: wobble * 3, size: o.r * size, passes: spec.style === "bright" ? 2 : 3, f: o.f, txt: o.txt });
+    const opt = { color: o.c, wobble: wobble * 3, size: o.r * size, passes: spec.style === "bright" ? 2 : 3, f: o.f, txt: o.txt };
+    fn(ctx, o.x * w, o.y * h, o.r * size, rnd, opt);
+    addDetails(ctx, o, o.x * w, o.y * h, o.r * size, drnd, opt, level);
     ctx.restore();
     const R = o.r * size;
     if (o.m === "x") {   // what he read says otherwise: crossed out
@@ -403,4 +572,4 @@ function drawBozo(ctx, x, y, s, st, t) {
   ctx.restore();
 }
 
-window.BozoDraw = { drawSpec, drawScene };
+window.BozoDraw = { drawSpec, drawScene, DETAILS };
