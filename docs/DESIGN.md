@@ -931,3 +931,19 @@ needs, memories, fuel or progress.
 - **Question board** (`/api/questions`): his open question, earlier questions he still can't answer, and
   answered ones. "Answer" only pre-fills the normal teach box, so every answer goes through the usual
   safety filter and fact-check.
+
+## 34. Near-realistic look for the 3D world (2026-12-05, owner asked "a remodel with near-realistic visuals ... with Blender")
+Looks only: no game rule, spot, collision or timing changed.
+- **Surfaces from Blender** (`tools/realism.py`): procedural node recipes (Mars regolith with ripples and pebbles,
+  corrugated painted steel with rust streaks, concrete with stains and seams, crumbly rock, a fine grime/scuff layer,
+  wood, rust). In `blender/bozo_world.blend` every plain material wears one (`world_model.py` calls `dress()`;
+  `--plain` builds the old flat look). The same recipes are baked to seamless 512 px WebP maps (colour, roughness,
+  normal; 1024 px for the sand) in `web/textures/`, about 560 KB in all. Made from code, no photos.
+- **Page** (`web/world.js`): sky dome with a sun glow, image-based lighting from that sky (dimmed under the
+  warehouse roof), AgX tone mapping, soft sun shadows that follow you, lumpy textured rocks, textured ground, walls,
+  roof and floor, and the grime layer on every other model (box-projected UVs in metres, so no change to the .glb
+  files). Night light turns cold blue. Glowing, see-through and printed parts are left alone, so mood eyes, the
+  battery bar, screens and signs still work.
+- **Phones** get `low` quality automatically (pixel ratio 1.5, 1024 shadow map, no fine bumps on small parts).
+  `?gfx=low|high` forces one, `?gfx=flat` shows the old flat colours. The server serves only
+  `/textures/<name>.webp` from `web/textures/`.

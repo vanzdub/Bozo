@@ -7,7 +7,7 @@ models in `web/models/`.
 
 ## Open it
 
-Double-click `bozo_world.blend`, or in Blender use File > Open. It was saved with Blender 5.3.
+Double-click `bozo_world.blend`, or in Blender use File > Open. It was saved with Blender 5.3 (about 2 MB).
 If your Blender is older and can't open it, rebuild it in your own version (about a minute):
 
     /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
@@ -45,3 +45,17 @@ Add `--previews blender/previews` to also render the preview pictures.
 - To look through a camera: select it, then View > Cameras > Set Active Object as Camera
   (Ctrl+Numpad 0). F12 renders (Cycles).
 - Signs are real text objects: select one, press Tab and type to change the words.
+
+## Near-realistic surfaces
+
+Every plain material wears a procedural surface from `tools/realism.py` (sand with ripples and
+pebbles, corrugated steel with rust streaks, concrete, rock, wood, grime and chipped paint on the
+rest). Look in the Shader Editor: the material's own colour is still the input, so changing it works
+as before. Render with Cycles (F12) to see them best; Eevee shows them too. Build the old flat
+look with `--plain`.
+
+The page uses the same recipes baked into small seamless textures in `web/textures/`. Rebake them
+after changing a recipe (under a minute):
+
+    /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
+        --python tools/realism.py -- web/textures

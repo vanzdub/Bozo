@@ -578,6 +578,11 @@ class ModelFiles(unittest.TestCase):
             self.assertEqual(status("/vendor/GLTFLoader.js")[0], 200)
             for bad in ("/models/missing.glb", "/models/../robot.db", "/models/%2e%2e/x.glb", "/models/Bozo.GLB"):
                 self.assertEqual(status(bad)[0], 404, bad)
+            code, magic, ctype = status("/textures/regolith_color.webp")   # baked by tools/realism.py
+            self.assertEqual((code, magic), (200, b"RIFF"))
+            self.assertTrue(ctype.startswith("image/webp"))
+            for bad in ("/textures/missing.webp", "/textures/../robot.db", "/textures/%2e%2e/x.webp", "/textures/a.png"):
+                self.assertEqual(status(bad)[0], 404, bad)
         finally:
             srv.shutdown()
 

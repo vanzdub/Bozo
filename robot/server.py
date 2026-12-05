@@ -34,6 +34,7 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/vendor/GLTFLoader.js": ("vendor/GLTFLoader.js", "text/javascript"),
           "/vendor/BufferGeometryUtils.js": ("vendor/BufferGeometryUtils.js", "text/javascript")}
 MODEL_PATH = re.compile(r"^/models/([a-z0-9_-]{1,40})\.glb$")   # Bozo's 3D body, from web/models/
+TEXTURE_PATH = re.compile(r"^/textures/([a-z0-9_-]{1,40})\.webp$")   # surfaces baked by tools/realism.py
 AI_NOTE = (" and, when enabled, a language model for some sentences and for choosing between "
            "moves the rules allow")
 HONESTY = ("Bozo is a computer program: a rules engine plus memory%s. He is not conscious. "
@@ -381,6 +382,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(404, {"error": "not found"})
                 with open(fp, "rb") as f:
                     return self._send(200, f.read(), "model/gltf-binary")
+            m = TEXTURE_PATH.match(path)
+            if m:
+                fp = os.path.join(WEB, "textures", m.group(1) + ".webp")
+                if not os.path.isfile(fp):
+                    return self._send(404, {"error": "not found"})
+                with open(fp, "rb") as f:
+                    return self._send(200, f.read(), "image/webp")
             q = self._query()
             if path == "/api/state":
                 st = app.state()
