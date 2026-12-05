@@ -14,6 +14,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from . import explore
 from . import beliefs, belongings, body, cafe, character, config, dreams, engine, faces, fixit, fuel, garden, letter, mars, moods, neighbour, pet, planner, promises, quirks, safety, salvage, sketches, wants, weather, whatson
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
@@ -27,7 +28,7 @@ WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
           "/draw.js": ("draw.js", "text/javascript"), "/style.css": ("style.css", "text/css"),
           "/admin": ("admin.html", "text/html"), "/admin.js": ("admin.js", "text/javascript"),
-          "/world.js": ("world.js", "text/javascript"), "/ui.js": ("ui.js", "text/javascript"),
+          "/world.js": ("world.js", "text/javascript"), "/ui.js": ("ui.js", "text/javascript"), "/extras.js": ("extras.js", "text/javascript"),
           "/mind": ("mind.html", "text/html"), "/mind.js": ("mind.js", "text/javascript"),
           "/vendor/three.module.min.js": ("vendor/three.module.min.js", "text/javascript"),
           "/vendor/GLTFLoader.js": ("vendor/GLTFLoader.js", "text/javascript"),
@@ -423,6 +424,15 @@ class Handler(BaseHTTPRequestHandler):
                 n = q.get("limit") or ""
                 with app.lock:
                     return self._send(200, sketches.rack(app.store, time.time(), int(n) if n.isdigit() else None))
+            if path == "/api/search":           # explore modules (robot/explore.py): read-only
+                with app.lock:
+                    return self._send(200, explore.search(app.store, q.get("q") or "", time.time()))
+            if path == "/api/map":
+                with app.lock:
+                    return self._send(200, explore.memory_map(app.store, time.time()))
+            if path == "/api/questions":
+                with app.lock:
+                    return self._send(200, explore.board(app.robot, app.store, time.time()))
             if path == "/api/racks":
                 b, n = q.get("before"), q.get("limit") or ""
                 return self._send(200, app.racks(b if b and b.isdigit() else None,

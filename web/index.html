@@ -38,6 +38,10 @@
       <h1>Bozo the Lost Robot</h1>
       <p class="sub">A broken old robot, stranded on Mars, learning about Earth from you.</p>
     </div>
+    <button id="sound-toggle" class="sound-toggle" type="button" aria-pressed="false" title="Sound is off. Turn on a quiet room hum and his beeps.">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3V5L6 8z"/><path class="waves" d="M13 7.5a3.5 3.5 0 0 1 0 5M15 5.5a6.5 6.5 0 0 1 0 9"/><path class="mute" d="M13 7l5 6M18 7l-5 6"/></svg>
+      <span class="visually-hidden">Sound</span>
+    </button>
     <a class="mind-link" href="/mind">His mind <span aria-hidden="true">→</span></a>
   </div>
 </header>
@@ -61,6 +65,7 @@
     </div>
     <div class="bubble" id="thought" aria-live="polite">...</div>
     <p id="why" class="why"></p>
+    <ol id="live-strip" class="live-strip" aria-label="What he did just now"></ol>
     <div id="workbar" class="workbar" hidden aria-live="polite">
       <span class="dot" aria-hidden="true"></span>
       <span id="work-now"></span>
@@ -88,6 +93,24 @@
   </section>
 
   <div class="side">
+  <section id="welcome" class="card welcome" hidden aria-labelledby="welcome-title">
+    <h3 id="welcome-title">First time here?</h3>
+    <ol class="welcome-steps">
+      <li><b>Teach him</b> something true about Earth. He looks it up and draws it.</li>
+      <li><b>Watch him work.</b> Walk around his base, or open the tabs to see his wall, racks and diary.</li>
+      <li><b>Come back tomorrow.</b> He lives on the real clock, and he'll remember you.</li>
+    </ol>
+    <button id="welcome-ok" type="button">Got it</button>
+  </section>
+  <section id="search-sec" class="search" role="search">
+    <form id="search-form" autocomplete="off">
+      <label for="search-q" class="visually-hidden">Search his memories</label>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg>
+      <input id="search-q" type="search" maxlength="60" placeholder="Search his memories, e.g. dogs">
+      <button id="search-clear" type="button" class="ghost" hidden aria-label="Clear search">×</button>
+    </form>
+    <div id="search-out" class="search-out" hidden aria-live="polite"></div>
+  </section>
   <section id="news" class="card news" hidden aria-live="polite">
     <h2>Bozo has something for you</h2>
     <ul id="news-list"></ul>
@@ -99,6 +122,8 @@
     <button type="button" role="tab" id="tab-day" aria-controls="m-day">His day</button>
     <button type="button" role="tab" id="tab-visit" aria-controls="m-visit">Visit</button>
     <button type="button" role="tab" id="tab-journal" aria-controls="m-journal">Journal</button>
+    <button type="button" role="tab" id="tab-map" aria-controls="m-map">Map</button>
+    <button type="button" role="tab" id="tab-questions" aria-controls="m-questions">Questions</button>
   </nav>
   <div class="module" id="m-teach" role="tabpanel" aria-labelledby="tab-teach" data-module="teach">
   <section class="teach" id="teach-sec">
@@ -274,6 +299,27 @@
     <ul id="events"></ul>
   </section>
   </div>
+  <div class="module" id="m-map" role="tabpanel" aria-labelledby="tab-map" data-module="map">
+  <section id="map-sec" class="card">
+    <h2>His memory map</h2>
+    <p class="hint">Every star is something he remembers. Lines join memories that share an idea. Bigger, brighter stars are stronger memories. Tap a star to read it.</p>
+    <div class="map-wrap"><canvas id="map" width="800" height="560" role="img" aria-label="A star map of his memories"></canvas>
+      <p id="map-empty" class="map-empty" hidden>No stars yet. Teach him something and his map begins.</p></div>
+    <div id="map-info" class="map-info" aria-live="polite"><span class="muted">Tap a star.</span></div>
+    <p class="map-key"><span class="k k-ok"></span>checked out <span class="k k-warn"></span>not sure <span class="k k-soft"></span>someone told him <span class="k k-dream"></span>dream or belief</p>
+  </section>
+  </div>
+  <div class="module" id="m-questions" role="tabpanel" aria-labelledby="tab-questions" data-module="questions">
+  <section id="questions-sec" class="card">
+    <h2>His question board</h2>
+    <p class="hint">Things he wonders about. Answer one and he'll look it up like any lesson.</p>
+    <div id="q-now" class="q-now" hidden></div>
+    <h3 class="small-h">Still wondering</h3>
+    <ul id="q-still" class="q-list"></ul>
+    <h3 class="small-h">Answered by visitors</h3>
+    <ul id="q-answered" class="q-done"></ul>
+  </section>
+  </div>
   </div>
 </main>
 
@@ -299,6 +345,7 @@
 <script src="/draw.js"></script>
 <script src="/app.js"></script>
 <script src="/ui.js"></script>
+<script src="/extras.js"></script>
 <script type="module" src="/world.js"></script>
 </body>
 </html>
