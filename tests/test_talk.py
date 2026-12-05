@@ -203,6 +203,28 @@ class Conversation(unittest.TestCase):
         for i, m in enumerate(["ok", "no", "hi"]):
             self.assertTrue(say(c, m, T0 + 20 * i)["ok"], m)
 
+    def test_are_you_questions_are_about_him(self):
+        st, r, c = make()
+        c.talk.convo("a", T0)["greeted"] = True
+        say(c, "a dog is a mammal", T0)
+        r.s["action"] = "sort_racks"
+        res = say(c, "are u sleeping?", T0 + 60)
+        self.assertIn("sorting my racks", res["reply"])
+        self.assertNotIn("racks are empty", res["reply"])
+        self.assertIn("busy", "busy " + say(c, "are you busy", T0 + 90)["reply"])
+        r.s["action"] = "sleep"
+        self.assertIn("asleep", say(c, "are you asleep?", T0 + 120)["reply"])
+        self.assertEqual(st.q("select count(*) n from lessons")[0]["n"], 1)
+
+    def test_look_it_up_means_the_last_thing_he_did_not_know(self):
+        st, r, c = make()
+        c.talk.convo("a", T0)["greeted"] = True
+        say(c, "quokkas", T0)                          # he doesn't know quokkas
+        res = say(c, "look it up", T0 + 30)
+        self.assertTrue(res.get("promised"))
+        self.assertTrue(any("quokka" in p["topic"] for p in r.s["promises"]))
+        self.assertIn("what", say(c, "can you look that up", T0 + 60)["reply"])   # nothing left to look up
+
     def test_helpers(self):
         self.assertEqual(talk.feeling("pretty good!"), "good")
         self.assertEqual(talk.feeling("not great"), "low")

@@ -119,7 +119,7 @@ def _structural(claim, res):
         if head in CATEGORY_NOUNS and isa:
             if _in(head, isa) or head in _words(res.get("description", "")) or \
                     head in _words(sentences(res.get("extract", ""), 2)):
-                return "confirmed", "%s is a kind of %s" % (res["title"], head)
+                return "confirmed", "%s is a kind of %s" % (res["title"], (raw_head or head).lower())
             if head not in _words(res.get("extract", "")):
                 desc = (res.get("description") or "").strip().rstrip(".")
                 kinds = (desc[:1].lower() + desc[1:]) if desc else ", ".join(isa[:2])
