@@ -6,7 +6,7 @@
 <title>Bozo the Lost Robot</title>
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="home">
 <div id="entrance" class="entrance" role="dialog" aria-modal="true" aria-labelledby="ent-title" hidden>
   <div class="ent-card">
     <p class="ent-kicker">a warehouse on Mars · <span id="ent-sol">sol ?</span></p>
@@ -38,12 +38,8 @@
       <h1>Bozo the Lost Robot</h1>
       <p class="sub">A broken old robot, stranded on Mars, learning about Earth from you.</p>
     </div>
+    <a class="mind-link" href="/mind">His mind <span aria-hidden="true">→</span></a>
   </div>
-  <nav class="jump" aria-label="Sections">
-    <a href="#teach-sec">Teach</a><a href="#wall-sec">Wall</a><a href="#pc-sec">His computer</a><a href="#warehouse-sec">Warehouse</a>
-    <a href="#leave-sec">Leave something</a><a href="#on-sec">What's on</a><a href="#you-sec">You</a><a href="/mind">His mind</a>
-    <a href="#letters-sec">Letters</a><a href="#earth-sec">Transmissions</a><a href="#lately-sec">Lately</a>
-  </nav>
 </header>
 
 <main>
@@ -70,7 +66,7 @@
       <span id="work-now"></span>
       <span id="work-more" class="work-more"></span>
     </div>
-    <div class="panel">
+    <div class="panel vitals">
     <div class="status">
       <span id="mood" class="pill">waking up</span>
       <span id="doing" class="pill"></span>
@@ -88,48 +84,6 @@
       <span id="creator" class="pill creator" hidden>he knows you: his creator</span>
     </div>
     <div class="needs" id="needs" aria-label="How Bozo is doing"></div>
-    <div id="pip" class="pip" hidden>
-      <div class="pip-head"><span class="pip-icon" aria-hidden="true"></span><b id="pip-name">Pip</b>
-        <span id="pip-doing" class="muted"></span></div>
-      <div id="pip-needs" class="pip-needs" aria-label="How Pip is doing"></div>
-    </div>
-    <div id="life" class="life" aria-label="His days">
-      <div class="life-row" id="life-quirk" hidden><b>right now</b> <span></span></div>
-      <div class="life-row" id="life-dream" hidden><b>last night</b> <span></span></div>
-      <div class="life-row"><b>outside</b> <span id="life-weather"></span></div>
-      <div class="life-row"><b>tomorrow</b> <span id="life-forecast"></span></div>
-      <div class="life-row" id="life-nb" hidden><b>neighbour</b> <span></span></div>
-      <div class="life-block">
-        <b>his greenhouse</b> <span id="garden-skill" class="muted"></span>
-        <ul id="garden-pots" class="pots" aria-label="His plants"></ul>
-      </div>
-      <div class="life-block">
-        <b>his parts</b>
-        <ul id="parts" class="parts" aria-label="How each of his parts is doing"></ul>
-      </div>
-      <div class="life-row" id="life-ways" hidden><b>his little ways</b> <span></span></div>
-    </div>
-    <div id="pc-sec" class="pc" aria-label="His own computer">
-      <div class="pc-head">
-        <span class="pc-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="pc-nav" aria-hidden="true">‹ › ⟳</span>
-        <span id="pc-url" class="pc-url">his computer is asleep</span>
-      </div>
-      <div class="pc-body">
-        <p id="pc-status" class="pc-status"></p>
-        <div id="pc-page" hidden>
-          <h3 id="pc-title"></h3>
-          <p id="pc-desc" class="pc-desc"></p>
-          <p id="pc-text"></p>
-          <p id="pc-links-label" class="pc-links-label">links on this page</p>
-          <ul id="pc-links" class="pc-links"></ul>
-        </div>
-        <p id="pc-trail-label" class="pc-links-label" hidden>his trail this time</p>
-        <ol id="pc-trail" class="pc-trail" aria-label="Pages he read this time"></ol>
-        <p class="pc-note">His own computer. When he wants to entertain himself he reads Wikipedia and clicks links,
-          just for fun. What he reads here is <b>read it myself on Wikipedia</b>: not taught by anyone, no fuel.</p>
-      </div>
-    </div>
     </div>
   </section>
 
@@ -138,6 +92,15 @@
     <h2>Bozo has something for you</h2>
     <ul id="news-list"></ul>
   </section>
+  <nav class="tabs" role="tablist" aria-label="Parts of the page">
+    <button type="button" role="tab" id="tab-teach" aria-controls="m-teach">Teach</button>
+    <button type="button" role="tab" id="tab-wall" aria-controls="m-wall">Wall</button>
+    <button type="button" role="tab" id="tab-warehouse" aria-controls="m-warehouse">Warehouse</button>
+    <button type="button" role="tab" id="tab-day" aria-controls="m-day">His day</button>
+    <button type="button" role="tab" id="tab-visit" aria-controls="m-visit">Visit</button>
+    <button type="button" role="tab" id="tab-journal" aria-controls="m-journal">Journal</button>
+  </nav>
+  <div class="module" id="m-teach" role="tabpanel" aria-labelledby="tab-teach" data-module="teach">
   <section class="teach" id="teach-sec">
     <div class="card">
     <h2>Teach Bozo something</h2>
@@ -172,7 +135,80 @@
     </form>
     </div>
   </section>
-
+  </div>
+  <div class="module" id="m-wall" role="tabpanel" aria-labelledby="tab-wall" data-module="wall">
+  <section id="wall-sec" class="card wall-sec">
+    <h2>The teach-me wall</h2>
+    <ul id="wall" class="wall"></ul>
+    <button id="more-wall" class="ghost">older lessons</button>
+  </section>
+  </div>
+  <div class="module" id="m-warehouse" role="tabpanel" aria-labelledby="tab-warehouse" data-module="warehouse">
+  <section id="warehouse-sec" class="card ">
+    <h2>The warehouse</h2>
+    <p class="hint">Every rack holds a picture Bozo drew of something he learned. New lessons are sorted onto racks while he works and at night. Click a drawing (here or inside the 3D warehouse) for a tour: he tells you what it is and who taught him.</p>
+    <div id="table-wrap" hidden>
+      <h3 class="table-title">On his sorting table</h3>
+      <p class="hint">Just learned. He puts these on racks the next time he sorts (while he works, and every night).</p>
+      <div id="table" class="racks"></div>
+    </div>
+    <div id="racks" class="racks"></div>
+    <div id="rack-sentinel" class="sentinel">...</div>
+    <h3 class="table-title" id="research-title">His research rack</h3>
+    <p class="hint">Nobody taught him these. When he reads Wikipedia on his own computer he sometimes picks the page he
+      liked best and draws it later at his easel, then pins it on his own little rack by the back wall, next to his desk.
+      They're <b>my own research</b>: not lessons, no fuel.</p>
+    <div id="research-rack" class="racks"></div>
+  </section>
+  </div>
+  <div class="module" id="m-day" role="tabpanel" aria-labelledby="tab-day" data-module="day">
+  <section id="day-sec" class="card day">
+    <h2>His day</h2>
+    <div id="pip" class="pip" hidden>
+        <div class="pip-head"><span class="pip-icon" aria-hidden="true"></span><b id="pip-name">Pip</b>
+          <span id="pip-doing" class="muted"></span></div>
+        <div id="pip-needs" class="pip-needs" aria-label="How Pip is doing"></div>
+      </div>
+      <div id="life" class="life" aria-label="His days">
+        <div class="life-row" id="life-quirk" hidden><b>right now</b> <span></span></div>
+        <div class="life-row" id="life-dream" hidden><b>last night</b> <span></span></div>
+        <div class="life-row"><b>outside</b> <span id="life-weather"></span></div>
+        <div class="life-row"><b>tomorrow</b> <span id="life-forecast"></span></div>
+        <div class="life-row" id="life-nb" hidden><b>neighbour</b> <span></span></div>
+        <div class="life-block">
+          <b>his greenhouse</b> <span id="garden-skill" class="muted"></span>
+          <ul id="garden-pots" class="pots" aria-label="His plants"></ul>
+        </div>
+        <div class="life-block">
+          <b>his parts</b>
+          <ul id="parts" class="parts" aria-label="How each of his parts is doing"></ul>
+        </div>
+        <div class="life-row" id="life-ways" hidden><b>his little ways</b> <span></span></div>
+      </div>
+      <div id="pc-sec" class="pc" aria-label="His own computer">
+        <div class="pc-head">
+          <span class="pc-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="pc-nav" aria-hidden="true">‹ › ⟳</span>
+          <span id="pc-url" class="pc-url">his computer is asleep</span>
+        </div>
+        <div class="pc-body">
+          <p id="pc-status" class="pc-status"></p>
+          <div id="pc-page" hidden>
+            <h3 id="pc-title"></h3>
+            <p id="pc-desc" class="pc-desc"></p>
+            <p id="pc-text"></p>
+            <p id="pc-links-label" class="pc-links-label">links on this page</p>
+            <ul id="pc-links" class="pc-links"></ul>
+          </div>
+          <p id="pc-trail-label" class="pc-links-label" hidden>his trail this time</p>
+          <ol id="pc-trail" class="pc-trail" aria-label="Pages he read this time"></ol>
+          <p class="pc-note">His own computer. When he wants to entertain himself he reads Wikipedia and clicks links,
+            just for fun. What he reads here is <b>read it myself on Wikipedia</b>: not taught by anyone, no fuel.</p>
+        </div>
+      </div>
+  </section>
+  </div>
+  <div class="module" id="m-visit" role="tabpanel" aria-labelledby="tab-visit" data-module="visit">
   <section class="teach" id="leave-sec">
     <div class="card">
     <h2>Leave him something</h2>
@@ -191,7 +227,6 @@
     <ul id="left-list" class="left-list"></ul>
     </div>
   </section>
-
   <section id="on-sec">
     <div class="card">
     <h2>What's on</h2>
@@ -202,7 +237,6 @@
     <ul id="on-recent" class="on-recent"></ul>
     </div>
   </section>
-
   <section id="you-sec">
     <div class="card">
     <h2>You</h2>
@@ -218,39 +252,15 @@
     </details>
     </div>
   </section>
-
-  <section id="wall-sec" class="wall-sec">
-    <h2>The teach-me wall</h2>
-    <ul id="wall" class="wall"></ul>
-    <button id="more-wall" class="ghost">older lessons</button>
-  </section>
   </div>
-
-  <section id="warehouse-sec">
-    <h2>The warehouse</h2>
-    <p class="hint">Every rack holds a picture Bozo drew of something he learned. New lessons are sorted onto racks while he works and at night. Click a drawing (here or inside the 3D warehouse) for a tour: he tells you what it is and who taught him.</p>
-    <div id="table-wrap" hidden>
-      <h3 class="table-title">On his sorting table</h3>
-      <p class="hint">Just learned. He puts these on racks the next time he sorts (while he works, and every night).</p>
-      <div id="table" class="racks"></div>
-    </div>
-    <div id="racks" class="racks"></div>
-    <div id="rack-sentinel" class="sentinel">...</div>
-    <h3 class="table-title" id="research-title">His research rack</h3>
-    <p class="hint">Nobody taught him these. When he reads Wikipedia on his own computer he sometimes picks the page he
-      liked best and draws it later at his easel, then pins it on his own little rack by the back wall, next to his desk.
-      They're <b>my own research</b>: not lessons, no fuel.</p>
-    <div id="research-rack" class="racks"></div>
-  </section>
-
-  <section id="letters-sec">
+  <div class="module" id="m-journal" role="tabpanel" aria-labelledby="tab-journal" data-module="journal">
+  <section id="letters-sec" class="card ">
     <h2>Weekly letter</h2>
     <p class="hint">Once a week he sums up his week in a letter to Earth. It's only shown here; nothing is emailed.</p>
     <ul id="letters" class="diary letters"></ul>
     <button id="more-letters" class="ghost" hidden>older letters</button>
   </section>
-
-  <section id="earth-sec">
+  <section id="earth-sec" class="card ">
     <h2>Transmissions to Earth</h2>
     <p class="hint">Every night Bozo writes a short diary and sends it toward Earth. Radio takes minutes to cross the gap. Nobody has answered yet.</p>
     <ul id="diary" class="diary"></ul>
@@ -259,11 +269,12 @@
     <p class="hint">Pip is the little scrap drone Bozo built. It writes one line a night, in drone shorthand.</p>
     <ul id="pip-log" class="pip-log"></ul>
   </section>
-
-  <section class="log" id="lately-sec">
+  <section id="lately-sec" class="card log">
     <h2>Lately</h2>
     <ul id="events"></ul>
   </section>
+  </div>
+  </div>
 </main>
 
 <div id="tour" class="tour" role="dialog" aria-modal="true" aria-labelledby="tour-title" hidden>
@@ -287,6 +298,7 @@
 </footer>
 <script src="/draw.js"></script>
 <script src="/app.js"></script>
+<script src="/ui.js"></script>
 <script type="module" src="/world.js"></script>
 </body>
 </html>
