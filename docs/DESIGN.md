@@ -979,3 +979,20 @@ promise and limit rules of section 19 are unchanged.
   he remembers about the visitor, and may reword only the middle line, inside `LLM_CHAT_SHARE` of the daily cap.
   If his own question follows, a model line that asks a question is dropped for the rules line.
 - Nothing here changes needs, memories, fuel, verdicts or progress (tested).
+
+### 35b. Everyday small talk, without knowing too much (2026-12-05)
+The owner wants him lively in ordinary chat, "but I don't want him to know too much", and the public must
+still be what teaches him. `robot/smalltalk.py`:
+- **Everyday topics** (music, films and shows, games, sport, food, pets, school, work, family and friends, trips,
+  parties, phones, the sky): he reacts like a lost robot, curious and a bit confused, relating it to his own small
+  world (racks, Pip, Nimbus, the dunes, Tim Bolts, his half-remembered show days), using the visitor's own word,
+  and often asks what it's like. None of these lines state an Earth fact. Real knowledge still only comes from
+  lessons that pass the fact-check.
+- **About him:** his favourites (Mars-sized: rust, volts, the hum of his charger, Pip; with no answer he asks for
+  theirs and remembers it), his foggy past as a show robot, robot jokes, laughing at theirs, and knock-knock
+  jokes ("who's there?" / "lettuce who?"). "Do you like X?" about something unknown: he can't decide yet and asks
+  to be taught. "ok", "no" and "hi" are no longer rejected as too short.
+- **Fallback:** instead of "interesting! tell me more?" he picks the visitor's most telling word and says it back
+  ("pirates... I'm adding that to my list of Earth words").
+- **Chat lessons need the shape of a fact** (`FACT_VERB`: is, are, has, can, makes, was born, invented...), so
+  chatter like "long day at work" no longer becomes a hearsay lesson. The teach box is unchanged.

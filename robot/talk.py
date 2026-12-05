@@ -114,6 +114,9 @@ def feeling(text):
 def answer_word(text):
     """'my favourite is probably red pandas!' -> 'red pandas'. None if nothing sensible."""
     words = [w for w in re.findall(r"[a-z][a-z'-]*", text.lower()) if w not in FILLER]
+    if len(words) > 3:      # "we went to the beach" -> "beach"
+        from .smalltalk import keyword
+        return clean_word(keyword(text) or "")
     words = words[:2]
     return clean_word(" ".join(words)) if words else None
 
