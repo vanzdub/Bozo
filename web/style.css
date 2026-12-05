@@ -451,6 +451,15 @@ form select { flex: 1; min-width: 0; font: inherit; color: inherit; background: 
 .pots li .grow span { display: block; height: 100%; background: #5fae55; }
 .pots li.thirsty { border-color: #d9a441; } .pots li.wilting { border-color: var(--bad); }
 .pots li small { color: var(--muted); display: block; }
+.gh-now { margin-top: 8px; color: #7fe0a0; } .gh-now.alarm { color: #ffb040; }
+.gh-read { margin-top: 4px; font-size: 0.9em; }
+.gh-machines { list-style: none; padding: 0; margin: 6px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; font-size: 0.92em; }
+.gh-machines li { display: grid; grid-template-columns: 10px 1fr; column-gap: 6px; align-items: baseline; line-height: 1.25; }
+.gh-machines li i { width: 8px; height: 8px; border-radius: 50%; background: #555b60; display: inline-block; }
+.gh-machines li span { grid-column: 2; color: var(--muted); font-size: 0.92em; }
+.gh-machines li.st-running i { background: #3fdc6a; } .gh-machines li.st-standby i { background: #2f8f5a; }
+.gh-machines li.st-fault i { background: var(--bad); box-shadow: 0 0 6px var(--bad); } .gh-machines li.st-fault span { color: var(--bad); }
+.gh-log { list-style: none; padding: 0; margin: 6px 0 0; font-size: 0.85em; }
 .parts { list-style: none; padding: 0; margin: 6px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 2px 12px; }
 .parts li { display: flex; justify-content: space-between; gap: 6px; }
 .parts li span:last-child { color: var(--muted); }

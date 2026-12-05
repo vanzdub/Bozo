@@ -74,6 +74,7 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False, ending
     pet_doing = collections.Counter()
     coins_hi = [0]
     parts_hi = {}
+    gh_lo, gh_hi, gh_jobs, gh_alarm = {}, {}, collections.Counter(), collections.Counter()
     for d in range(days):
         # who visits today (some quiet weeks)
         quiet = (d // 7) % 9 == 8
@@ -134,6 +135,14 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False, ending
             for k_, v_ in (r.s.get("parts_wear") or {}).items():
                 parts_hi[k_] = max(parts_hi.get(k_, 0), round(v_))
             coins_hi[0] = max(coins_hi[0], r.s.get("coins", 0))
+            f_ = (r.s.get("garden") or {}).get("plant")
+            if f_:      # the greenhouse machines: reading ranges, his jobs, alarms
+                for k_ in ("temp", "o2", "co2", "pressure", "battery", "h2", "water", "ice", "nutrients", "dust"):
+                    gh_lo[k_] = min(gh_lo.get(k_, 1e9), f_.get(k_, 0)); gh_hi[k_] = max(gh_hi.get(k_, -1e9), f_.get(k_, 0))
+                if r.s["action"] == "garden" and f_.get("job"):
+                    gh_jobs[f_["job"]["task"]] += 1
+                for a_ in f_.get("alarms") or []:
+                    gh_alarm[a_] += 1
             p_ = r.s["pet"]
             pet_doing[p_["doing"]] += 1
             for k in pet_lo:
@@ -197,6 +206,10 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False, ending
         garden=dict(pots=len(g.get("pots") or []), skill=round(g.get("skill", 0), 1), planted=g.get("planted", 0),
                     picked=g.get("picked", 0), lost=g.get("lost", 0),
                     now=[(p_["kind"], round(p_["growth"])) for p_ in g.get("pots") or [] if p_]),
+        greenhouse=dict(lo=gh_lo, hi=gh_hi, jobs=gh_jobs, alarms=gh_alarm, faults=(g.get("plant") or {}).get("faults", 0),
+                        fixed=(g.get("plant") or {}).get("fixed", 0), cuts=(g.get("plant") or {}).get("power_cuts", 0),
+                        open=[k_ for k_, m_ in ((g.get("plant") or {}).get("machines") or {}).items() if m_["fault"]],
+                        wear={k_: round(m_["wear"]) for k_, m_ in ((g.get("plant") or {}).get("machines") or {}).items()}),
         neighbour=dict(met=nb.get("met"), friend=round(nb.get("friend", 0)), came=nb.get("visits_in", 0),
                        went=nb.get("visits_out", 0), argued=nb.get("arguments", 0), made_up=nb.get("made_up", 0),
                        helped=nb.get("helped", 0)),
@@ -272,6 +285,12 @@ def report(days, visitors, scenario, ai=False, db=None, grant=False, ending_now=
     lines += ["", "Weather: " + ", ".join("%s %d" % kv for kv in al["weather"].most_common()) + "; %d frostbots" % al["frostbots"],
               "Seasons that came: " + (", ".join(al["seasons"]) or "no change"),
               "Garden: %(pots)d pots, skill %(skill)s, planted %(planted)d, picked %(picked)d, lost %(lost)d, growing %(now)s" % al["garden"],
+              "Greenhouse machines: %d faults, %d fixed, %d power cuts, open now %s; wear now %s" % (
+                  al["greenhouse"]["faults"], al["greenhouse"]["fixed"], al["greenhouse"]["cuts"], al["greenhouse"]["open"] or "none",
+                  al["greenhouse"]["wear"]),
+              "  readings: " + ", ".join("%s %.0f-%.0f" % (k_, al["greenhouse"]["lo"][k_], al["greenhouse"]["hi"][k_]) for k_ in al["greenhouse"]["lo"]),
+              "  his shift jobs (10-min steps): " + (", ".join("%s %d" % kv for kv in al["greenhouse"]["jobs"].most_common()) or "none"),
+              "  alarms (10-min steps): " + (", ".join("%s %d" % kv for kv in al["greenhouse"]["alarms"].most_common()) or "none"),
               "Neighbour: met %(met)s, friendship %(friend)d, she came %(came)d times, he went %(went)d times, "
               "%(argued)d arguments, made up %(made_up)d, she fixed something %(helped)d times" % al["neighbour"],
               "Parts now %s, highest %s; %d oilings, %d services at the Fix-It Booth" % (al["parts"], al["parts_hi"], al["oilings"], al["shop"]),

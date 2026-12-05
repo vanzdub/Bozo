@@ -1,9 +1,19 @@
 """Build Bozo's greenhouse in Blender and export it as a small .glb.
 
-His greenhouse next to the warehouse, built from spare panel glass (robot/garden.py). A proper
-little glasshouse: a low base wall of scrap blocks, a teal frame with a pitched glass roof, a
-glass door on the side facing his garden spot (+x), a roof vent propped open, a purple grow
-light, a potting table, a shelf of seedlings, and an ice-melt water tank fed by the gutter.
+Since 2026-12-05 his greenhouse is a real little Mars life-support facility, big enough for him
+and a visitor to walk in and work (robot/greenhouse.py runs its machines). An arched pressure
+hull of glass on steel ribs, 18 m long and 9 m wide, on a base wall of regolith bags, entered
+through an airlock. Inside: two raised grow beds and two hydroponic channels under grow lights,
+and the machines that keep it alive: an oxygen maker (electrolysis), water recovery (ice hopper,
+melter, filters, clear tank), an air handler (fan, dust filter, a duct along the ridge and a CO2
+intake mast outside), a battery bank, a heater, a nutrient doser with the drip irrigation pump,
+the grow-light driver, a pressure box by the airlock, two oxygen storage tanks and a control
+console. Outside: a solar array and an ice drill with its sledge.
+
+Every size and place comes from web/gh_layout.js, which the page reads too: the page adds what
+moves (fan blades, bubbles, water and nutrient levels, gauge needles, status lamps, the heater's
+glow, the battery bar, the console screen, the airlock doors and his plants).
+
 Watch it being built:
 
     /Applications/Blender.app/Contents/MacOS/Blender --factory-startup \\
@@ -14,11 +24,11 @@ Or without a window, optionally with a preview render:
     /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \\
         --python tools/greenhouse_model.py -- web/models/greenhouse.glb --preview /tmp/greenhouse.png
 
-Made only from code, no images. Units are the greenhouse's three.js units (y up, front +z,
-centred on the floor), matching web/world.js: walls within x -1.6..1.6 and z -1.2..1.2, and
-the potting table top at y 0.84, where the page puts his six pots (the page still grows the
-plants and tips the watering can). "Glass" and "GrowLight" stay separate meshes for the page.
+Made only from code, no images. Units are metres in the greenhouse's own three.js frame (y up,
++x toward the airlock, +z south), centred on the hull. "Glass" and "GrowLight" stay separate
+meshes for the page.
 """
+import json
 import math
 import os
 import sys
@@ -33,6 +43,18 @@ OUT = os.environ.get("GREENHOUSE_OUT") or next((a for a in argv if not a.startsw
 WATCH = "--watch" in argv and not bpy.app.background
 PREVIEW = os.environ.get("GREENHOUSE_PREVIEW") or (argv[argv.index("--preview") + 1] if "--preview" in argv else "")
 KEEP = {"Glass", "GrowLight"}     # node names the page looks for: never merged away
+
+
+def _layout():
+    here = os.path.dirname(os.path.abspath(globals().get("__file__") or "tools/greenhouse_model.py"))
+    for p in (os.path.join(here, "..", "web", "gh_layout.js"), os.path.join(here, "gh_layout.js"), "web/gh_layout.js"):
+        if os.path.exists(p):
+            s = open(p).read()
+            return json.loads(s[s.index("{"):s.rindex("}") + 1])
+    raise SystemExit("web/gh_layout.js not found (copy it next to this script)")
+
+
+L = _layout()
 
 
 # ------------------------------------------------------------------ helpers (as in bozo_model.py)
@@ -169,189 +191,441 @@ def empty(name, pos, parent):
 
 
 
+def tube(name, pts, r, material, parent, segs=8):
+    """A pipe through a list of three.js points (one cylinder per straight run, ball joints)."""
+    for i in range(len(pts) - 1):
+        a, b = Vector(P(*pts[i])), Vector(P(*pts[i + 1]))
+        d = b - a
+        ln = d.length
+        if ln < 1e-4:
+            continue
+
+        def bl(bm, ln=ln):
+            bmesh.ops.create_cone(bm, cap_ends=True, segments=segs, radius1=r, radius2=r, depth=ln)
+        o = make(name, bl, (a + b) / 2, material, parent, smooth=True)
+        o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    for p in pts[1:-1]:
+        ball(name + "Joint", r * 1.15, p, material, parent, segs=8)
+
+
 # ------------------------------------------------------------------ palette (the page's colours)
-TEAL = mat("Frame", "#3f8f86", 0.3, 0.5)           # his colour, as on the research rack and the can
-TEAL_DARK = mat("FrameDark", "#2f6f68", 0.3, 0.55)
-GLASS = mat("Glass", "#cfe8ee", 0.1, 0.1)          # the page swaps in its own see-through glass
-GLASS.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.25   # see-through in Blender too
+FRAME = mat("Frame", "#e8ebec", 0.5, 0.45)          # white-painted steel ribs
+TEAL = mat("Trim", "#3f8f86", 0.3, 0.5)             # his colour: trims, the sign, stripes
+GLASS = mat("Glass", "#cfe8ee", 0.1, 0.1)           # the page swaps in its own see-through glass
+GLASS.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.25
 GLASS.surface_render_method = "BLENDED"
-BLOCK = mat("Blocks", "#9a6a52", 0.0, 0.95)        # scrap blocks, sand-stained
-SLAB = mat("Slab", "#7b7d7c", 0.0, 0.9)
-STEEL = mat("Steel", "#8b8f94", 0.6, 0.4)
-RUST = mat("Rust", "#8f4a26", 0.1, 0.95)
-WOOD = mat("Table", "#6d5a48", 0.0, 0.8)
-LEG = mat("TableLeg", "#4b4038", 0.0, 0.8)
-POT = mat("Pot", "#a9583a", 0.0, 0.85)
+BAGS = mat("RegolithBags", "#a8674a", 0.0, 0.95)    # bags filled with Mars dirt: shielding and weight
+SLAB = mat("Slab", "#8a8c8b", 0.0, 0.9)
+GRATE = mat("Grating", "#5d646a", 0.7, 0.45)
+STEEL = mat("Steel", "#9aa0a6", 0.7, 0.35)
+DARK = mat("DarkSteel", "#3a3f45", 0.5, 0.5)
+WHITE = mat("WhitePanel", "#e9e6df", 0.1, 0.55)
+ORANGE = mat("SafetyOrange", "#d9772b", 0.2, 0.55)
+YELLOW = mat("Hazard", "#d9b02b", 0.2, 0.6)
+BLUE = mat("PumpBlue", "#2e5aa8", 0.3, 0.45)
+FILTER = mat("FilterBlue", "#5a8fc4", 0.2, 0.5)
+COPPER = mat("Copper", "#b87333", 0.8, 0.35)
+PVC = mat("PVC", "#f1f1ec", 0.0, 0.5)
+HOSE = mat("DripLine", "#1d1f21", 0.0, 0.7)
+BEDMAT = mat("BedFrame", "#c9ccce", 0.6, 0.4)
 SOIL = mat("Soil", "#4a2c1c", 0.0, 1.0)
-LEAF = mat("Seedling", "#5fae55", 0.0, 0.7)
-SACK = mat("Sack", "#c9a46a", 0.0, 0.95)
-TANK = mat("Tank", "#d6cfc4", 0.2, 0.6)
-GROW = mat("GrowLight", "#c77dff", 0.0, 0.3, glow=3.0)
-TAPE = mat("Tape", "#e3c86a", 0.0, 0.8)
+CELLS = mat("SolarCells", "#1c2b4a", 0.5, 0.25)
+CELL_LINES = mat("CellLines", "#9aa7b8", 0.6, 0.4)
+ICE = mat("Ice", "#dfeef5", 0.0, 0.25)
 SAND = mat("Sand", "#b4592f", 0.0, 0.9)
+FOIL = mat("DuctFoil", "#c7cbd0", 0.8, 0.3)
+GROW = mat("GrowLight", "#c77dff", 0.0, 0.3, glow=3.0)
+SCREEN = mat("ScreenBezel", "#22262a", 0.3, 0.5)
+TANKWHITE = mat("TankWhite", "#f2f2ee", 0.3, 0.35)
+GREEN = mat("OxygenGreen", "#3f9a5a", 0.2, 0.5)
+RED = mat("HeaterRed", "#a8322a", 0.2, 0.5)
 BOARD = mat("SignBoard", "#e9dcc0", 0.0, 0.8)
 
 ROOT = {}
-HX, HZ = 1.6, 1.2            # wall lines (posts' centres)
-BASE, EAVE, RIDGE = 0.45, 2.3, 3.0
-DOOR = 0.45                  # half-width of the door on the +x side
-SLOPE = math.atan2(RIDGE - EAVE, HZ)
-RAFTER = math.hypot(RIDGE - EAVE, HZ)
+H = L["hull"]
+X0, X1, HW, BASE, TOP = H["x0"], H["x1"], H["hw"], H["base"], H["top"]
+A = L["airlock"]
+
+
+def arch(theta):
+    """Hull cross-section: theta 0 (south foot) .. pi (north foot) -> (z, y)."""
+    return HW * math.cos(theta), BASE + (TOP - BASE) * math.sin(theta)
+
+
+def arch_y(z):
+    k = max(0.0, 1 - (z / HW) ** 2)
+    return BASE + (TOP - BASE) * math.sqrt(k)
+
+
+ARCH_N = 18
 
 
 # ------------------------------------------------------------------ steps
-def step_base():
+def step_floor():
     r = ROOT["gh"]
-    box("FloorSlab", (3.5, 0.06, 2.7), (0, 0.03, 0), SLAB, r)
-    for z in (-HZ, HZ):
-        box("BaseWall", (2 * HX + 0.12, BASE, 0.14), (0, BASE / 2, z), BLOCK, r, bevel=0.01)
-    box("BaseWall", (0.14, BASE, 2 * HZ), (-HX, BASE / 2, 0), BLOCK, r, bevel=0.01)
-    for s in (-1, 1):   # the door side: wall either side of the opening
-        ln = HZ - DOOR
-        box("BaseWall", (0.14, BASE, ln), (HX, BASE / 2, s * (DOOR + ln / 2)), BLOCK, r, bevel=0.01)
-    for i in range(9):   # mortar lines, a bit uneven
-        x = -HX + 0.2 + i * 0.36
-        for z in (-HZ - 0.072, HZ + 0.072):
-            box("Mortar", (0.02, BASE - 0.04, 0.005), (x + (i % 2) * 0.05, BASE / 2, z), SLAB, r)
+    box("FloorSlab", (X1 - X0 + 0.6, 0.1, 2 * HW + 0.6), ((X0 + X1) / 2, 0.05, 0), SLAB, r)
+    box("FloorSlab", (A["x1"] - A["x0"], 0.1, 2 * A["hw"]), ((A["x0"] + A["x1"]) / 2, 0.05, 0), SLAB, r)
+    # a grated walkway down the middle, from the console to the airlock
+    box("Walkway", (X1 - X0 - 1.6 + (A["x1"] - A["x0"]), 0.03, 1.6), ((X0 + 1.4 + A["x1"]) / 2, 0.115, 0), GRATE, r)
+    for x in range(int(X0) + 2, int(A["x1"])):
+        box("WalkwayRib", (0.04, 0.035, 1.6), (x + 0.5, 0.12, 0), DARK, r)
+    # regolith bag base wall round the hull (the door gap at the east end)
+    for z in (-HW, HW):
+        box("BaseWall", (X1 - X0 + 0.4, BASE, 0.45), ((X0 + X1) / 2, BASE / 2, z), BAGS, r, bevel=0.06)
+    box("BaseWall", (0.45, BASE, 2 * HW), (X0, BASE / 2, 0), BAGS, r, bevel=0.06)
+    for s in (-1, 1):
+        ln = HW - A["hw"]
+        box("BaseWall", (0.45, BASE, ln), (X1, BASE / 2, s * (A["hw"] + ln / 2)), BAGS, r, bevel=0.06)
+    for i in range(int((X1 - X0) / 0.9)):     # bag seams
+        x = X0 + 0.45 + i * 0.9
+        for z in (-HW - 0.23, HW + 0.23):
+            box("BagSeam", (0.04, BASE - 0.08, 0.02), (x, BASE / 2, z), DARK, r)
 
 
-def step_frame():
+def rib(bm, x, n_seg=16, half_w=0.06, half_d=0.08):
+    """One steel rib: a rectangle swept along the arch (a single bent piece, no joints)."""
+    rings = []
+    for k in range(n_seg + 1):
+        th = math.pi * k / n_seg
+        z, y = arch(th)
+        # outward normal of the ellipse at this point (in the z-y plane)
+        nz, ny = math.cos(th) / HW, math.sin(th) / (TOP - BASE)
+        ln = math.hypot(nz, ny)
+        nz, ny = nz / ln, ny / ln
+        ring = []
+        for dx, dn in ((-half_w, -half_d), (half_w, -half_d), (half_w, half_d), (-half_w, half_d)):
+            ring.append(bm.verts.new(P(x + dx, y + ny * dn, z + nz * dn)))
+        rings.append(ring)
+    for k in range(n_seg):
+        a, b = rings[k], rings[k + 1]
+        for i in range(4):
+            j = (i + 1) % 4
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(rings[0])
+    bm.faces.new(list(reversed(rings[-1])))
+    bm.normal_update()
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+
+
+def step_ribs():
     r = ROOT["gh"]
-    posts = [(x, z) for x in (-HX, -0.53, 0.53, HX) for z in (-HZ, HZ)] + [(-HX, 0), (HX, -DOOR), (HX, DOOR)]
-    for i, (x, z) in enumerate(posts):
-        box("Post%d" % i, (0.08, EAVE - BASE, 0.08), (x, (EAVE + BASE) / 2, z), TEAL, r)
-    for z in (-HZ, HZ):
-        box("Eave", (2 * HX + 0.16, 0.1, 0.1), (0, EAVE, z), TEAL_DARK, r)
-        box("Sill", (2 * HX + 0.08, 0.06, 0.12), (0, BASE + 0.03, z), TEAL_DARK, r)
-        box("Rail", (2 * HX, 0.04, 0.05), (0, 1.4, z), TEAL, r)
-    for x in (-HX, HX):
-        box("SideTop", (0.1, 0.1, 2 * HZ), (x, EAVE, 0), TEAL_DARK, r)
-    box("Sill", (0.12, 0.06, 2 * HZ), (-HX, BASE + 0.03, 0), TEAL_DARK, r)
-    box("Rail", (0.05, 0.04, 2 * HZ), (-HX, 1.4, 0), TEAL, r)
-    box("DoorHeader", (0.1, 0.08, 2 * DOOR + 0.08), (HX, 2.0, 0), TEAL, r)
-
-
-def step_roof_frame():
-    r = ROOT["gh"]
-    box("Ridge", (2 * HX + 0.3, 0.1, 0.1), (0, RIDGE, 0), TEAL_DARK, r)
-    for x in (-HX, -0.8, 0, 0.8, HX):
-        for s in (-1, 1):
-            box("Rafter", (0.06, 0.07, RAFTER + 0.1), (x, (EAVE + RIDGE) / 2, s * HZ / 2), TEAL, r, rot=(s * SLOPE, 0, 0))
-    # a little ball on each end of the ridge, like a proper glasshouse
-    for x in (-HX - 0.15, HX + 0.15):
-        ball("Finial", 0.07, (x, RIDGE + 0.06, 0), TEAL_DARK, r)
-    # gutter along the back, with a downpipe to the water tank
-    cyl("Gutter", 0.06, 2 * HX + 0.3, (0, EAVE - 0.04, -HZ - 0.12), STEEL, r, axis="x")
-    cyl("Downpipe", 0.035, EAVE - 0.9, (-HX - 0.12, (EAVE + 0.9) / 2, -HZ - 0.12), STEEL, r)
-    cyl("PipeElbow", 0.035, 0.45, (-HX - 0.3, 0.92, -HZ - 0.12), STEEL, r, axis="x")
+    n = int(round((X1 - X0) / H["ribEvery"]))
+    for i in range(n + 1):
+        x = X0 + i * (X1 - X0) / n
+        make("Rib", lambda bm, x=x: rib(bm, x), Vector((0, 0, 0)), FRAME, r, smooth=False)
+    # long purlins tying the ribs together
+    for k in (2, 5, 9, 13, 16):
+        z, y = arch(math.pi * k / ARCH_N)
+        box("Purlin", (X1 - X0, 0.08, 0.08), ((X0 + X1) / 2, y + 0.03, z), FRAME, r)
 
 
 def step_glass():
     r = ROOT["gh"]
-    h = EAVE - BASE - 0.06
-    for z in (-HZ, HZ):
-        box("Glass", (2 * HX - 0.04, h, 0.02), (0, BASE + 0.06 + h / 2, z), GLASS, r)
-    box("Glass", (0.02, h, 2 * HZ - 0.04), (-HX, BASE + 0.06 + h / 2, 0), GLASS, r)
-    for s in (-1, 1):
-        ln = HZ - DOOR - 0.04
-        box("Glass", (0.02, h, ln), (HX, BASE + 0.06 + h / 2, s * (DOOR + 0.02 + ln / 2)), GLASS, r)
-    box("Glass", (0.02, EAVE - 2.04, 2 * DOOR), (HX, (EAVE + 2.04) / 2, 0), GLASS, r)    # over the door
-    for s in (-1, 1):   # the two roof slopes (the front one has the vent cut out of it)
-        if s < 0:
-            box("Glass", (2 * HX + 0.1, 0.02, RAFTER), (0, (EAVE + RIDGE) / 2 + 0.04, s * HZ / 2), GLASS, r, rot=(s * SLOPE, 0, 0))
+
+    def shell(bm):
+        rows = []
+        for x in (X0, X1):
+            rows.append([bm.verts.new(P(x, arch(math.pi * k / ARCH_N)[1], arch(math.pi * k / ARCH_N)[0])) for k in range(ARCH_N + 1)])
+        for k in range(ARCH_N):
+            bm.faces.new((rows[0][k], rows[1][k], rows[1][k + 1], rows[0][k + 1]))
+
+    make("Glass", shell, Vector((0, 0, 0)), GLASS, r)
+
+    def end_wall(bm, x, door):
+        pts = []
+        if door:
+            pts += [(HW, BASE), (A["doorHalf"] + 0.15, BASE), (A["doorHalf"] + 0.15, A["h"] + 0.1),
+                    (-A["doorHalf"] - 0.15, A["h"] + 0.1), (-A["doorHalf"] - 0.15, BASE), (-HW, BASE)]
         else:
-            for x0, x1 in ((-HX - 0.05, -0.8), (0, HX + 0.05)):
-                box("Glass", (x1 - x0, 0.02, RAFTER), ((x0 + x1) / 2, (EAVE + RIDGE) / 2 + 0.04, HZ / 2), GLASS, r, rot=(SLOPE, 0, 0))
-    for x in (-HX, HX):   # gable triangles
-        prism("Glass", [(-HZ, EAVE), (HZ, EAVE), (0, RIDGE - 0.02)], 0.02, (x, 0, 0), GLASS, r, rot=(0, 0, math.pi / 2))
+            pts += [(HW, BASE), (-HW, BASE)]
+        pts += [arch(math.pi * k / ARCH_N)[::-1][::-1] for k in range(ARCH_N - 1, 0, -1)]
+        vs = [bm.verts.new(P(x, y, z)) for z, y in pts]
+        f = bm.faces.new(vs)
+        bmesh.ops.triangulate(bm, faces=[f])
+
+    make("Glass", lambda bm: end_wall(bm, X1, True), Vector((0, 0, 0)), GLASS, r)
+    # the west end is a steel wall: the machines and tanks stand against it
+    make("WestWall", lambda bm: end_wall(bm, X0 - 0.05, False), Vector((0, 0, 0)), WHITE, r)
+    for z in (-2.5, 0, 2.5):
+        box("WestWallRib", (0.08, arch_y(z) - BASE - 0.1, 0.1), (X0 + 0.02, (arch_y(z) + BASE) / 2, z), FRAME, r)
 
 
-def step_door_and_vent():
+def step_airlock():
     r = ROOT["gh"]
-    door = empty("Door", (HX, 0, DOOR), r)      # hinge on the front door post, swung open outwards
-    door.rotation_euler = (0, 0, math.radians(-70))
-    dw, dh = 2 * DOOR - 0.04, 2.0 - 0.06
-    for z in (0.03, dw - 0.03):
-        box("DoorStile", (0.05, dh, 0.05), (0, 0.06 + dh / 2, -z), TEAL, door)
-    for y in (0.08, 1.0, 1.97):
-        box("DoorRail", (0.05, 0.05, dw), (0, y, -dw / 2), TEAL, door)
-    box("Glass", (0.015, dh - 0.12, dw - 0.06), (0, 0.06 + dh / 2, -dw / 2), GLASS, door)
-    ball("Handle", 0.035, (0.05, 1.0, -dw + 0.1), STEEL, door)
-    # the roof vent, propped open on a stay
-    vent = empty("Vent", (-0.4, RIDGE - 0.02, 0.02), r)
-    vent.rotation_euler = (SLOPE - math.radians(28), 0, 0)
-    box("VentFrame", (0.8, 0.05, 0.05), (0, 0, RAFTER - 0.05), TEAL, vent)
-    for x in (-0.39, 0.39):
-        box("VentSide", (0.04, 0.05, RAFTER - 0.1), (x, 0, (RAFTER - 0.1) / 2), TEAL, vent)
-    box("Glass", (0.76, 0.02, RAFTER - 0.12), (0, 0.01, (RAFTER - 0.1) / 2), GLASS, vent)
-    cyl("VentStay", 0.012, 0.5, (-0.4, EAVE + 0.45, 0.85), STEEL, r, rot=(-0.5, 0, 0))
+    x0, x1, hw, h = A["x0"], A["x1"], A["hw"], A["h"]
+    xm = (x0 + x1) / 2
+    for s in (-1, 1):
+        box("AirlockWall", (x1 - x0, h, 0.12), (xm, h / 2, s * hw), WHITE, r, bevel=0.02)
+        box("AirlockStripe", (x1 - x0 + 0.02, 0.18, 0.13), (xm, 1.2, s * hw), TEAL, r)
+        box("Glass", (0.8, 0.6, 0.14), (xm, 1.7, s * hw), GLASS, r)        # little side windows
+    box("AirlockRoof", (x1 - x0 + 0.3, 0.16, 2 * hw + 0.3), (xm, h + 0.08, 0), WHITE, r, bevel=0.03)
+    dh, dw = A["doorH"], A["doorHalf"]
+    for s in (-1, 1):   # the outer wall either side of the door
+        box("AirlockWall", (0.14, h, hw - dw), (x1, h / 2, s * (dw + (hw - dw) / 2)), WHITE, r)
+    box("AirlockWall", (0.14, h - dh, 2 * dw), (x1, (h + dh) / 2, 0), WHITE, r)
+    for x in (x0 + 0.02, x1 + 0.08):        # yellow-black door frames, both doors
+        for s in (-1, 1):
+            box("DoorFrame", (0.1, dh, 0.12), (x, dh / 2, s * (dw + 0.06)), YELLOW, r)
+        box("DoorFrame", (0.1, 0.12, 2 * dw + 0.24), (x, dh + 0.06, 0), YELLOW, r)
+        for k in range(5):
+            box("HazardStripe", (0.11, 0.06, 0.13), (x, 0.4 + k * 0.6, -dw - 0.06), DARK, r, rot=(0.6, 0, 0))
+    # door tracks (the page slides the doors) and a step
+    for x in (x0 + 0.12, x1 - 0.12):
+        box("DoorTrack", (0.08, 0.06, 4 * dw + 0.2), (x, dh + 0.18, 0), DARK, r)
+    box("Step", (0.6, 0.12, 2 * dw + 0.4), (x1 + 0.4, 0.06, 0), GRATE, r)
+    # the sign over the outer door (the page writes his words on it)
+    box("SignBoard", (0.06, 0.34, 1.8), (x1 + 0.1, h - 0.1, 0), BOARD, r)
+    box("SignEdge", (0.04, 0.4, 1.9), (x1 + 0.07, h - 0.1, 0), TEAL, r)
+    # an amber beacon on the roof
+    cyl("Beacon", 0.1, 0.18, (xm, h + 0.25, 0), mat("BeaconAmber", "#e0a030", 0.0, 0.4, glow=1.5), r)
 
 
-def step_inside():
+def step_beds():
     r = ROOT["gh"]
-    # the potting table, same place and height as the page's (his six pots sit on it)
-    box("TableTop", (2.8, 0.08, 1.6), (-0.15, 0.8, 0), WOOD, r, bevel=0.01)
-    for x in (-1.45, 1.15):
-        for z in (-0.7, 0.7):
-            box("TableLeg", (0.07, 0.76, 0.07), (x, 0.38, z), LEG, r)
-    box("LowerShelf", (2.6, 0.04, 1.4), (-0.15, 0.25, 0), WOOD, r)
-    ball("SoilSack", 0.28, (-0.9, 0.48, 0.1), SACK, r, squash=(1.3, 0.75, 1.0), segs=10)
-    box("SeedTray", (0.6, 0.08, 0.35), (0.3, 0.31, 0.2), POT, r)
-    box("TraySoil", (0.56, 0.02, 0.31), (0.3, 0.355, 0.2), SOIL, r)
+    for bed in L["beds"]:
+        x0, x1, z0, z1, top = bed["x0"], bed["x1"], bed["z0"], bed["z1"], bed["top"]
+        xm, zm, w, d = (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0
+        box("BedTrough", (w, 0.3, d), (xm, top - 0.15, zm), BEDMAT, r, bevel=0.02)
+        box("BedSoil", (w - 0.1, 0.02, d - 0.1), (xm, top + 0.005, zm), SOIL, r)
+        for x in (x0 + 0.15, xm, x1 - 0.15):
+            for z in (z0 + 0.1, z1 - 0.1):
+                box("BedLeg", (0.06, top - 0.3, 0.06), (x, (top - 0.3) / 2, z), BEDMAT, r)
+        box("BedShelf", (w - 0.2, 0.03, d - 0.1), (xm, 0.25, zm), BEDMAT, r)
+        # a drip line along the bed, fed from the manifold, with little emitters
+        tube("DripLine", [(x0 - 0.2, top + 0.06, zm + (0.45 if zm > 0 else -0.45)), (x1, top + 0.06, zm + (0.45 if zm > 0 else -0.45))], 0.015, HOSE, r)
+        if not bed["pots"]:      # seed trays waiting on the other bed
+            for i in range(6):
+                box("SeedTray", (0.9, 0.06, 0.5), (x0 + 0.7 + i * 1.25, top + 0.04, zm), mat("TrayBlack", "#26292c", 0.0, 0.7), r)
+                box("TraySoil", (0.84, 0.02, 0.44), (x0 + 0.7 + i * 1.25, top + 0.075, zm), SOIL, r)
+    # the hydroponic channels along the walls: white troughs with holes for future plants
+    for ch in L["channels"]:
+        xm, w = (ch["x0"] + ch["x1"]) / 2, ch["x1"] - ch["x0"]
+        for k, dz in enumerate((-0.18, 0.18)):
+            box("Channel", (w, 0.1, 0.16), (xm, ch["y"] + k * 0.0, ch["z"] + dz), PVC, r)
+            for i in range(int(w / 0.5)):
+                cyl("ChannelHole", 0.045, 0.01, (ch["x0"] + 0.25 + i * 0.5, ch["y"] + 0.052, ch["z"] + dz), DARK, r, segs=6)
+        for x in (ch["x0"] + 0.2, xm, ch["x1"] - 0.2):
+            box("ChannelStand", (0.05, ch["y"] - 0.05, 0.05), (x, (ch["y"] - 0.05) / 2, ch["z"]), STEEL, r)
+            box("ChannelStand", (0.05, 0.05, 0.5), (x, ch["y"] - 0.06, ch["z"]), STEEL, r)
+        tube("ChannelReturn", [(ch["x0"] - 0.1, ch["y"], ch["z"]), (ch["x0"] - 0.1, 0.2, ch["z"]), (-0.6, 0.2, ch["z"] * 0.95)], 0.03, PVC, r)
+
+
+def step_lights_and_duct():
+    r = ROOT["gh"]
+    for gl in L["growLights"]:
+        xm, w = (gl["x0"] + gl["x1"]) / 2, gl["x1"] - gl["x0"]
+        box("LightHousing", (w, 0.08, 0.3), (xm, gl["y"] + 0.04, gl["z"]), DARK, r)
+        box("GrowLight", (w - 0.1, 0.02, 0.24), (xm, gl["y"] - 0.005, gl["z"]), GROW, r)
+        for x in (gl["x0"] + 0.4, xm, gl["x1"] - 0.4):
+            top = arch_y(gl["z"]) - 0.05
+            cyl("Hanger", 0.008, top - gl["y"], (x, (top + gl["y"]) / 2, gl["z"]), STEEL, r, segs=6)
+    # the air duct: up from the air handler, then along the ridge, with diffusers
+    d = L["duct"]
+    am = L["machines"]["air"]
+    tube("Duct", [(am["x"], am["h"], am["z"]), (am["x"], d["y"] - 0.4, am["z"]), (am["x"], d["y"], -0.6), (d["x1"], d["y"], -0.6)], d["r"], FOIL, r, segs=14)
+    for x in range(int(am["x"]) + 2, int(d["x1"]), 2):
+        cyl("Diffuser", d["r"] * 0.9, 0.12, (x, d["y"] - d["r"] - 0.05, -0.6), DARK, r, segs=14)
+    # sensor pods: little boxes with a light, hung through the house (the page's readings come from "these")
+    for x, z in ((-4, 0.0), (2.5, 0.0), (6.5, 0.0)):
+        box("SensorPod", (0.16, 0.22, 0.12), (x, 2.8, z + 0.6), WHITE, r, bevel=0.01)
+        cyl("SensorWire", 0.006, arch_y(z + 0.6) - 2.9, (x, (arch_y(z + 0.6) + 2.9) / 2, z + 0.6), DARK, r, segs=5)
+
+
+def m_frame(k):
+    m = L["machines"][k]
+    return m, m["x"], m["z"], m["w"], m["d"], m["h"]
+
+
+def step_oxygen():
+    r = ROOT["gh"]
+    m, x, z, w, d, h = m_frame("oxygen")
+    fz = z + d / 2
+    box("O2Cabinet", (w * 0.55, h, d), (x + w * 0.2, h / 2, z), WHITE, r, bevel=0.03)
+    box("O2Band", (w * 0.55 + 0.02, 0.14, d + 0.02), (x + w * 0.2, h - 0.35, z), FILTER, r)
+    box("O2Vents", (w * 0.4, 0.5, 0.02), (x + w * 0.2, 0.55, fz + 0.005), DARK, r)
+    # the electrolysis stack: a column of plates you can see through a window
+    for i in range(9):
+        box("StackPlate", (0.5, 0.04, 0.5), (x + w * 0.2, 0.95 + i * 0.07, z), COPPER if i % 2 else DARK, r)
+    box("Glass", (0.6, 0.75, 0.02), (x + w * 0.2, 1.22, fz + 0.01), GLASS, r)
+    # the bubble column (the page fills it with rising bubbles) and its frame
+    b = L["bubbles"]
+    bx = x + b["dx"]
+    cyl("Glass", b["r"], b["y1"] - b["y0"], (bx, (b["y0"] + b["y1"]) / 2, fz - 0.3), GLASS, r, segs=18)
+    for y in (b["y0"] - 0.05, b["y1"] + 0.05):
+        cyl("ColumnCap", b["r"] + 0.03, 0.1, (bx, y, fz - 0.3), STEEL, r, segs=18)
+    box("ColumnBase", (0.6, 0.3, 0.6), (bx, 0.15, fz - 0.3), DARK, r)
+    # pipes: water in, oxygen to the tanks, hydrogen up through the roof
+    tube("O2Pipe", [(x + w * 0.45, 1.9, z), (x - w / 2 - 0.4, 1.9, z), (L["o2Tanks"][0][0], 1.9, L["o2Tanks"][0][1])], 0.035, GREEN, r)
+    tube("H2Vent", [(x + w * 0.3, h, z - 0.2), (x + w * 0.3, arch_y(z - 0.2) + 0.6, z - 0.2)], 0.04, STEEL, r)
+    cyl("H2VentCap", 0.08, 0.06, (x + w * 0.3, arch_y(z - 0.2) + 0.65, z - 0.2), DARK, r)
+    # two oxygen storage tanks against the west wall
+    for tx, tz in L["o2Tanks"]:
+        cyl("O2Tank", 0.34, 2.0, (tx, 1.1, tz), TANKWHITE, r, segs=20)
+        ball("O2TankTop", 0.34, (tx, 2.1, tz), TANKWHITE, r, squash=(1, 0.5, 1), segs=16)
+        cyl("O2TankCollar", 0.35, 0.15, (tx, 1.8, tz), GREEN, r, segs=20)
+        cyl("O2TankFoot", 0.3, 0.1, (tx, 0.05, tz), DARK, r, segs=16)
+        cyl("O2Valve", 0.05, 0.15, (tx, 2.35, tz), STEEL, r, segs=8)
+
+
+def step_water():
+    r = ROOT["gh"]
+    m, x, z, w, d, h = m_frame("water")
+    box("WaterSkid", (w, 0.12, d), (x, 0.06, z), DARK, r)
+    hp = L["hopper"]
+    # the ice hopper: an upside-down pyramid on legs, over the melter tank
+    hw_ = hp["w"] / 2
+
+    def hopper(bm):
+        top = [bm.verts.new(P(hp["x"] + sx * hw_, hp["y1"], hp["z"] + sz * hw_)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        bot = [bm.verts.new(P(hp["x"] + sx * 0.12, hp["y0"], hp["z"] + sz * 0.12)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for i in range(4):
+            j = (i + 1) % 4
+            bm.faces.new((top[i], top[j], bot[j], bot[i]))
+        bm.faces.new(list(reversed(bot)))
+    make("IceHopper", hopper, Vector((0, 0, 0)), STEEL, r)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            box("HopperLeg", (0.05, hp["y1"] - 0.1, 0.05), (hp["x"] + sx * (hw_ - 0.05), (hp["y1"] - 0.1) / 2, hp["z"] + sz * (hw_ - 0.05)), STEEL, r)
+    cyl("MelterTank", 0.33, 0.8, (hp["x"], 0.55, hp["z"]), TANKWHITE, r, segs=18)
+    cyl("MelterBand", 0.34, 0.08, (hp["x"], 0.7, hp["z"]), RED, r, segs=18)
+    # two filters and the clear tank (the page shows the water level in it)
+    for i, fx in enumerate((-4.35, -3.95)):
+        cyl("Filter", 0.12, 1.2, (fx, 0.75, z + 0.1), FILTER, r, segs=14)
+        cyl("FilterCap", 0.13, 0.08, (fx, 1.38, z + 0.1), DARK, r, segs=14)
+    wt = L["waterTank"]
+    cyl("Glass", wt["r"], wt["y1"] - wt["y0"], (wt["x"], (wt["y0"] + wt["y1"]) / 2, wt["z"]), GLASS, r, segs=22)
+    for y in (wt["y0"] - 0.03, wt["y1"] + 0.03):
+        cyl("TankRing", wt["r"] + 0.03, 0.07, (wt["x"], y, wt["z"]), STEEL, r, segs=22)
+    for a in (0.7, 2.4, 3.9, 5.5):
+        box("TankPost", (0.04, wt["y1"] - wt["y0"], 0.04), (wt["x"] + math.cos(a) * (wt["r"] + 0.03), (wt["y0"] + wt["y1"]) / 2, wt["z"] + math.sin(a) * (wt["r"] + 0.03)), STEEL, r)
+    tube("WaterPipe", [(hp["x"] + 0.33, 0.4, hp["z"]), (-4.35, 0.4, z + 0.1)], 0.03, PVC, r)
+    tube("WaterPipe", [(-3.95, 1.3, z + 0.1), (-3.95, 1.7, z + 0.1), (wt["x"], 1.7, z + 0.1), (wt["x"], wt["y1"], wt["z"] - 0.1)], 0.03, PVC, r)
+    # the condenser that catches the plants' breath, fed from the air handler
+    box("Condenser", (0.5, 0.6, 0.5), (-2.75, 2.0, z - 0.1), STEEL, r, bevel=0.02)
+    tube("CondensatePipe", [(-2.75, 1.7, z - 0.1), (-2.75, 0.3, z - 0.1), (wt["x"], 0.3, wt["z"])], 0.025, PVC, r)
+
+
+def step_air():
+    r = ROOT["gh"]
+    m, x, z, w, d, h = m_frame("air")
+    fz = z + d / 2
+    box("AirCabinet", (w, h, d), (x, h / 2, z), mat("AirGrey", "#7c8389", 0.4, 0.5), r, bevel=0.03)
+    box("AirStripe", (w + 0.02, 0.12, d + 0.02), (x, h - 0.2, z), YELLOW, r)
+    f = L["fan"]
+    ring("FanShroud", f["r"] + 0.04, 0.05, (x, f["y"], fz + 0.03), DARK, r, axis="z", segs=24)
+    cyl("FanHole", f["r"], 0.03, (x, f["y"], fz), mat("FanHole", "#15181b", 0.0, 0.9), r, axis="z", segs=24)
+    for i in range(5):     # guard wires in front of the fan
+        box("FanGuard", (2 * f["r"], 0.015, 0.015), (x, f["y"] - f["r"] + 0.2 + i * 0.18, fz + 0.12), STEEL, r)
+    # the dust filter box on its side, and the CO2 intake pipe from the mast outside
+    box("FilterBox", (0.45, 0.8, 0.8), (x - w / 2 - 0.25, 0.9, z), FILTER, r, bevel=0.02)
+    mt = L["mast"]
+    tube("IntakePipe", [(x - w / 2 - 0.25, 1.3, z), (x - w / 2 - 0.25, 2.2, z), (mt["x"], 2.2, mt["z"]),
+                        (mt["x"], 4.6, mt["z"])], 0.06, STEEL, r)
+    ball("IntakeFilter", 0.22, (mt["x"], 4.8, mt["z"]), WHITE, r, squash=(1, 0.8, 1), segs=14)
+    cyl("IntakeCap", 0.28, 0.05, (mt["x"], 5.0, mt["z"]), DARK, r, segs=14)
+    box("Compressor", (0.6, 0.45, 0.5), (x + 0.55, 0.3, z - 0.1), BLUE, r, bevel=0.02)
+
+
+def step_south_machines():
+    r = ROOT["gh"]
+    # battery bank: a rack of cell modules (the page shows the charge bar)
+    m, x, z, w, d, h = m_frame("solar")
+    box("BatteryRack", (w, h, d), (x, h / 2, z), DARK, r, bevel=0.02)
+    for row in range(3):
+        for col in range(3):
+            box("Cell", (0.42, 0.3, 0.06), (x - 0.47 + col * 0.47, 0.35 + row * 0.42, z - d / 2 - 0.01), BLUE, r, bevel=0.01)
+    tube("PowerCable", [(x + w / 2, 0.3, z), (x + w / 2 + 0.3, 0.3, z), (x + w / 2 + 0.3, 0.12, HW - 0.3)], 0.04, HOSE, r)
+    # heater: a cabinet with a grille window (the page makes the coils glow)
+    m, x, z, w, d, h = m_frame("heater")
+    box("HeaterCabinet", (w, h, d), (x, h / 2, z), mat("HeaterBody", "#585e64", 0.4, 0.5), r, bevel=0.03)
+    box("HeaterBand", (w + 0.02, 0.1, d + 0.02), (x, h - 0.15, z), RED, r)
     for i in range(6):
-        ball("Sprout", 0.035, (0.1 + (i % 3) * 0.18, 0.39, 0.12 + (i // 3) * 0.16), LEAF, r, squash=(1, 0.6, 1.4), segs=6)
-    # a shelf of seedlings on the back wall
-    box("BackShelf", (2.2, 0.04, 0.28), (-0.3, 1.72, -HZ + 0.18), WOOD, r)
-    for x in (-1.25, 0.65):
-        prism("ShelfBracket", [(0, 0), (0.22, 0), (0, -0.22)], 0.03, (x, 1.7, -HZ + 0.05), STEEL, r, rot=(0, 0, -math.pi / 2))
-    for i, x in enumerate((-1.1, -0.65, -0.2, 0.25)):
-        cyl("SmallPot", 0.08, 0.14, (x, 1.81, -HZ + 0.18), POT, r, r2=0.1, segs=10)
-        for k in range(2):
-            ball("Seedling", 0.05, (x + (k - 0.5) * 0.05, 1.93 + k * 0.03, -HZ + 0.18), LEAF, r, squash=(1, 0.6, 1.3), segs=6)
-    # the grow light, hanging from the ridge on two chains
-    for x in (-0.9, 0.6):
-        cyl("Chain", 0.008, 0.5, (x, RIDGE - 0.3, 0), STEEL, r)
-    box("LampBar", (1.8, 0.06, 0.16), (-0.15, RIDGE - 0.58, 0), STEEL, r)
-    box("GrowLight", (1.7, 0.02, 0.12), (-0.15, RIDGE - 0.62, 0), GROW, r)
-    # a hose coiled on a hook by the door
-    ring("Hose", 0.18, 0.025, (HX - 0.12, 1.1, -DOOR - 0.35), mat("Hose", "#3f7a4a", 0.0, 0.6), r, axis="x")
+        box("HeaterGrille", (1.04, 0.02, 0.02), (x, 0.42 + i * 0.13, z - d / 2 - 0.03), DARK, r)
+    tube("HeatPipe", [(x, h, z), (x, 2.4, z), (x + 3.4, 2.4, z), (x + 3.4, 2.4, 2.9)], 0.05, COPPER, r)
+    # nutrient doser and drip irrigation pump
+    m, x, z, w, d, h = m_frame("irrigation")
+    box("DoserBench", (w, 0.08, d), (x, 0.9, z), STEEL, r)
+    for xx in (x - w / 2 + 0.1, x + w / 2 - 0.1):
+        box("DoserLeg", (0.06, 0.9, d - 0.1), (xx, 0.45, z), STEEL, r)
+    box("DoserBack", (w, 0.9, 0.06), (x, 1.35, z + d / 2 - 0.03), WHITE, r)
+    for t in L["nutrientTanks"]:
+        cyl("DosePump", 0.06, 0.12, (t["x"], 1.83, L["nutrientTank"]["z"]), DARK, r, segs=10)
+        tube("DoseLine", [(t["x"], 1.83, L["nutrientTank"]["z"]), (t["x"], 1.83, z + 0.25), (-0.95, 1.83, z + 0.25), (-0.95, 0.5, z + 0.25)], 0.012, HOSE, r)
+    cyl("PressureVessel", 0.25, 0.8, (-1.05, 0.45, z - 0.05), BLUE, r, segs=16)
+    ball("PressureVesselTop", 0.25, (-1.05, 0.85, z - 0.05), BLUE, r, squash=(1, 0.5, 1), segs=14)
+    box("Pump", (0.45, 0.3, 0.3), (-1.5, 0.2, z - 0.1), BLUE, r, bevel=0.02)
+    cyl("PumpMotor", 0.13, 0.35, (-1.85, 0.2, z - 0.1), DARK, r, axis="x", segs=12)
+    # the manifold: from the pump to the drip lines on both beds
+    beds = L["beds"]
+    tube("Manifold", [(-1.05, 0.15, z - 0.3), (0.3, 0.15, z - 0.3), (0.3, 0.15, -1.75), (0.3, 0.9, -1.75), (beds[1]["x0"] - 0.2, 0.9, -1.75 - 0.45 + 0.45)], 0.03, PVC, r)
+    tube("Manifold", [(0.3, 0.15, 1.75 + 0.45), (0.3, 0.9, 1.75 + 0.45), (beds[0]["x0"] - 0.2, 0.9, 1.75 + 0.45)], 0.03, PVC, r)
+    # the grow-light driver box
+    m, x, z, w, d, h = m_frame("lights")
+    box("LightDriver", (w, 0.6, d), (x, h - 0.3, z), DARK, r, bevel=0.02)
+    box("LightDriverPost", (0.08, h - 0.6, 0.08), (x, (h - 0.6) / 2, z), STEEL, r)
+    tube("LightCable", [(x, h, z), (x, 2.6, z), (L["growLights"][0]["x0"], 2.75, 1.75)], 0.02, HOSE, r)
+    # pressure control box by the inner door
+    m, x, z, w, d, h = m_frame("hull")
+    box("PressureBox", (w, 0.7, d), (x, h - 0.35, z), WHITE, r, bevel=0.02)
+    box("PressureBoxPost", (0.08, h - 0.7, 0.08), (x, (h - 0.7) / 2, z), STEEL, r)
+
+
+def step_console():
+    r = ROOT["gh"]
+    p = L["panel"]
+    x, z, w, d, h = p["x"], p["z"], p["w"], p["d"], p["h"]
+    box("ConsoleBase", (w, h, d), (x, h / 2, z), mat("ConsoleGrey", "#4b5157", 0.3, 0.55), r, bevel=0.03)
+    box("ConsoleTop", (w + 0.1, 0.06, d + 0.1), (x + 0.05, h + 0.12, z), DARK, r, rot=(0, 0, -0.35))
+    for i in range(8):     # a row of chunky buttons
+        cyl("Button", 0.035, 0.04, (x + 0.15, h + 0.2, z - 0.9 + i * 0.26),
+            [GREEN, YELLOW, RED, FILTER][i % 4], r, segs=10, rot=(0, 0, -0.35))
+    sx, sy, sz, sw, sh = p["screen"]
+    box("ScreenBezel", (0.08, sh + 0.16, sw + 0.16), (sx - 0.05, sy, sz), SCREEN, r)
+    box("ScreenArm", (0.1, sy - sh / 2 - h, 0.1), (sx - 0.05, (sy - sh / 2 + h) / 2, sz), STEEL, r)
 
 
 def step_outside():
     r = ROOT["gh"]
-    # an ice-melt water tank by the back corner, fed by the gutter
-    tx, tz = -HX - 0.55, -HZ + 0.1
-    for dx, dz in ((-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)):
-        box("TankLeg", (0.05, 0.4, 0.05), (tx + dx, 0.2, tz + dz), STEEL, r)
-    cyl("Tank", 0.38, 0.9, (tx, 0.85, tz), TANK, r, segs=18)
-    cyl("TankLid", 0.4, 0.06, (tx, 1.33, tz), TEAL_DARK, r, segs=18)
-    for y in (0.6, 1.1):
-        cyl("TankBand", 0.39, 0.04, (tx, y, tz), RUST, r, segs=18)
-    cyl("Tap", 0.03, 0.18, (tx + 0.42, 0.55, tz), STEEL, r, axis="x")
-    # a hand-painted sign over the door (the page writes the words on it)
-    box("SignBoard", (0.06, 0.32, 1.1), (HX + 0.09, EAVE + 0.28, 0), BOARD, r, rot=(0.03, 0, 0))
-    box("SignEdge", (0.04, 0.38, 1.18), (HX + 0.06, EAVE + 0.28, 0), TEAL_DARK, r, rot=(0.03, 0, 0))
-    # a weather vane on the ridge: a little leaf on a pin
-    cyl("VanePin", 0.012, 0.4, (HX + 0.15, RIDGE + 0.3, 0), STEEL, r)
-    prism("VaneLeaf", [(-0.2, 0), (0, 0.07), (0.15, 0), (0, -0.07)], 0.01, (HX + 0.15, RIDGE + 0.45, 0), TEAL, r)
+    sa = L["solarArray"]
+    rows = sa["rows"]
+    depth = (sa["z1"] - sa["z0"]) / rows
+    for i in range(rows):
+        zc = sa["z0"] + depth * (i + 0.5)
+        w = sa["x1"] - sa["x0"]
+        y = 1.0
+        box("SolarPanel", (w, 0.05, depth * 0.9), ((sa["x0"] + sa["x1"]) / 2, y, zc), CELLS, r, rot=(-sa["tilt"], 0, 0))
+        for k in range(1, int(w / 1.0)):
+            box("CellLine", (0.02, 0.055, depth * 0.88), (sa["x0"] + k, y + 0.003, zc), CELL_LINES, r, rot=(-sa["tilt"], 0, 0))
+        box("PanelFrame", (w + 0.05, 0.07, 0.05), ((sa["x0"] + sa["x1"]) / 2, y - math.sin(sa["tilt"]) * depth * 0.45, zc + math.cos(sa["tilt"]) * depth * 0.45), STEEL, r)
+        for x in (sa["x0"] + 0.3, (sa["x0"] + sa["x1"]) / 2, sa["x1"] - 0.3):
+            box("PanelLeg", (0.08, 1.2, 0.08), (x, 0.55, zc - 0.4), STEEL, r)
+            box("PanelLeg", (0.08, 0.7, 0.08), (x, 0.35, zc + 0.4), STEEL, r)
+    # cable trench from the array to the hull
+    box("CableTrench", (0.3, 0.12, abs(sa["z1"]) - HW), (sa["x1"] - 0.5, 0.06, (sa["z1"] - HW) / 2), DARK, r)
+    # the ice drill: a little orange derrick, a motor, and a sledge of ice blocks
+    dr = L["drill"]
+    for a in (0, 2.1, 4.2):
+        box("DerrickLeg", (0.1, 3.3, 0.1), (dr["x"] + math.cos(a) * 0.55, 1.55, dr["z"] + math.sin(a) * 0.55), ORANGE, r,
+            rot=(math.sin(a) * 0.17, 0, -math.cos(a) * 0.17))
+    box("DrillHead", (0.5, 0.5, 0.5), (dr["x"], 3.05, dr["z"]), YELLOW, r, bevel=0.03)
+    cyl("DrillPipe", 0.07, 2.8, (dr["x"], 1.4, dr["z"]), STEEL, r, segs=10)
+    box("DrillMotor", (0.8, 0.6, 0.6), (dr["x"] + 1.1, 0.3, dr["z"] + 0.3), ORANGE, r, bevel=0.04)
+    box("Sledge", (1.2, 0.1, 0.7), (dr["x"] - 1.4, 0.15, dr["z"] + 0.6), STEEL, r)
+    for i in range(4):
+        box("IceBlock", (0.35, 0.3, 0.3), (dr["x"] - 1.8 + (i % 2) * 0.45 + (i // 2) * 0.2, 0.36 + (i // 2) * 0.3, dr["z"] + 0.6 + (i % 2) * 0.05),
+            ICE, r, bevel=0.04)
+    ring("SledgeRope", 0.25, 0.02, (dr["x"] - 0.7, 0.2, dr["z"] + 0.6), mat("Rope", "#c9a46a", 0.0, 0.9), r, axis="y")
+    # sand drifted against the bags
+    ball("Drift", 0.9, (X0 - 0.4, 0.0, 2.0), SAND, r, squash=(0.6, 0.35, 2.2), segs=10)
+    ball("Drift", 0.8, (3.0, 0.0, -HW - 0.4), SAND, r, squash=(2.4, 0.3, 0.6), segs=10)
 
 
-def step_wear():
-    r = ROOT["gh"]
-    # a cracked pane, taped up
-    for a in (0.6, -0.6):
-        box("Tape", (0.45, 0.04, 0.005), (0.9, 1.0, HZ + 0.015), TAPE, r, rot=(0, -a, 0))
-    for x, y in ((-1.2, 0.3), (0.2, 0.18), (1.1, 0.35)):   # rust spots on the base wall's frame
-        box("RustSpot", (0.12, 0.05, 0.01), (x, BASE + 0.03, HZ + 0.065), RUST, r)
-    # sand drifted against the walls
-    ball("Drift", 0.5, (-HX - 0.1, 0.0, 0.5), SAND, r, squash=(0.6, 0.35, 1.8), segs=10)
-    ball("Drift", 0.45, (0.6, 0.0, -HZ - 0.1), SAND, r, squash=(1.8, 0.3, 0.6), segs=10)
-
-
-STEPS = [("floor slab and base wall", step_base), ("teal frame", step_frame),
-         ("roof frame, gutter and downpipe", step_roof_frame), ("glass", step_glass),
-         ("door and roof vent", step_door_and_vent), ("potting table, seedlings and grow light", step_inside),
-         ("water tank and sign", step_outside), ("tape, rust and sand", step_wear)]
+STEPS = [("floor, walkway and regolith-bag base wall", step_floor), ("steel ribs", step_ribs), ("glass hull", step_glass),
+         ("airlock", step_airlock), ("grow beds and hydroponic channels", step_beds),
+         ("grow lights, air duct and sensors", step_lights_and_duct), ("oxygen maker and storage tanks", step_oxygen),
+         ("water recovery", step_water), ("air handler and CO2 intake", step_air),
+         ("battery bank, heater, nutrient doser, pump", step_south_machines), ("control console", step_console),
+         ("solar array, ice drill and sledge", step_outside)]
 
 
 # ------------------------------------------------------------------ scene
@@ -406,8 +680,9 @@ def render_preview(path):
     scene = bpy.context.scene
     cam = bpy.data.objects.new("PreviewCam", bpy.data.cameras.new("PreviewCam"))
     scene.collection.objects.link(cam)
-    cam.location = (6.5, -6.5, 3.4)
-    cam.rotation_euler = (Vector((0, 0, 1.3)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.location = (19, -16, 11)
+    cam.rotation_euler = (Vector((0, 0, 1.0)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.data.lens = 30
     scene.camera = cam
     scene.render.engine = "BLENDER_WORKBENCH"
     scene.display.shading.color_type = "MATERIAL"
@@ -438,7 +713,7 @@ def frame_view():
     r3d.view_perspective = "PERSP"
     r3d.view_rotation = Euler((math.radians(70), 0, math.radians(35))).to_quaternion()
     r3d.view_location = (0, 0, 1.4)
-    r3d.view_distance = 9.0
+    r3d.view_distance = 32.0
 
 
 def status(text):

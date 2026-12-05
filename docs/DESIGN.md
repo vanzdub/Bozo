@@ -996,3 +996,36 @@ still be what teaches him. `robot/smalltalk.py`:
   ("pirates... I'm adding that to my list of Earth words").
 - **Chat lessons need the shape of a fact** (`FACT_VERB`: is, are, has, can, makes, was born, invented...), so
   chatter like "long day at work" no longer becomes a hearsay lesson. The teach box is unchanged.
+
+## 36. The greenhouse as a working life-support facility (2026-12-05, owner asked "make the greenhouse real and the job bozo does as well, I want to see machines working for oxygen, water and other things")
+
+- **The building** (`tools/greenhouse_model.py` -> `web/models/greenhouse.glb`). An arched pressure hull of glass on
+  white steel ribs, 18 m long, 9 m wide, 5 m tall, on a base wall of regolith bags, west of his base (centre -19, 9),
+  entered through an airlock with sliding doors that open for you and him. A 1.6 m grated aisle runs from the airlock to
+  the control console; two raised grow beds (his six pots on the south one, seed trays on the north) and two hydroponic
+  channels sit under grow lights; the machines fill the west half; a solar array and an ice drill with a sledge of ice
+  stand outside, with the CO2 intake mast and a hydrogen vent through the roof. Every size and place is in
+  `web/gh_layout.js` (plain JSON after `export default`), read by both the page and the Blender script.
+- **The machines** (`robot/greenhouse.py`, plain rules every minute, numbers in `config.GH_*`): solar array, battery bank
+  and a backup fuel cell (on the oxygen maker's hydrogen); an oxygen maker (electrolysis) with storage tanks and a
+  regulator that holds the air near 21 %; an air handler (fans, dust filter, a pump for Mars air: CO2 for the plants and
+  pressure top-up); water recovery (ice hopper and melter, a condenser for the plants' breath, filters, a 250 L tank);
+  drip irrigation with a nutrient doser; a heater against -70 C nights; grow lights for nights and storms; the pressure
+  hull (70 kPa). Low battery sheds the lights, then the oxygen maker, the heater last; in a big dust storm (strength
+  over 0.6) it hunkers down: no grow lights, thermostat 10-14 C, oxygen tanks kept half full. Machines wear while they run and
+  fault by chance (more when worn): a clogged filter, a frozen ice line, a burnt-out element, a leaking seal... A fault
+  stops that machine and the readings drift (cold nights, stale air, falling pressure, dry pots). The room's light,
+  warmth, CO2, food and pressure set how fast the plants grow (`garden.env`); cold or thin air hurts them.
+- **His job**: the `garden` action is now a shift. It plans jobs: fix faults (heater and hull first), hand-water if the
+  drip line is down, brush dust off the panels, haul ice from the drill, mix nutrients, read the gauges into his
+  logbook (and service the most worn machine), then tend the plants. Faults and chores add to the garden score; a real
+  emergency (freezing, losing pressure) gets him out of bed at night (`GH_NIGHT_CALL`). His needs change only through
+  the `garden` action as before; nothing here touches fuel, memories or progress.
+- **What you see**: status lamps (green, standby, red blinking on a fault), gauge needles, the air handler's fan, bubbles
+  in the oxygen maker, the water, ice and nutrient levels, the heater's glow, the battery bar, grow lights and their
+  pink light at night, drips on the pots, an amber beacon on the airlock when something needs him, and a console
+  screen with live readings. He walks round the hull and through the airlock to the machine he is working on, and
+  poses for the job. Each machine has a label when you look at it. The page's "his greenhouse" card lists the machines,
+  readings, alarms, what he's doing and his logbook; in chat he mentions a broken machine.
+- **Speed**: the model is merged by material (about 40 meshes); moving parts are small and cast no shadows; two
+  point lights (always present, dimmed by day) so shaders never recompile. Works with `?gfx=flat` and `?model=off`.

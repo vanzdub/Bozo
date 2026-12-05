@@ -10,3 +10,4 @@ robot.db-journal
 backups/
 .bozo_salt
 sim_report*.txt
+*.blend1

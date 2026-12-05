@@ -31,6 +31,7 @@ Positions come from web/world.js (three.js: y up, front +z) and are converted to
 (z up, front -y). This file does not change the game: the page still uses its own code and
 the three .glb models. Made only from code, no images.
 """
+import json
 import math
 import os
 import sys
@@ -723,19 +724,32 @@ def build_belongings():
 
 
 # ------------------------------------------------------------------ the new places (PR 24)
+def gh_layout():
+    """The greenhouse's sizes and places, shared with the page (web/gh_layout.js)."""
+    for path in (os.path.join(HERE, "..", "web", "gh_layout.js"), os.path.join(HERE, "gh_layout.js")):
+        if os.path.exists(path):
+            src = open(path).read()
+            return json.loads(src[src.index("{"):src.rindex("}") + 1])
+    raise SystemExit("web/gh_layout.js not found (copy it next to this script)")
+
+
 def build_greenhouse():
     CUR["coll"] = coll("Greenhouse")
-    gh = empty("Greenhouse", (-11, 0, 2), size=1.5, kind="ARROWS")
+    L = gh_layout()
+    ox, oz = L["origin"]
+    gh = empty("Greenhouse (life-support facility)", (ox, 0, oz), size=1.5, kind="ARROWS")
     run_model_script("greenhouse_model.py", "gh", "Greenhouse Model", "Greenhouse", gh, (0, 0, 0), collection=COLL["Greenhouse"])
     CUR["coll"] = COLL["Greenhouse"]
-    text("Sign Text BOZO'S GARDEN", "BOZO'S GARDEN", 0.16, (1.725, 2.58, 0), gh, mat("Garden Sign Ink", "#2f6f68"),
+    a = L["airlock"]
+    text("Sign Text BOZO'S GARDEN", "BOZO'S GARDEN", 0.2, (a["x1"] + 0.14, a["h"] - 0.06, 0), gh, mat("Garden Sign Ink", "#2f6f68"),
          rot=(0, math.pi / 2, 0), extrude=0.003)
-    obj("Watering Can", g_cyl(0.14, 0.16, 0.3, 10), CAN_TEAL, (1.25, 0.15, 0.8), gh, smooth=True)
+    top = L["beds"][0]["top"]
+    obj("Watering Can", g_cyl(0.14, 0.16, 0.3, 10), CAN_TEAL, (8.0, top + 0.15, 1.35), gh, smooth=True)
     plants = [("Sunflower", 1.1, FLOWER, 1.4), ("Radish", 0.3, None, 0), ("Cactus", 0.5, FLOWER_PINK, 0.8),
               ("Moss", 0.0, None, 0), ("Tomato", 0.7, FLOWER, 0.9), (None, 0, None, 0)]
     for i, (kind, tall, fl, fs) in enumerate(plants):
-        p = empty("Pot %d%s" % (i + 1, " (%s)" % kind if kind else " (empty)"), (-1.05 + (i % 3) * 0.85, 0.84, -0.4 if i < 3 else 0.4),
-                  parent=gh, size=0.15)
+        px, pz = L["pots"][i]
+        p = empty("Pot %d%s" % (i + 1, " (%s)" % kind if kind else " (empty)"), (px, top, pz), parent=gh, size=0.15)
         obj("Pot", g_cyl(0.2, 0.15, 0.3, 10), POT, (0, 0.15, 0), p, smooth=True)
         obj("Soil", g_cyl(0.18, 0.18, 0.02, 10), SOIL, (0, 0.29, 0), p, smooth=True)
         if not kind:
@@ -828,7 +842,7 @@ def build_characters():
 # ------------------------------------------------------------------ game spots, lights, cameras
 SPOTS = {"recharge": (14, -3.5), "sleep": (-13, -47.5), "sort_racks": (0, -32), "draw": (-12, -18.6), "research": (13, -47.6),
          "browse": (-4, -47.1), "ponder": (0, -40), "wander": (24, 16), "watch_sky": (-8, 14), "tinker": (24, -8.5),
-         "cafe": (-23.6, -2), "garden": (-8.4, 2), "visit": (36.6, 23.2), "repair_shop": (30.2, -1)}
+         "cafe": (-23.6, -2), "garden": (-14.5, 9), "visit": (36.6, 23.2), "repair_shop": (30.2, -1)}
 
 
 def build_spots():
@@ -847,8 +861,9 @@ CAMS = {   # name: (three.js position, three.js target, lens mm)
     "Cam 1 Overview": ((52, 34, 34), (2, 0, -12), 30),
     "Cam 2 Warehouse Inside": ((-2, 4.2, -15.5), (2, 2.2, -44), 22),
     "Cam 3 Bozo at the Door": ((7.4, 2.4, -2.2), (2.4, 1.4, -8.8), 40),
-    "Cam 4 Tim Bolts Kiosk": ((-17.5, 3.6, 5.5), (-28, 2.4, -2), 32),
-    "Cam 5 Greenhouse": ((-6.2, 2.6, 7.5), (-11, 1.2, 2), 32),
+    "Cam 4 Tim Bolts Kiosk": ((-19, 3.6, -7.5), (-28, 2.4, -2), 32),
+    "Cam 5 Greenhouse": ((-1, 6.5, 22), (-19, 1.5, 9), 30),
+    "Cam 8 Greenhouse Inside": ((-11.6, 1.8, 9.2), (-26, 1.3, 8.4), 22),
     "Cam 6 Fix-It Booth and Station": ((21, 7, -13), (37, 1.5, 9), 30),
     "Cam 7 Back Wall (desk and rack)": ((1, 3.2, -40.5), (0, 2.2, -49), 26),
 }
@@ -912,7 +927,7 @@ def scene_setup():
     sc.render.resolution_x, sc.render.resolution_y = 1600, 1000
     sc.view_settings.view_transform = "AgX" if "AgX" in [i.identifier for i in sc.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
     sc["about"] = ("Bozo the Lost Robot's world, built by tools/world_model.py from web/world.js. "
-                   "1 unit = 1 m. Move a building by its Empty. Cameras: Cam 1..7.")
+                   "1 unit = 1 m. Move a building by its Empty. Cameras: Cam 1..8.")
 
 
 STEPS = [("ground, rocks and sky", build_ground), ("the warehouse", None), ("his research rack", None),
