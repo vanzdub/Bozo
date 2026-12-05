@@ -914,3 +914,20 @@ always makes up) and can't resist a frostbot; with more possible lines it now ho
 instead of pushing out one that is still true (this stops lines flickering on and off). The diary drops smaller items
 on a busy day so the sign-off always fits. `python3 sim.py --ending-now --keep-db file.db` simulates up to today, to
 look at with `devserver.py`.
+
+## 33. Explore modules on the website (2026-12-05)
+Read-only extras on the main page, all in `web/extras.js` and `robot/explore.py`. None of them changes his
+needs, memories, fuel or progress.
+- **Lighting**: the page's background glows follow his Mars hour (dawn, butterscotch day, blue dusk, night)
+  and dim while he sleeps.
+- **Live strip**: his last three events under the 3D view.
+- **Search** (`/api/search?q=`): visitor text is cleaned, capped at 60 characters and only used as bound
+  SQL parameters. Searches memories (forgotten ones shown faded), lessons and diary lines.
+- **Welcome**: three tips on a first visit, remembered in the browser.
+- **Sound**: optional, off by default, made in the browser (Web Audio): a quiet hum and short beeps when his
+  thought changes. Nothing is downloaded.
+- **Memory map** (`/api/map`): his living memories as stars, joined when they share a word root. A view,
+  not a progress meter: it has no count, score or goal.
+- **Question board** (`/api/questions`): his open question, earlier questions he still can't answer, and
+  answered ones. "Answer" only pre-fills the normal teach box, so every answer goes through the usual
+  safety filter and fact-check.

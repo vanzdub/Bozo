@@ -21,6 +21,7 @@
       p.hidden = !on;
     }
     store.set("bozo-tab", tab.id);
+    document.dispatchEvent(new CustomEvent("bozo-tab", { detail: tab.id }));
     if (focus) tab.focus();
     if (ready) tab.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
@@ -49,6 +50,7 @@
     return false;
   }
   window.addEventListener("hashchange", fromHash);
+  window.bozoUI = { select(id) { const t = document.getElementById(id); if (t && panels.has(t)) select(t); } };
   if (!fromHash()) {
     const saved = document.getElementById(store.get("bozo-tab") || "");
     select(panels.has(saved) ? saved : tabs[0]);
