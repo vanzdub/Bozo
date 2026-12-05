@@ -26,16 +26,16 @@ Add `--previews blender/previews` to also render the preview pictures.
 | Outside Base | Solar panel, antenna, workbench with spare parts, hoard shelf |
 | Belongings (granted wishes) | Panel cover, big battery, parts box, oil can, radio, puppet, telescope, dictionary, second bench, bigger shelf, work lamp. In the game each only shows once he owns it. |
 | Tim Bolts Kiosk | The kiosk model plus its sign, menu board, open light and serving arm |
-| Greenhouse | Frame, glass, potting table, six pots (sunflower, radish, cactus, moss, tomato, one empty) |
+| Greenhouse | The life-support facility: arched glass hull on steel ribs, airlock, grow beds and hydroponic channels, grow lights, oxygen maker and tanks, water recovery, air handler and duct, battery bank, heater, nutrient doser and pump, console, solar array and ice drill outside, six pots (sizes from `web/gh_layout.js`) |
 | Fix-It Booth | Sprocket's booth, spinning wrench sign, repair arm, sign |
 | Weather Station | Nimbus's hut, mast and anemometer, instrument box |
 | Characters | Bozo (every part separate and named), Pip, Nimbus, a frostbot |
 | Game Spots | Arrows where Bozo goes for each action (not rendered) |
-| Cameras & Lights | The sun and seven cameras, Cam 1 to Cam 7 |
+| Cameras & Lights | The sun and eight cameras, Cam 1 to Cam 8 (Cam 8 is inside the greenhouse) |
 
 ## Editing tips
 
-- Every building or prop has an Empty (crossed arrows) at its foot, like `Greenhouse` or
+- Every building or prop has an Empty (crossed arrows) at its foot, like `Greenhouse (life-support facility)` or
   `BOZO (move me)`. Select it and move (G) or rotate (R) to move the whole thing.
 - Materials are shared and named for what they are (`Warehouse Wall`, `Kiosk Teal`, ...).
   Change one and every part using it changes.

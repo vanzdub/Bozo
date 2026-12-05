@@ -384,6 +384,24 @@ GARDEN_BLOOM_DAYS = 5      # days in flower before he picks it and saves the see
 GARDEN_SEASON = {"summer": 1.2, "spring": 1.0, "autumn": 0.85, "winter": 0.6}   # growth under glass
 GARDEN_STORM_SLOW = 0.5    # growth x (1 - this x storm strength)
 
+# The greenhouse as a working facility (robot/greenhouse.py): the machines that keep it alive.
+GH_PRESSURE = 70.0         # kPa inside (Earth's sea level is 101; Mars outside is under 1)
+GH_PRESSURE_LOW = 55.0     # an alarm below this
+GH_COLD = 8.0              # an alarm below this many degrees C inside
+GH_SOLAR = 2.0             # power from clean panels in full sun (the units of GH_BASE_LOAD)
+GH_BASE_LOAD = 0.15        # fans, pumps and sensors; the heater takes 0.6, lights 0.35, oxygen maker 0.25
+GH_BATTERY = 12.0          # battery size: 1 unit of power for 1 minute is 1/GH_BATTERY %
+GH_FUEL_CELL = 0.9         # backup power from the fuel cell when the battery is nearly flat
+GH_DUST = 0.004            # dust on the panels per minute (plus more in storms); he brushes them off
+GH_TANK = 250.0            # litres in the water tank
+GH_HOPPER = 80.0           # kg of ice in the melter's hopper
+GH_LAMP_LIGHT = 0.45       # growth under grow lights compared with sunlight
+GH_WEAR = 0.002           # machine wear per running minute (0..100): about 3 a day
+GH_FAULT = 0.00004         # fault chance per running minute, x (0.3 + 1.7 x wear)
+GH_FIX_WEAR = 45           # fixing a fault takes this much wear off
+GH_SERVICE = 30            # his gauge rounds service the most worn working machine this much
+GH_NIGHT_CALL = 3.0        # the garden score for a night emergency (freezing, losing pressure)
+
 # Wear and repair by part (robot/body.py, robot/fixit.py). `wear` stays as his overall condition.
 REPAIR_FIX_PART = 60       # a spare part fixes the worst part this much ...
 REPAIR_FIX_ALL = 12        # ... and, while he has the panels open, every part a little

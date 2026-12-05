@@ -1,5 +1,8 @@
 """His garden: a little greenhouse he built from spare panel glass (added 2026-12-04 at the owner's request).
 
+Since 2026-12-05 the plants live in a real working greenhouse whose machines (power, oxygen, air,
+water recovery, irrigation, heat, grow lights, the pressure hull) are in robot/greenhouse.py.
+
 A hobby that grows slowly and visibly over weeks. He starts with two pots and
 an old seed tin from his show trunk. Plants need water (a full pot dries out
 in about two and a half days); a thirsty plant wilts and, left too long, dies.
@@ -95,9 +98,13 @@ def ready(g, t):
 def score(s, t, daylight, storm):
     """How much the rules want to garden right now (-9 = not possible)."""
     g = s.get("garden")
-    if not g or not daylight or storm > 0.6:
+    if not g:
         return -9
-    v = 0.04 + s["curiosity"] / 100 * 0.15 + thirst(g) * 0.75
+    from . import greenhouse
+    if not daylight or storm > 0.6:
+        # only a real emergency in the greenhouse (freezing, losing pressure) gets him out of bed
+        return config.GH_NIGHT_CALL if greenhouse.night_call(s, t) else -9
+    v = 0.04 + s["curiosity"] / 100 * 0.15 + thirst(g) * 0.75 + greenhouse.pull(s, t, daylight)
     if can_plant(g):
         v += 0.18
     if ready(g, t):
@@ -112,7 +119,11 @@ def step(robot, t, minutes, daylight, storm, season):
     if not g:
         return
     tending = s["action"] == "garden"
-    grow_k = config.GARDEN_SEASON.get(season, 1.0) * (1 - config.GARDEN_STORM_SLOW * storm) * (1.0 if daylight else 0.35)
+    # the greenhouse's machines (robot/greenhouse.py) set the light and how well the room suits them;
+    # without them it's sunlight only, as before
+    env = g.get("env") or {}
+    light = env.get("light", 1.0 if daylight else 0.35)
+    grow_k = config.GARDEN_SEASON.get(season, 1.0) * (1 - config.GARDEN_STORM_SLOW * storm) * light * env.get("k", 1.0)
     grow_k *= 1 + g["skill"] / 200.0
     for i, p in enumerate(g["pots"]):
         if not p:
@@ -203,6 +214,10 @@ def finish(robot, t):
 
 
 def thought(robot):
+    from . import greenhouse
+    line = greenhouse.thought(robot)
+    if line:
+        return line
     g = robot.s.get("garden") or {}
     ps = plants(g)
     plant = PLANTS[robot.rng.choice(ps)["kind"]][0] if ps else "little seed"
@@ -224,5 +239,6 @@ def public(s, t):
                      "health": round(p["health"]), "color": PLANTS[p["kind"]][4],
                      "days": int((t - p["planted_at"]) // 86400),
                      "bloom": PLANTS[p["kind"]][3] if p.get("bloomed_at") else ""})
+    from . import greenhouse
     return {"pots": pots, "skill": skill_words(g["skill"]), "seeds": sum(g["seeds"].values()),
-            "picked": g["picked"], "lost": g["lost"], "planted": g["planted"]}
+            "picked": g["picked"], "lost": g["lost"], "planted": g["planted"], "facility": greenhouse.public(s, t)}

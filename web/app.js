@@ -142,6 +142,7 @@ function showLife(st) {
     if (p.kind) { const bar = el("div", "grow"), fill = el("span"); fill.style.width = Math.max(3, p.growth) + "%"; bar.appendChild(fill); li.appendChild(bar); }
     ul.appendChild(li);
   });
+  showFacility(g && g.facility);
   const parts = $("parts"); parts.textContent = "";
   (bd.by_part || []).forEach((p) => { const li = el("li", "l" + p.level); li.appendChild(el("span", null, p.name.replace("his ", "")));
     li.appendChild(el("span", null, p.words)); parts.appendChild(li); });
@@ -149,6 +150,30 @@ function showLife(st) {
   if (q.favourite) ways.push("favourite spot: " + q.favourite);
   if (q.routine) ways.push(q.routine);
   lifeRow("life-ways", ways.join(" · "));
+}
+
+// the greenhouse machines (robot/greenhouse.py): what he's doing there, the readings, each machine, his logbook
+function showFacility(f) {
+  const ul = $("gh-machines"), log = $("gh-log");
+  ul.textContent = ""; log.textContent = "";
+  $("gh-now").hidden = !(f && (f.job || f.alarms.length));
+  $("gh-read").textContent = "";
+  if (!f) return;
+  const r = f.readings;
+  $("gh-now").textContent = [f.job ? "he's " + f.job.words : "", f.alarms.length ? "alarm: " + f.alarms.join(", ") : ""].filter(Boolean).join(" · ");
+  $("gh-now").classList.toggle("alarm", !!f.alarms.length);
+  $("gh-read").textContent = "inside " + r.temp.toFixed(0) + " C (outside " + r.out_temp + " C) · oxygen " + r.o2.toFixed(1) + " % · CO2 " + r.co2 +
+    " ppm · " + r.pressure.toFixed(0) + " kPa · battery " + r.battery + " % · water " + r.water + " L" + (f.fuel_cell ? " · fuel cell on" : "");
+  f.machines.forEach((m) => {
+    const li = el("li", "st-" + m.status);
+    li.title = m.does;
+    li.appendChild(el("i"));
+    li.appendChild(el("b", null, m.name));
+    li.appendChild(el("span", null, m.status === "fault" ? m.fault : m.status + " · " + m.reading));
+    ul.appendChild(li);
+  });
+  (f.log || []).slice(-3).reverse().forEach((x) => log.appendChild(el("li", null, ago(x.at) + " · logbook: " + x.temp + " C, oxygen " + x.o2 +
+    " %, CO2 " + x.co2 + " ppm, " + x.pressure + " kPa, " + x.water + " L · " + x.note)));
 }
 
 // ---------------------------------------------------------------- what's on

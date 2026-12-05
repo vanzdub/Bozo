@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import beliefs, belongings, body, cafe, character, computer, config, diary, drawing, dreams, fixit, fuel, garden, habits, letter, mars, moods, neighbour, pet, planner, promises, questions, quirks, salvage, sketches, voice, wants, weather, whatson
+from . import beliefs, belongings, body, cafe, character, computer, config, diary, drawing, dreams, fixit, fuel, garden, greenhouse, habits, letter, mars, moods, neighbour, pet, planner, promises, questions, quirks, salvage, sketches, voice, wants, weather, whatson
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -292,6 +292,9 @@ class Robot:
             neighbour.visit_start(self, now)
         if pick == "repair_shop":
             fixit.visit(self, now)
+        if pick == "garden":
+            greenhouse.start(self, now)       # plan the shift: faults first, then chores, then the plants
+            s["thought"] = greenhouse.thought(self) or s["thought"]
         if prev == "sleep" and pick != "sleep" and not is_night(now):
             quirks.observe_wake(self, now, prev, pick)
             dreams.morning(self, now)        # good morning: he tells last night's dream
@@ -418,6 +421,7 @@ class Robot:
         self._maybe_glitch(t, minutes)
         pet.step(self, t, minutes, is_night(t), is_daylight(t), self.storm_strength(t))
         garden.step(self, t, minutes, is_daylight(t), self.storm_strength(t), wv["season"])
+        greenhouse.step(self, t, minutes, is_daylight(t), self.storm_strength(t), wv["season"])
         neighbour.step(self, t, minutes, is_night(t), is_daylight(t), self.storm_strength(t))
         quirks.step(self, t, minutes)
         quirks.observe_place(self, t, minutes)
@@ -537,6 +541,7 @@ class Robot:
             self.store.event(t, "draw", "doodled %s again" % self.s["topic"])
         elif a == "garden":
             garden.finish(self, t)
+            greenhouse.finish(self, t)
         elif a == "repair_shop":
             fixit.finish(self, t)
 

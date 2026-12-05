@@ -506,7 +506,15 @@ class Chat:
             if not ps:
                 return self._fill("garden_none", now)
             pots = _list(["a %s that is %s" % (p["name"], p["stage"]) for p in ps[:3]])
-            return self._fill("garden", now, pots=pots, skill=g["skill"])
+            line = self._fill("garden", now, pots=pots, skill=g["skill"])
+            f = g.get("facility") or {}
+            broken = [m for m in f.get("machines") or [] if m["status"] == "fault"]
+            if broken:          # his own machines: he knows those (it's his job), not Earth facts
+                line += " " + self.r.rng.choice(["but the %s is acting up. I'll fix it.", "oh, and the %s broke. my job!"]) % broken[0]["name"]
+            elif f and self.r.rng.random() < 0.5:
+                line += " " + self.r.rng.choice(["the machines are all humming: oxygen %s%%, and %s C inside." % (f["readings"]["o2"], round(f["readings"]["temp"])),
+                                                     "I keep the oxygen maker, the water and the heater going. it's my job."])
+            return line
         if kind == "neighbour":
             nb = neighbour.public(s, now)
             if not nb:
