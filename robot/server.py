@@ -1,7 +1,7 @@
 """Local web server (standard library only).
 
 Public:  GET /  /api/state  /api/wall  /api/racks  /api/research_rack     POST /api/teach  /api/chat
-         GET /api/chat/hello (he speaks first)
+         GET /api/chat/hello (he speaks first)  GET /api/more  POST /api/upgrade (2026-12-06 features)
 Admin:   GET /admin and /api/admin/*  (only from this computer + admin token)
 
 The life loop runs in a background thread on the real clock.
@@ -16,7 +16,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import explore
-from . import beliefs, belongings, body, cafe, character, config, dreams, engine, faces, fixit, fuel, garden, letter, mars, moods, neighbour, pet, planner, promises, quirks, safety, salvage, sketches, wants, weather, whatson
+from . import beliefs, belongings, body, cafe, character, config, dreams, engine, faces, fixit, fuel, garden, letter, life, mars, moods, neighbour, pet, planner, promises, quirks, safety, salvage, sketches, upgrades, wants, weather, whatson
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
 from .chat import Chat
@@ -30,7 +30,7 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/draw.js": ("draw.js", "text/javascript"), "/style.css": ("style.css", "text/css"),
           "/admin": ("admin.html", "text/html"), "/admin.js": ("admin.js", "text/javascript"),
           "/world.js": ("world.js", "text/javascript"),
-          "/greenhouse3d.js": ("greenhouse3d.js", "text/javascript"), "/gh_layout.js": ("gh_layout.js", "text/javascript"), "/ui.js": ("ui.js", "text/javascript"), "/extras.js": ("extras.js", "text/javascript"),
+          "/greenhouse3d.js": ("greenhouse3d.js", "text/javascript"), "/world_more.js": ("world_more.js", "text/javascript"), "/more.js": ("more.js", "text/javascript"), "/gh_layout.js": ("gh_layout.js", "text/javascript"), "/ui.js": ("ui.js", "text/javascript"), "/extras.js": ("extras.js", "text/javascript"),
           "/mind": ("mind.html", "text/html"), "/mind.js": ("mind.js", "text/javascript"),
           "/index.html": ("index.html", "text/html"), "/mind.html": ("mind.html", "text/html"),
           "/admin.html": ("admin.html", "text/html"),
@@ -139,6 +139,7 @@ class App:
                 "sketching": (s.get("sketch") or {}).get("title", "") if s["action"] == "draw" else "",
                 "pet": pet.public(s), "whats_on": whatson.public(now),
                 "cafe": cafe.public(s, now),
+                "life": life.public(r, now),       # the 2026-12-06 features the 3D world and status strip show
                 "brain": "rules + AI" if self.llm.enabled else "rules",
                 "honesty": HONESTY % (AI_NOTE if self.llm.enabled else ""),
                 "now": now,
@@ -425,6 +426,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/you":         # what he remembers about this visitor, for this visitor only
                 with app.lock:
                     return self._send(200, faces.about(app.robot, self._who(), time.time()))
+            if path == "/api/more":         # the "Him" and "His world" tabs (robot/life.py): read-only
+                with app.lock:
+                    return self._send(200, life.more(app.robot, time.time(), self._who()))
             if path == "/api/letters":
                 b = q.get("before") or ""
                 with app.lock:
@@ -512,6 +516,17 @@ class Handler(BaseHTTPRequestHandler):
                 with app.lock:
                     ok, msg = salvage.leave(app.store, str(body.get("kind", ""))[:20], str(body.get("place", ""))[:20],
                                             who, name, now, day_key(now), faces.level(app.store, who))
+                    if ok:
+                        faces.note(app.robot, who, now)
+                        app.robot.save()
+                return self._send(200, {"ok": ok, "message": msg})
+            if path == "/api/upgrade":      # one vote per visitor per round, from the fixed list (robot/upgrades.py)
+                who = self._who()
+                if app.store.is_banned(who):
+                    return self._send(200, {"ok": False, "message": "thank you!"})
+                now = time.time()
+                with app.lock:
+                    ok, msg = upgrades.vote(app.robot, who, str(body.get("key", ""))[:20], now)
                     if ok:
                         faces.note(app.robot, who, now)
                         app.robot.save()

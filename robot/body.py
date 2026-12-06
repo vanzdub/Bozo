@@ -22,8 +22,9 @@ BODY_PARTS = {
 }
 SQUEAKY = ("treads", "arm", "neck")            # joints that oil helps
 # extra wear per minute for each part, by what he is doing (on top of the slow wear of age)
-PART_USE = {"treads": {"wander": 0.016, "visit": 0.01, "cafe": 0.004, "repair_shop": 0.004, "garden": 0.003},
-            "arm": {"draw": 0.004, "tinker": 0.003, "garden": 0.004, "sort_racks": 0.002},
+PART_USE = {"treads": {"wander": 0.016, "visit": 0.01, "cafe": 0.004, "repair_shop": 0.004, "garden": 0.003,
+                       "explore": 0.016, "market": 0.003},
+            "arm": {"draw": 0.004, "tinker": 0.003, "garden": 0.004, "sort_racks": 0.002, "workshop": 0.005},
             "neck": {"watch_sky": 0.006, "research": 0.002, "browse": 0.002},
             "eye": {"research": 0.002, "browse": 0.003, "draw": 0.002},
             "voice": {"visit": 0.004, "cafe": 0.003},

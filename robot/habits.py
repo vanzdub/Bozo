@@ -29,7 +29,7 @@ DOING = {
     "garden": ("looks after his plants", "look after my plants"),
     "visit": ("rolls over the ridge to see Nimbus", "roll over the ridge to see Nimbus"),
 }
-SKIP = ("sleep", "sort_racks", "recharge", "repair_shop")   # set by the clock, visitors and the sun, not by character
+SKIP = ("sleep", "sort_racks", "recharge", "repair_shop", "shelter", "market")   # set by the clock, visitors and the sun, not by character
 
 
 def slot(h):

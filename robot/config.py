@@ -446,3 +446,112 @@ FAV_MIN = 300              # happy minutes before a place can be his favourite
 FAV_PULL = 0.04            # a favourite spot pulls a little
 ROUTINE_DAYS = 5           # the same first thing on this many of the last 7 mornings = a routine
 ROUTINE_PULL = 0.15        # pull toward it at his first choice of the morning
+
+# ------------------------------------------------------------------ Twenty more things (added 2026-12-06 at the owner's request)
+# Him (1-10) and his world (11-20). All plain rules, all work with no key; none earns fuel, adds lesson
+# memories, changes verdicts or shows progress toward home. The owner's rule: everything grows SLOWLY,
+# over days and weeks, with daily caps, so he never "becomes superman in one day".
+# The new actions (shelter, explore, workshop, market) join ACTIONS here:
+ACTIONS.update({
+    # hiding from a big dust storm in the back of the warehouse (robot/fears.py)
+    "shelter":  {"dur": (30, 90), "fx": {"battery": 0.02, "curiosity": 0.02, "confusion": -0.02}},
+    # a trip to one of the far places: the crater, the caves, the old crashed probe (robot/places.py)
+    "explore":  {"dur": (40, 90), "fx": {"curiosity": -0.35, "battery": -0.08, "loneliness": 0.01}},
+    # working on a building project at his workshop (robot/workshop.py)
+    "workshop": {"dur": (25, 60), "fx": {"curiosity": -0.12, "confusion": -0.08, "loneliness": -0.02, "battery": -0.05}},
+    # market day: robots come by to trade (robot/market.py)
+    "market":   {"dur": (30, 60), "fx": {"loneliness": -0.25, "curiosity": -0.15, "battery": -0.02}},
+})
+
+# 1. Asking about lessons he isn't sure of (robot/asking.py). Answers never change a verdict or fuel.
+CHECK_ASK_CHANCE = 0.35    # chance he asks a visitor about a shaky lesson when he could ask something back
+CHECK_AGAIN_HOURS = 6      # he asks about the same lesson at most this often
+CHECK_KEEP = 40            # shaky lessons he keeps answers for
+
+# 3. Collections (robot/collection.py): rocks, bolts and seeds on a shelf.
+COLLECT_CHANCE = {"wander": 0.25, "explore": 0.45, "garden": 0.08, "tinker": 0.06}
+COLLECT_PER_DAY = 1        # at most this many new finds a day
+SHELF_MAX = 24             # beyond this he lets the dullest one go
+NICKNAME_THING_DAYS = 3    # a find gets a nickname after this many days on the shelf
+
+# 4. Fears and comforts (robot/fears.py).
+FEAR_START = {"storms": 75.0, "dark": 55.0}
+FEAR_MIN = 15.0            # he gets braver, never fearless
+FEAR_BRAVER = 1.5          # fear lost each time he gets through a scary spell
+FEAR_SCARED_FROM = 30.0    # below this a fear no longer scares him
+COMFORT_FX = -0.06         # loneliness per minute while he holds his comfort thing
+SCARED_FX = {"loneliness": 0.04, "confusion": 0.02}   # per minute while scared and nothing to hold
+SHELTER_FROM = 0.45        # a storm this strong sends him to shelter (with his fear)
+SHELTER_PULL = 2.2
+
+# 5. Birthdays (robot/birthdays.py).
+FOUND_DAY_FX = {"loneliness": -15, "curiosity": -5}
+SOL_MILESTONES = (10, 50, 100, 200, 365, 500, 668, 1000)   # sols on Mars he notices (668 = one Mars year)
+
+# 6-7. Diary lines and learning to read (robot/reading.py).
+READ_LEVELS = 10           # reading level 0..10, shown only as words
+READ_STEP_DAYS = 10        # it can go up at most one step this often, however much he is taught
+READ_WORDS_FOR = (0, 10, 30, 60, 110, 180, 280, 420, 600, 850, 1200)   # distinct words he knows for each level
+
+# 8. Bad days (robot/badday.py).
+BAD_DAY_CHANCE = 0.07      # about one day in 14
+BAD_DAY_FROM_DAY = 4       # never in his first days
+CHEERS_NEEDED = 3          # kind words from visitors that lift it
+BAD_DAY_ENDS = 20          # it wears off on its own by this hour
+
+# 9. Upgrades visitors choose (robot/upgrades.py).
+UPGRADE_FIRST_DAY = 10     # the first vote opens on this day ...
+UPGRADE_EVERY_DAYS = 21    # ... then one more at most this often
+UPGRADE_VOTE_DAYS = 4      # a vote stays open this long
+UPGRADE_FX = {"wheels": 0.7, "solar_wings": 1.08, "dust_brush": 0.6, "antenna": 0.8}
+
+# 10. Nicknames (robot/nicknames.py).
+NICK_PIP_DAY = 7           # he gives Pip a nickname on about this day
+
+# 11 + 19. His workshop and building projects (robot/workshop.py).
+WORKSHOP_OPEN_DAY = 5      # he finds the old workshop on about this day
+WORKSHOP_MIN_PER_DAY = 40  # at most this many minutes of project work count each day
+WORKSHOP_HOURS = (8, 20)
+WORKSHOP_PULL = 0.2
+
+# 12. Nimbus visits you can see (robot/nimbus_talk.py).
+NIMBUS_SCENES = 6          # visit transcripts kept
+NIMBUS_TRADE_DAYS = 7      # they trade at most this often
+
+# 13. Buried and found again (robot/buried.py).
+BURY_CHANCE = 0.5          # chance a regional or bigger storm buries one thing
+UNBURY_CHANCE = 0.3        # chance a wander or trip turns up something buried
+OLD_FIND_CHANCE = 0.25     # chance a storm uncovers an old thing from before he came
+
+# 14. The night sky (robot/stars.py).
+STAR_CHANCE = 0.3          # chance a clear night at his sky spot gives a newly named star
+STARS_MAX = 60
+CONSTELLATION_EVERY = 5    # this many loose stars make a constellation
+
+# 15. Mail by rocket (robot/mail.py).
+MAIL_FIRST_DAY = 6
+MAIL_GAP_DAYS = (9, 20)    # days between mail rockets
+MAIL_KEEP = 20
+
+# 16. A tiny pet beetle-bot (robot/beetle.py).
+BEETLE_FROM_DAY = 8        # he can find it from this day
+BEETLE_FIND_CHANCE = 0.08  # chance per finished wander or trip
+BEETLE_HUNGER = 0.035      # hunger per minute (a full beetle is peckish after about a day)
+BEETLE_COMFORT = -0.006    # his loneliness per minute while it is close and happy
+
+# 17. Market day (robot/market.py).
+MARKET_EVERY = 10          # about one day in this many, on a fixed calendar
+MARKET_HOURS = (10, 16)
+MARKET_PULL = 0.8
+MARKET_TRADES = 2          # at most this many trades a market day
+
+# 18. Places to explore (robot/places.py).
+EXPLORE_FROM_DAY = 3
+EXPLORE_MIN_BATTERY = 50
+EXPLORE_PER_DAY = 1        # trips a day
+EXPLORE_PULL = 0.25
+
+# 20. Signals from home (robot/signals.py): a very slow mystery.
+SIGNAL_FIRST_DAY = 14
+SIGNAL_GAP_DAYS = 18       # at least this long between clues (14 with the radio tower or antenna)
+SIGNAL_CHANCE = 0.25       # chance per clear night at his sky spot once a clue is due
