@@ -1039,3 +1039,35 @@ still be what teaches him. `robot/smalltalk.py`:
   readings, alarms, what he's doing and his logbook; in chat he mentions a broken machine.
 - **Speed**: the model is merged by material (about 40 meshes); moving parts are small and cast no shadows; two
   point lights (always present, dimmed by day) so shaders never recompile. Works with `?gfx=flat` and `?model=off`.
+
+## 37. The website version: same brain, in the browser (2026-12-06, owner asked for a browser-only site on GitHub Pages, locked with a password, with an admin page)
+
+Owner chose (2026-12-06) to run the existing Python brain in the browser with
+Pyodide rather than rewrite it in JavaScript, so there is still one brain.
+
+- `web/mode.js` says `BOZO_SERVER = false`; the Mac server answers `/mode.js`
+  itself with `true`. In server mode `web/browser/boot.js` does nothing.
+- `web/browser/boot.js` (every page, before anything else): the password lock
+  (PBKDF2-SHA256 via Web Crypto against the hash in `web/browser/lock.js`,
+  remembered per device unless unticked), then starts the brain and answers every
+  `fetch("/api/...")` from it. Only one tab runs the brain (Web Locks); other tabs
+  ask it over a BroadcastChannel and take over when it closes. Cookies the server
+  would set (creator) are kept in localStorage and sent back. Admin requests get
+  the admin token automatically: the lock is the admin check on the website.
+- `web/browser/worker.js`: loads Pyodide 0.27.8 + sqlite3 from jsDelivr, the
+  `robot/` files listed in `web/browser/files.json`, and the saved database from
+  IndexedDB; ticks every 20 s; saves after each tick or change. Export, import,
+  start over and AI settings are worker commands.
+- `robot/browser.py`: `BrowserApp` (the Mac `App` without the backup folder),
+  `handle()` (runs the Mac `Handler` without a socket), `install_browser_http()`
+  (urllib through the browser's synchronous XHR in the worker, only to Wikipedia,
+  Wikidata and Google's AI API; adds `origin=*` for Wikimedia and sends the
+  User-Agent as `Api-User-Agent`).
+- Each browser is one visitor (`contributor_hash` of a per-browser salt), so
+  fuel rules still count distinct teachers; on a personal locked site that is
+  mostly the owner, which is fine: nothing about progress is shown.
+- Honest limits: the password is light protection on a static site; an AI key in
+  localStorage can be read by anyone using that browser.
+- Tested: `tests/test_browser.py` (bridge, export/import, catch-up, 60 simulated
+  days through the page API with reloads). In Chromium the brain is ready in
+  about 3-5 s after the first download and a 30-day catch-up takes about 2.5 s.

@@ -7,9 +7,9 @@
 // beds, the console screen with live readings, and the airlock doors that open for you and him.
 // Sizes and places come from web/gh_layout.js (the Blender script reads the same file).
 // Only looks: nothing here changes his state.
-import * as THREE from "/vendor/three.module.min.js";
-import { GLTFLoader } from "/vendor/GLTFLoader.js";
-import LAYOUT from "/gh_layout.js";
+import * as THREE from "./vendor/three.module.min.js";
+import { GLTFLoader } from "./vendor/GLTFLoader.js";
+import LAYOUT from "./gh_layout.js";
 
 export const GH = { x: LAYOUT.origin[0], z: LAYOUT.origin[1] };
 const H = LAYOUT.hull, A = LAYOUT.airlock;
@@ -48,7 +48,7 @@ export function buildGreenhouse(ctx) {
 
   let growMats = [];
   if (MODEL !== "off") {
-    new GLTFLoader().load("/models/greenhouse.glb", (gltf) => {
+    new GLTFLoader().load("models/greenhouse.glb", (gltf) => {
       gltf.scene.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = true; o.receiveShadow = true;

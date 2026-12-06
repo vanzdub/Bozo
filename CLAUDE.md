@@ -19,6 +19,9 @@ architecture, data model, the fuel rule, fact-checking, safety and cost.
 - `robot/` (new, Phase 1): the Lost Robot. One module per concern, see DESIGN.md.
 - `bozo.py`: **legacy prototype** (the kiwi / Town Artist version). Keep it
   working and do not change it. `purpose.py` is also legacy if it appears.
+- `web/browser/` + `robot/browser.py`: the website version (GitHub Pages, no server). The same
+  `robot/` brain runs in the browser with Pyodide, behind a password lock (DESIGN.md s37).
+  After adding a file to `robot/`, run `python3 tools/site_files.py`.
 - `docs/DESIGN.md`: design, phases, open questions.
 
 ## Hard rules

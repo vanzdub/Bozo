@@ -32,6 +32,9 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/world.js": ("world.js", "text/javascript"),
           "/greenhouse3d.js": ("greenhouse3d.js", "text/javascript"), "/gh_layout.js": ("gh_layout.js", "text/javascript"), "/ui.js": ("ui.js", "text/javascript"), "/extras.js": ("extras.js", "text/javascript"),
           "/mind": ("mind.html", "text/html"), "/mind.js": ("mind.js", "text/javascript"),
+          "/index.html": ("index.html", "text/html"), "/mind.html": ("mind.html", "text/html"),
+          "/admin.html": ("admin.html", "text/html"),
+          "/browser/boot.js": ("browser/boot.js", "text/javascript"), "/browser/lock.js": ("browser/lock.js", "text/javascript"),
           "/vendor/three.module.min.js": ("vendor/three.module.min.js", "text/javascript"),
           "/vendor/GLTFLoader.js": ("vendor/GLTFLoader.js", "text/javascript"),
           "/vendor/BufferGeometryUtils.js": ("vendor/BufferGeometryUtils.js", "text/javascript")}
@@ -39,6 +42,9 @@ MODEL_PATH = re.compile(r"^/models/([a-z0-9_-]{1,40})\.glb$")   # Bozo's 3D body
 TEXTURE_PATH = re.compile(r"^/textures/([a-z0-9_-]{1,40})\.webp$")   # surfaces baked by tools/realism.py
 AI_NOTE = (" and, when enabled, a language model for some sentences and for choosing between "
            "moves the rules allow")
+# The pages load /mode.js first. On the website (GitHub Pages) the file web/mode.js says there
+# is no server; here the server answers instead, so the page talks to this process.
+MODE_JS = b"window.BOZO_SERVER = true;\n"
 HONESTY = ("Bozo is a computer program: a rules engine plus memory%s. He is not conscious. "
            "The stranded-robot story is fiction. Facts are checked against Wikipedia and Wikidata.")
 
@@ -371,6 +377,8 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         app = self.app
         try:
+            if path == "/mode.js":
+                return self._send(200, MODE_JS, "text/javascript")
             if path in STATIC:
                 if path.startswith("/admin") and self.client_address[0] not in ("127.0.0.1", "::1"):
                     return self._send(404, {"error": "not found"})
@@ -547,6 +555,10 @@ class Handler(BaseHTTPRequestHandler):
                     "needs": {k: round(app.robot.s[k], 1) for k in config.NEEDS},
                     "ai_actions": {k: app.robot.s.get(k, 0) for k in ("plans_made", "plans_failed", "ai_picks", "moves_refused")},
                 })
+        if path == "/api/admin/events":     # his event log and the admin action log
+            from .browser import admin_events
+            b = q.get("before") or ""
+            return self._send(200, admin_events(app, 100, int(b) if b.isdigit() else None))
         if path == "/api/admin/wants":
             with app.lock:
                 return self._send(200, wants.public(app.robot.s))

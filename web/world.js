@@ -3,9 +3,9 @@
 // whatever he is really doing (from /api/state). Inside the warehouse the
 // racks hold his drawings (from /api/racks, drawn by draw.js).
 // Original design: a rusty Mars outpost, not modelled on any other game.
-import * as THREE from "/vendor/three.module.min.js";
-import { GLTFLoader } from "/vendor/GLTFLoader.js";
-import { buildGreenhouse, GH, ghInside } from "/greenhouse3d.js";
+import * as THREE from "./vendor/three.module.min.js";
+import { GLTFLoader } from "./vendor/GLTFLoader.js";
+import { buildGreenhouse, GH, ghInside } from "./greenhouse3d.js";
 
 const box = document.getElementById("world");
 // Graphics quality: phones and small screens get the light version (fewer pixels, smaller
@@ -56,7 +56,7 @@ const maxAniso = renderer.capabilities.getMaxAnisotropy();
 function tex(name, kind) {
   const key = name + "_" + kind;
   if (!TEXSET[key]) {
-    const t = texLoader.load("/textures/" + key + ".webp", undefined, undefined, () => {});
+    const t = texLoader.load("textures/" + key + ".webp", undefined, undefined, () => {});
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = Math.min(LOW ? 4 : 8, maxAniso);
     if (kind === "color") t.colorSpace = THREE.SRGBColorSpace;
@@ -449,7 +449,7 @@ const rrSign = document.createElement("canvas"); rrSign.width = 512; rrSign.heig
 const rrSignMesh = mesh(new THREE.PlaneGeometry(2.5, 0.47), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(rrSign) }), 0, RR.top + 0.5, 0.07, researchRack);
 rrSignMesh.rotation.z = 0.03;
 if ((new URLSearchParams(location.search).get("model") || "") !== "off") {
-  new GLTFLoader().load("/models/research_rack.glb", (gltf) => {
+  new GLTFLoader().load("models/research_rack.glb", (gltf) => {
     gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     researchRack.add(gltf.scene);
     rrBlocks.forEach((o) => { o.visible = false; });
@@ -762,7 +762,7 @@ for (let i = 0; i < 5; i++) { const b = mesh(new THREE.SphereGeometry(0.05, 6, 6
 // animation; any other model (one whole mesh) is sized to fit and moves as one piece.
 const MODEL = (new URLSearchParams(location.search).get("model") || "bozo").toLowerCase();
 if (MODEL !== "off" && /^[a-z0-9_-]{1,40}$/.test(MODEL)) {
-  new GLTFLoader().load("/models/" + MODEL + ".glb", (gltf) => useModel(gltf.scene),
+  new GLTFLoader().load("models/" + MODEL + ".glb", (gltf) => useModel(gltf.scene),
     undefined, (err) => console.warn("Bozo model not loaded, keeping the block robot:", err && err.message));
 }
 function useModel(root) {
@@ -797,7 +797,7 @@ function useModel(root) {
 // ?model=off). The sign, menu, open light, serving arm and his cup stay drawn here, so they
 // keep working; the model's "Window" takes the glowing hatch material.
 if (MODEL !== "off") {
-  new GLTFLoader().load("/models/kiosk.glb", (gltf) => {
+  new GLTFLoader().load("models/kiosk.glb", (gltf) => {
     const root = gltf.scene;
     root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; kioskMeshes.push(o); } });
     const win = root.getObjectByName("Window");

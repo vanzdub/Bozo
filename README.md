@@ -48,6 +48,36 @@ Mars time: by default his day and night follow your computer's clock. To live
 on real Mars sols instead (24 h 39 min 35 s), start him with
 `BOZO_DAY=mars python3 lostrobot.py`.
 
+## The website (GitHub Pages, no server)
+
+The same Bozo also runs as a plain website: no server, nothing to install. The
+page loads his Python brain (this very `robot/` folder) into the browser with
+[Pyodide](https://pyodide.org) (Python compiled for the web, free and open
+source, loaded from the jsDelivr CDN: about 15 MB the first time, cached after).
+He runs in a background worker, saves his memory in the browser's own storage
+(IndexedDB) and catches up on the time the page was closed, just like the Mac
+version catches up after the computer was off.
+
+- **One Bozo per browser.** Each phone or computer has its own Bozo. The admin
+  page can export his memory file and import it on another device.
+- **Password lock.** Every page asks for the site password first. Only a salted
+  PBKDF2 hash is stored (`web/browser/lock.js`). Change it with
+  `python3 tools/set_password.py`, then commit and push. This only keeps casual
+  visitors out: the site is static files, so anyone who can read them can get
+  past it.
+- **Admin page** (`web/admin.html`, linked from the main page): overview, the
+  optional Gemini key and daily cap (kept only in that browser, sent only to
+  Google), export / import / start over, creator, wants, memories, lessons and
+  his event log.
+- Research goes from the browser straight to Wikipedia and Wikidata (the same
+  fixed addresses as on the Mac). Nothing else is sent anywhere.
+
+To publish: GitHub repository Settings, Pages, "Deploy from a branch", branch
+`main`, folder `/ (root)`. The site appears at `https://<user>.github.io/Bozo/`.
+`index.html` at the top of the repo forwards to `web/index.html`, and `.nojekyll`
+makes GitHub serve `robot/__init__.py` too. After adding a file to `robot/`, run
+`python3 tools/site_files.py` (a test checks it).
+
 ## Tests and simulation
 
 ```
