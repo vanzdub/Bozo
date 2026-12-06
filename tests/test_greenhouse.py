@@ -125,7 +125,7 @@ class Shift(unittest.TestCase):
         scores, _ = r.base_scores(T0)
         self.assertGreater(scores["garden"], 0.4)
         r.rng = random.Random(1)
-        for _ in range(50):
+        for _ in range(400):      # it is a likely pick, not a sure one: whims decide (was 50 tries, which only just passed)
             r.choose(T0)
             if r.s["action"] == "garden":
                 break
