@@ -210,6 +210,8 @@ OPENERS = {
     "muddled": ["um... ", "let me think... ", ""],
     "drained": ["*yawn* ", "... ", ""],
     "wistful": ["hmm. ", ""],
+    "grumpy": ["hmph. ", "oh. it's you. ", ""],
+    "scared": ["oh! you scared me. ", "eek. ", ""],
 }
 THANKS = ["thanks, {name}!", "thank you, {name}.", "{name}, you're a good teacher.", "I'll remember you taught me, {name}."]
 REMINDS = ["that reminds me of {other}.", "I wonder if it has anything to do with {other}.",
@@ -328,6 +330,10 @@ THOUGHTS["visit"] = ["rolling over the ridge. the wind cups are spinning, so she
                      "her station is full of dials. I like the one that goes round.",
                      "we sat and watched the weather. she named every cloud."]
 THOUGHTS["repair_shop"] = _SHOP
+THOUGHTS["shelter"] = ["hiding in the back until the storm goes away.", "the wind is loud. I'm staying in."]
+THOUGHTS["explore"] = ["exploring! one more look at the far places.", "a long way from home base. it's an adventure."]
+THOUGHTS["workshop"] = ["hammering. carefully.", "Hammy handed me a wrench. good arm.", "building something. slowly."]
+THOUGHTS["market"] = ["so many stalls!", "I'm going to look at everything twice."]
 EMPTY_TOPIC = ["nothing", "the sand", "the dark", "my own name", "the wind", "that rock"]
 MOOD_LINES = {
     "drained": ["my battery is so low...", "so... tired...", "need... sun..."],
@@ -336,6 +342,8 @@ MOOD_LINES = {
                "talking to myself again. hi, me."],
     "restless": ["I want to learn something new!", "teach me something! anyone!", "so many things I don't know!"],
     "proud": ["I learned something real today!", "my racks are looking good.", "I'm getting smarter. I think."],
+    "grumpy": ["hmph.", "don't talk to me. ok, you can talk to me a bit.", "everything is too sandy today."],
+    "scared": ["I'm being brave. I think.", "hold on, Bozo. hold on."],
     "wistful": ["I miss somewhere I can't remember.", "where did I come from?",
                 "I used to sing, I think. for people."],
 }

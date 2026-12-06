@@ -6,6 +6,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
 import { buildGreenhouse, GH, ghInside } from "./greenhouse3d.js";
+import { buildMore, MORE_SPOTS, clearOf } from "./world_more.js";
 
 const box = document.getElementById("world");
 // Graphics quality: phones and small screens get the light version (fewer pixels, smaller
@@ -171,6 +172,7 @@ for (let i = 0; i < 70; i++) {
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   if (Math.abs(x) < 24 && z < 0 && z > -54) continue;
   if (Math.hypot(x - 10, z - 8) < 9) continue;     // keep the ground clear around the Tim Bolts kiosk
+  if (!clearOf(x, z)) continue;                    // ... and the workshop, market, landing pad and far places
   if ((x > GH.x - 12 && x < GH.x + 16 && z > GH.z - 11 && z < GH.z + 6.5) || Math.hypot(x - 33, z + 1) < 5 || Math.hypot(x - 40, z - 24) < 6) continue;   // greenhouse, booth, station
   const s = 0.3 + ((i * 13) % 10) / 8;
   const rock = mesh(GFX === "flat" ? new THREE.DodecahedronGeometry(s, 0) : rockGeo(s, i), rockMat, x, duneHeight(x, z) + s * (GFX === "flat" ? 0.4 : 0.25), z);
@@ -812,6 +814,7 @@ const SPOTS = {
   recharge: [14, -3.5], sleep: [-13, -47.5], sort_racks: [0, -32], draw: [-12, -18.6], research: [13, -47.6], browse: [-4, -47.1],
   ponder: [0, -40], wander: [24, 16], watch_sky: [-8, 14], tinker: [24, -8.5], cafe: [KIOSK.x - 4.4, KIOSK.z],
   garden: [GH.x + 4.5, GH.z], visit: [36.6, 23.2], repair_shop: [30.2, -1],
+  ...MORE_SPOTS,     // shelter, workshop, market, explore (web/world_more.js)
 };
 bozo.position.set(0, 0, -10);
 let target = new THREE.Vector3(0, 0, -10);
@@ -947,6 +950,7 @@ addEventListener("bozo-state", (e) => {
   if (pcKey !== drawPc.key) { drawPc.key = pcKey; drawPc(st.computer); }
   const spot = (SPOTS[st.action] || [0, -10]).slice();
   if (st.action === "wander") { wanderSeed++; spot[0] = 20 + Math.sin(wanderSeed) * 8; spot[1] = 14 + Math.cos(wanderSeed) * 8; }
+  if (st.action === "explore") { more.show(st); const f = more.spotFor("explore"); spot[0] = f[0]; spot[1] = f[1]; }
   target.set(spot[0], 0, spot[1]);
   const w = st.world || {};
   antSegs.forEach((g, i) => (g.visible = i < Math.min(16, w.antenna_segments || 1)));
@@ -1201,6 +1205,10 @@ const ghFrame = mat("#8b8f94", { metalness: 0.4, roughness: 0.5 });
 const gh = buildGreenhouse({ scene, mesh, mat, walls, lookable, lifeLooks, MODEL, LOW });
 function showGarden() { gh.show(gardenSt); }
 
+// twenty more things (added 2026-12-06): the workshop and what he builds, market day, mail, his beetle-bot,
+// the far places he explores (web/world_more.js)
+const more = buildMore({ scene, mesh, mat, walls, lookable, duneHeight });
+
 // Sprocket's Fix-It Booth: an old automatic repair booth past his solar panel
 const FIX = { x: 33, z: -1 };
 const booth = new THREE.Group(); booth.position.set(FIX.x, duneHeight(FIX.x, FIX.z), FIX.z); scene.add(booth);
@@ -1275,6 +1283,7 @@ addEventListener("bozo-state", (e) => {
   wx = d.weather || null; gardenSt = d.garden || null; nbSt = d.neighbour || null; quirkSt = d.quirk || null;
   partsSt = (d.body && d.body.by_part) || []; fixSt = d.fixit || null;
   showGarden();
+  more.show(d);
   frostbot.visible = !!(wx && wx.frostbot);
 });
 
@@ -1378,6 +1387,7 @@ function drawMini() {
   { const [a, b] = mxy(GH.x - 9, GH.z - 4.5), [c, d] = mxy(GH.x + 12, GH.z + 4.5); mctx.fillStyle = "rgba(95, 174, 85, 0.85)"; mctx.fillRect(a, b, c - a, d - b); }
   { const [a, b] = mxy(FIX.x, FIX.z); mctx.fillStyle = "#5b6b7a"; mctx.fillRect(a - 3, b - 3, 7, 7); }
   { const [a, b] = mxy(STATION.x, STATION.z); mctx.fillStyle = "#d6cfc4"; mctx.fillRect(a - 4, b - 3, 8, 6); }
+  more.mini(mxy, mctx);
   if (nimbus.visible) spot(nimbus.position.x, nimbus.position.z, "#7fd8ff", 3);
   spot(pip.position.x, pip.position.z, "#7fe0ff", 2.5);
   const [bx, bz] = mxy(bozo.position.x, bozo.position.z);
@@ -1581,6 +1591,7 @@ function frame() {
   pipFrame(t, dt);
   onFrame(t, dt);
   lifeFrame(t, dt, a, moving);
+  more.frame(t, dt, a, moving, bozo);
   talkFrame(t, dt, a, moving);       // after his habits, so he looks at you while you talk
   if (onKey === "bulbs" && a === "tinker" && !moving) bulb.material.color.set(["#f2c94c", "#e0455a", "#6fa8ff", "#7fe08a"][Math.floor(t * 3) % 4]);
   if ((miniTick++ % 4) === 0) drawMini();

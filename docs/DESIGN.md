@@ -1071,3 +1071,96 @@ Pyodide rather than rewrite it in JavaScript, so there is still one brain.
 - Tested: `tests/test_browser.py` (bridge, export/import, catch-up, 60 simulated
   days through the page API with reloads). In Chromium the brain is ready in
   about 3-5 s after the first download and a 30-day catch-up takes about 2.5 s.
+
+## 38. Twenty more things: him and his world (2026-12-06, owner approved a list of 20 ideas, "make his progression slow ... I don't want him to become superman in one day")
+
+All plain rules, all work with no key. None of it earns fuel, adds lesson memories, changes verdicts or
+shows progress toward home. The owner's rule shapes every number: things arrive over days and weeks,
+with daily caps and slow calendars. Numbers live in `config.py` under "Twenty more things". The engine
+calls everything through one module, `robot/life.py` (step, scores, start, finish, nightly, thought, mood,
+fx, wear, storm end, `/api/state` "life" and `GET /api/more`).
+
+**Slow start for a running Bozo.** `robot/life_clock.py`: a Bozo who was already alive when the update
+arrives gets `life_since` = the day of the update, and the calendars below count from it, so he finds the
+workshop, gets his first mail and first upgrade vote one by one over the next weeks.
+
+Him
+1. **He asks about shaky lessons** (`asking.py`): in chat, now and then, "someone told me X. is that right?"
+   about a lesson that was partly true, unclear, unverified or only his guess. Yes / no / not sure is kept
+   per lesson, once per visitor hash, and shown on the "Him" tab. Opinions never change a verdict or fuel;
+   thinking about it refreshes the memory like his own recall.
+2. **A voice** (`web/more.js`): a header toggle, off by default, uses the browser's own speech
+   (no paid service, nothing downloaded) to read his chat lines and, at most every 45 s, a new thought.
+   Pitch and rate follow his mood (high and quick when proud or scared, low and slow when tired or sad);
+   it prefers a robot-sounding system voice when there is one.
+3. **Collections** (`collection.py`): rocks, bolts and seeds from fixed lists, found on wanders, trips,
+   gardening and tinkering, at most one a day; keepsakes come from mail, the market, Nimbus and storms.
+   24 on the shelf; when full he keeps a new find only if he likes it more than his dullest.
+4. **Fears and comforts** (`fears.py`): storms (75) and the dark (55). Scared while awake in a storm, or out
+   in the dark doing something outdoors (not at his own sky spot), with a "scared" mood. He holds his
+   comfort thing (his favourite find, at first the brass bell from his show trunk), which eases loneliness.
+   Getting through it awake makes him braver by 1.5, once a day per fear, never below 15. A big storm
+   (strength 0.45+) sends him to `shelter` in the back of the warehouse.
+5. **Birthdays** (`birthdays.py`): his found day every year (event, a cake, bunting over the door, a lift);
+   sol milestones (10, 50, 100 ... 668 = a Mars year); the day you met him (from the visits table, by hash):
+   30, 100 and 200 days and yearly, said in chat.
+6-7. **Notebook and learning to read** (`reading.py`): reading level 0-10 from the different words in his
+   remembered lessons (10, 30, 60 ... 1200 words), up at most one step every 10 days. Words only on the page.
+   One short notebook line a night from the day's events, misspelled less as he reads better; at low levels
+   some words in his thought bubble come out misspelled. Facts and chat answers are never changed.
+8. **Bad days** (`badday.py`): about one day in 14 (not his first 4) he wakes up grumpy, mood "grumpy" while
+   awake until 20:00. Three cheers lift it: kind words in chat (at most two per visitor), a coffee at Tim
+   Bolts, a visit from Nimbus.
+9. **Upgrades visitors choose** (`upgrades.py`): first vote on day 10, then at most every 21 days, open 4
+   days, three options, one vote per visitor hash (`POST /api/upgrade`, fixed keys only); no votes: he
+   picks what fits him. Wheels (tread wear x0.7), headlamp (dark fear -25, deep caves), taller antenna
+   (signals 4 days sooner), solar wings (recharge x1.08), eye wiper (storm eye wear x0.6), music box
+   (eases loneliness when he's very lonely). All six take about half a year.
+10. **Nicknames** (`nicknames.py`): fixed word lists only. A familiar visitor gets one from their hash (told
+   once in chat, then sometimes used); Pip on about day 7; Nimbus once they're friends; shelf finds after 3
+   days (one a day).
+
+His world
+11+19. **The Rusty Hammer workshop and building projects** (`workshop.py`): an original old workshop with a
+   tool arm called Hammy, found on a wander from day 5. Projects in order: swing, wind chime, bridge over the
+   gully, sky bench, Pip's house, radio tower, welcome sign. Each needs scrap (from wanders and trips) to
+   start and only 40 minutes of work a day count: a swing takes about a week, the radio tower over a month,
+   all seven about four to six months. Built things stand in 3D and do one small thing each.
+12. **Visits with Nimbus you can see** (`nimbus_talk.py`): each visit leaves a short transcript (hello, a
+   bit of chat, a trade at most weekly, the argument if there was one, goodbye) on the "His world" tab.
+13. **Storms bury things** (`buried.py`): after a regional or bigger storm, half the time one of his things
+   is buried (a shelf find or an odd thing); sometimes an old thing from before he came is uncovered. Wanders
+   and trips dig them up. Shelter is in item 4.
+14. **His night sky** (`stars.py`): after dark and clear, a 30 % chance a sky-watch names a new star (one a
+   night, 60 at most); every five loose stars make a constellation named after a checked lesson topic or
+   one of his own things. His made-up map, drawn on the page; the 3D stars are unchanged.
+15. **Mail by rocket** (`mail.py`): from day 6, every 9-20 days a rocket lands by day: a letter, a postcard
+   (drawn by code) or a parcel (keepsake, seeds, oil, rarely a spare part). Never says who sends it.
+16. **A beetle-bot** (`beetle.py`): found under a rock on a wander or trip from day 8; gets hungry, he gives
+   it oil while he tinkers, builds, gardens or charges; follows him in 3D; eases loneliness a little; if
+   neglected it wanders off and comes back the next morning.
+17. **Market day** (`market.py`): a fixed calendar (hash of the date, about 1 day in 10), 10:00-16:00; four
+   original traders (Old Rattlecase, Madame Ohm, Sprig, Grumbles); up to two trades for coins or a shelf
+   thing.
+18. **Places to explore** (`places.py`): the Big Crater, the Whispering Caves, the old crashed probe; one
+   long trip a day at most (daylight, battery 50+, no storm), from day 3. Each next discovery needs more
+   looks (2, 3, 4...); the deep caves need a light, the far side of the crater needs the bridge. 20 steps
+   in all, about eight months. His own childlike guesses, not facts about Mars.
+20. **Signals from home** (`signals.py`): from day 14, at least 18 days apart (14 with the radio tower or
+   antenna), a clear night at his sky spot may bring the next of 12 fixed, vague fragments (a rhythm, a
+   tune, "showtime", laughing, his name tapped out). It never says who or where, never answers, never leads
+   to contact, a reunion or a trip home; after the last one only faint repeats. The text is a draft the
+   owner can change.
+
+Page: two new tabs, "Him" and "His world" (`web/more.js`, `GET /api/more`), status pills (market day, mail,
+found day, grumpy, scared) and the voice toggle. 3D (`web/world_more.js`): the workshop, built projects and a
+plank pile for the one going up, market stalls with traders, the landing pad and rocket, the beetle-bot, the
+gully, the crater, the caves and the probe far out in the dunes, bunting on his found day, and spots for the
+four new actions. The minimap shows the workshop, market and pad.
+
+Simulation (365 days, ~10 visitors a day): the "Slow growth" table at the end of `sim.py`'s
+report. Reading level 2 at a month, 5 at two months, 10 at about nine months; first building at two weeks,
+all seven by about six months; places finished at about nine months; the 12 signal fragments over about
+nine months; storm fear 75 to 64 in a year.
+Action mix within a couple of points of before (explore about 3 %, workshop 1 %, market 0.4 %, shelter
+only in big storms), need ranges the same, fuel by bots and teachers unchanged.

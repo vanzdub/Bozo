@@ -187,13 +187,15 @@ def _together(robot, t, host):
         robot.store.event(t, "neighbour", robot.rng.choice(HOST_LINES).format(n=name))
     else:
         robot.store.event(t, "neighbour", robot.rng.choice(VISIT_LINES).format(n=name, f=weather.forecast_words(fc)))
+    argued = ""
     if n.get("sore"):
         n["sore"] = None
         n["made_up"] += 1
         n["friend"] = min(100.0, n["friend"] + config.NEIGHBOUR_FRIEND_MAKEUP)
         robot.store.event(t, "neighbour", robot.rng.choice(MAKE_UP).format(n=name))
+        argued = "(they made up after last time)"
     elif robot.rng.random() < config.NEIGHBOUR_ARGUE * (0.5 + n["grumpy"]):
-        _argue(robot, t, fc)
+        argued = _argue(robot, t, fc)
     pw = s.get("parts_wear") or {}
     k = body.worst(pw)
     if k and pw[k] >= config.NEIGHBOUR_HELP_FROM and robot.rng.random() < 0.3:
@@ -206,6 +208,8 @@ def _together(robot, t, host):
             "%s is here! she says tomorrow will be %s." % (name, weather.forecast_words(fc)),
             "hello, %s! she's measuring my shadow. I don't know why." % name,
             "%s says hello. well, she says \"good afternoon, Bozo\". same thing." % name])[:160]
+    from . import nimbus_talk
+    nimbus_talk.record(robot, t, host, argued)      # a little transcript for the page
 
 
 def _argue(robot, t, fc):
@@ -227,6 +231,7 @@ def _argue(robot, t, fc):
         topic, mine, hers = robot.rng.choice(ARGUMENTS)
         text = "%s and I argued about %s. I said %s. she said %s. I rolled home a bit cross." % (name, topic, mine, hers)
     robot.store.event(t, "neighbour", text)
+    return "(they argued: " + text.split(" argued about ", 1)[1].split(". we'll see!")[0].split(". I rolled")[0] + ")"
 
 
 def visit_start(robot, t):

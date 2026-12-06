@@ -24,6 +24,8 @@ PLACES = {
     "watch_sky": "his sky-watching spot", "tinker": "his tinker bench",
     "browse": "his own computer", "cafe": "the Tim Bolts kiosk",
     "garden": "his greenhouse", "visit": "Nimbus's weather station", "repair_shop": "Sprocket's Fix-It Booth",
+    "shelter": "the back of the warehouse", "explore": "a far place", "workshop": "the Rusty Hammer workshop",
+    "market": "the market stalls",
 }
 VERBS = {
     "recharge": "recharge", "sleep": "sleep", "sort_racks": "sort his racks", "draw": "draw",
@@ -31,6 +33,8 @@ VERBS = {
     "watch_sky": "look for Earth", "tinker": "tinker",
     "browse": "read Wikipedia on his own computer", "cafe": "get a coffee at Tim Bolts",
     "garden": "look after his plants", "visit": "visit Nimbus", "repair_shop": "get a service at the Fix-It Booth",
+    "shelter": "hide from the dust storm", "explore": "go exploring", "workshop": "build something at his workshop",
+    "market": "go to the market",
 }
 
 
@@ -114,6 +118,15 @@ def rule_why(robot, pick, now, info):
         k = body.worst(pw)
         return "%s %s, and he has coins for a service" % (
             body.BODY_PARTS[k][0] if k else "something", "are worn" if k in ("treads", "plates") else "is worn")
+    if pick == "shelter":
+        return "a big dust storm is blowing, and storms scare him"
+    if pick == "explore":
+        return "he is curious about the far places and wants another look"
+    if pick == "workshop":
+        cur = (s.get("workshop") or {}).get("current")
+        return "he is building something and wants to get on with it" if cur else "he has enough scrap to start building"
+    if pick == "market":
+        return "it's market day and the traders are here"
     if pick in ("research", "browse") and s.get("coins", 0) < config.COFFEE_PRICE and cu < 45:
         return "he is saving up coins for a coffee at Tim Bolts"
     if pick == "draw" and s.get("sketch_next"):

@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import beliefs, belongings, body, cafe, character, computer, config, diary, drawing, dreams, fixit, fuel, garden, greenhouse, habits, letter, mars, moods, neighbour, pet, planner, promises, questions, quirks, salvage, sketches, voice, wants, weather, whatson
+from . import beliefs, belongings, body, cafe, character, computer, config, diary, drawing, dreams, fixit, fuel, garden, greenhouse, habits, letter, life, mars, moods, neighbour, pet, planner, promises, questions, quirks, salvage, sketches, voice, wants, weather, whatson
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -109,6 +109,8 @@ class Robot:
                 self.s.setdefault(k, v)
         if not had_parts:     # older robots: every part starts as worn as he was overall
             self.s["parts_wear"] = body.fresh_parts(self.s.get("wear", 15.0))
+        if "life_since" not in self.s:   # the 2026-12-06 features start today for a Bozo who was already running
+            self.s["life_since"] = now if self.s.get("born_at", now) < now - 3600 else self.s.get("born_at", now)
         garden.ensure(self, now)
         if old or not self.s.get("pet"):
             self.s.pop("pet", None)
@@ -132,6 +134,9 @@ class Robot:
 
     # ------------------------------------------------------------ derived
     def mood(self, now):
+        return life.mood(self.s, now, self._base_mood(now))     # scared, or a grumpy day (robot/life.py)
+
+    def _base_mood(self, now):
         s = self.s
         if is_night(now) and s["action"] == "sleep":
             return "sleepy"
@@ -219,6 +224,8 @@ class Robot:
             "visit": neighbour.score(s, now, night, self.storm_strength(now)),
             "repair_shop": fixit.score(s, now),
         }
+        # shelter, explore, workshop, market (robot/life.py)
+        life.scores(self, scores, now, night, day, self.storm_strength(now))
         if s["parts"] == 0 and body.squeaky_joint(s.get("parts_wear") or {}):
             scores["tinker"] += 0.04   # a squeaky joint he could oil at his bench
         pw_ = s.get("parts_wear") or {}
@@ -292,6 +299,7 @@ class Robot:
             neighbour.visit_start(self, now)
         if pick == "repair_shop":
             fixit.visit(self, now)
+        life.start(self, pick, now)
         if pick == "garden":
             greenhouse.start(self, now)       # plan the shift: faults first, then chores, then the plants
             s["thought"] = greenhouse.thought(self) or s["thought"]
@@ -323,6 +331,7 @@ class Robot:
                 line = self.rng.choice(weather.THOUGHTS[v["key"]])
             elif weather.coldness(now, v) > 0.5:
                 line = self.rng.choice(weather.THOUGHTS["cold"])
+        line = life.thought(self, line, now)       # scared, grumpy, and his own spelling
         static = fuel.world_effects(self.s["stocks"])["static"]
         if self.s["battery"] < 15 and self.rng.random() < static:
             line = line.replace(" ", " ..", 1) + " *bzzt*"
@@ -406,11 +415,12 @@ class Robot:
             else:   # he can't see Earth through thick dust
                 fx["loneliness"] = fx.get("loneliness", 0) * (1 - storm)
         fx = belongings.adjust_fx(s, s["action"], fx, is_night(t), storm)
+        fx = life.adjust_fx(s, s["action"], fx)
         for k, v in fx.items():
             s[k] += v * minutes
         s["battery"] -= s["wear"] / 100 * config.WEAR_BATTERY_COST * minutes
         pw = s.setdefault("parts_wear", body.fresh_parts(s["wear"]))     # each part wears on its own
-        rates = body.part_rates(s["action"], fuel.level(s["stocks"].get("repairs", 0)), storm, wv["frost"])
+        rates = life.wear(s, body.part_rates(s["action"], fuel.level(s["stocks"].get("repairs", 0)), storm, wv["frost"]), storm)
         wf = belongings.wear_factor(s)
         for k, r in rates.items():
             pw[k] = clamp(pw.get(k, s["wear"]) + r * wf * minutes)
@@ -423,6 +433,7 @@ class Robot:
         garden.step(self, t, minutes, is_daylight(t), self.storm_strength(t), wv["season"])
         greenhouse.step(self, t, minutes, is_daylight(t), self.storm_strength(t), wv["season"])
         neighbour.step(self, t, minutes, is_night(t), is_daylight(t), self.storm_strength(t))
+        life.step(self, t, minutes, is_night(t), is_daylight(t), self.storm_strength(t))
         quirks.step(self, t, minutes)
         quirks.observe_place(self, t, minutes)
         habits.observe(s, t, s["action"], minutes, hour(t))
@@ -450,6 +461,7 @@ class Robot:
         if st and t >= st["until"]:
             s["storm"] = None
             self.store.event(t, "storm", "the %s dust storm is over. the sun is back!" % st["kind"])
+            life.storm_over(self, t, st["kind"])
         elif not st:
             new = mars.maybe_storm(self.rng, minutes, config.STORM_SEASON.get(weather.season_at(t)["name"], 1.0))
             if new:
@@ -497,6 +509,7 @@ class Robot:
     def _finish(self, t):
         a = self.s["action"]
         s = self.s
+        life.finish(self, a, t)       # finds, trips, projects, stars, signals (robot/life.py), before his own repairs
         if a == "wander":
             weather.build_frostbot(self, t)      # only on a frosty morning, once a day
         pw = s.setdefault("parts_wear", body.fresh_parts(s["wear"]))
@@ -634,6 +647,7 @@ class Robot:
         character.review(self, t)
         sol = mars.sols_between(s.get("born_at", t), t) + 1
         pet.nightly(self, t, sol)
+        life.nightly(self, t)
         self.write_diary(t, lost, bool(d))
         letter.maybe_write(self, t, sol)
         self.store.event(t, "night", "night: " + (", ".join(parts) if parts else "a quiet night"))

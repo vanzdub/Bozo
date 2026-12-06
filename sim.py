@@ -11,6 +11,7 @@ import argparse, collections, os, random, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import json
 from robot import beliefs, character, config, faces, fuel, pet, promises, salvage, wants
+from robot import places as places_, reading, stars, upgrades, workshop
 from robot.llm import LLM
 from robot.engine import Robot, day_key
 from robot.lessons import Teacher
@@ -75,6 +76,7 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False, ending
     coins_hi = [0]
     parts_hi = {}
     gh_lo, gh_hi, gh_jobs, gh_alarm = {}, {}, collections.Counter(), collections.Counter()
+    growth = []      # how far the 2026-12-06 features have come, on a few days: it must be slow
     for d in range(days):
         # who visits today (some quiet weeks)
         quiet = (d // 7) % 9 == 8
@@ -154,6 +156,17 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False, ending
                     wants.grant(r, w["id"], t, "")
         for k, b in (r.s.get("beliefs") or {}).items():
             bel_lo[k] = min(bel_lo.get(k, 1), b["sure"]); bel_hi[k] = max(bel_hi.get(k, 0), b["sure"])
+        if d + 1 in (1, 3, 7, 14, 30, 60, 90, 180, 270, 365) or d == days - 1:
+            s_ = r.s
+            pl_ = places_.st(s_)
+            growth.append((d + 1, dict(
+                read=reading.state(s_)["level"], words=reading.state(s_)["words"], shelf=len(s_.get("shelf") or []),
+                stars=len(stars.st(s_)["stars"]), groups=len(stars.st(s_)["groups"]),
+                built=len(workshop.st(s_)["built"]), places=sum(pl_[k]["step"] for k in places_.ORDER),
+                clues=len((s_.get("signals") or {}).get("heard", [])), upgrades=len(upgrades.st(s_)["have"]),
+                mail=(s_.get("mail") or {}).get("n", 0), beetle=bool((s_.get("beetle") or {}).get("found")),
+                fears="%d/%d" % (round((s_.get("fears") or {}).get("storms", 0)), round((s_.get("fears") or {}).get("dark", 0))),
+                bad=s_.get("bad_days", 0))))
         if (d + 1) % 30 == 0 or d == days - 1:
             monthly.append((d + 1, r.active_count(), st.count_memories(), st.count_memories("forgotten_at IS NOT NULL"),
                             {k: round(v, 2) for k, v in fuel.levels(r.s["stocks"]).items()}))
@@ -221,6 +234,7 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False, ending
         dreams_told=s.get("dreams_told", 0), dreams=st.count_memories("kind='dream'"),
         last_dreams=[e["text"] for e in st.q("select text from events where type='dream' order by id desc limit 3")],
         last_diary=(st.one("select text from diary order by id desc limit 1") or {}).get("text", ""))
+    mind["growth"] = growth
     return dict(mind=mind, body=body, acts=acts, moods=moods, lo=lo, hi=hi, monthly=monthly, look=look, hits=hits, miss=miss,
                 fuel_by=fuel_by, lessons=st.count_memories(), rejected=st.q("select name, sum(value) v from counters where name like 'rejected_%' group by name"))
 
@@ -298,6 +312,11 @@ def report(days, visitors, scenario, ai=False, db=None, grant=False, ending_now=
               "  " + " | ".join(al["quirk_events"][-6:]),
               "Dreams: %d dreamed, %d told in the morning. Last: %s" % (al["dreams"], al["dreams_told"], " | ".join(al["last_dreams"])),
               "Last diary: " + al["last_diary"]]
+    lines += ["", "Slow growth (2026-12-06 features; reading level 0-10, places = steps figured out of 20, fears = storms/dark):",
+              "  day  read words shelf stars groups built places clues upgrades mail beetle fears  bad days"]
+    lines += ["  %-4d %4d %5d %5d %5d %6d %5d %6d %5d %8d %4d %6s %6s %4d" % (
+        d_, g_["read"], g_["words"], g_["shelf"], g_["stars"], g_["groups"], g_["built"], g_["places"], g_["clues"],
+        g_["upgrades"], g_["mail"], "yes" if g_["beetle"] else "no", g_["fears"], g_["bad"]) for d_, g_ in mi["growth"]]
     lines += ["Rejected: " + (", ".join("%s %d" % (r["name"][9:], r["v"]) for r in out["rejected"]) or "none")]
     return "\n".join(lines)
 

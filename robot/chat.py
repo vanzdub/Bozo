@@ -19,7 +19,7 @@ import re
 import time
 from collections import defaultdict, deque
 
-from . import body, config, dreams, faces, garden, mars, neighbour, promises, safety, smalltalk, talk, weather
+from . import asking, badday, birthdays, body, config, dreams, faces, garden, mars, neighbour, nicknames, promises, safety, smalltalk, talk, weather
 from .classify import classify
 from .engine import day_key
 from .textutil import STOPWORDS, content_words, normalize, words as raw_words
@@ -206,7 +206,9 @@ DOING = {"recharge": "recharging", "sleep": "sleeping", "sort_racks": "sorting m
          "research": "reading at my terminal", "ponder": "thinking among the racks", "wander": "wandering the dunes",
          "watch_sky": "watching the sky for Earth", "tinker": "tinkering at my bench",
          "browse": "browsing Wikipedia on my computer", "cafe": "getting a coffee at Tim Bolts",
-         "garden": "looking after my plants", "visit": "visiting Nimbus", "repair_shop": "at the Fix-It Booth"}
+         "garden": "looking after my plants", "visit": "visiting Nimbus", "repair_shop": "at the Fix-It Booth",
+         "shelter": "hiding from the dust storm", "explore": "out exploring", "workshop": "building something at my workshop",
+         "market": "at the market"}
 
 GREETING = re.compile(r"^(?:(?:hi|hello|hey|hiya|yo|oh|ok|okay|so|well|wow|um|uh)\b[\s,!.]*)+(?:bozo\b[\s,!.]*)?", re.I)
 
@@ -230,7 +232,8 @@ EMOTES = {"you_state": "nod", "past": "wistful", "his_fav": "happy", "jokes": "h
           "where": "nod", "honest": "nod", "me": "happy", "doing": "nod", "know": "think", "dream": "wistful",
           "weather": "wistful", "garden": "happy", "neighbour": "nod", "body": "shrug", "feelings": "sad"}
 # quick replies: answers to his question, then things to ask him (with the TALK kind they lead to)
-CHIPS_FOR = {"feeling": ("I'm good!", "a bit tired"), "like": ("yes!", "not really"), "teach": ("I don't know",)}
+CHIPS_FOR = {"feeling": ("I'm good!", "a bit tired"), "like": ("yes!", "not really"), "teach": ("I don't know",),
+             "check": ("yes", "no", "I'm not sure")}
 CHIPS = [("how are you?", "how"), ("what did you dream about?", "dream"), ("what are you doing?", "doing"),
          ("how's your garden?", "garden"), ("what's the weather like?", "weather"), ("what do you know?", "know"),
          ("who are you?", "who"), ("how's your neighbour?", "neighbour")]
@@ -279,6 +282,9 @@ class Chat:
         kind = self.kind_of(clean)
         c["kinds"].append(kind or "other")
         opener = self._opener(who, pal, now, creator) if first and kind != "bye" else None
+        extra = self._hello_extra(who, now, creator) if first and kind != "bye" else ""
+        if extra:
+            opener = ((opener[0] + " " if opener else "") + extra, opener[1] if opener else None, opener[2] if opener else "happy")
 
         # 0. a short answer to "how are you?", "do you like cats?" or "what's your favourite animal?"
         self._topic = None
@@ -287,7 +293,7 @@ class Chat:
         answered = None
         sentence = re.search(r"\b(is|are|was|were|has|have|had|can|lives?|eats?)\b", clean.lower())
         look_it_up = bool(LOOK_IT_UP.search(clean.lower()))
-        if ask and not look_it_up and ask["kind"] in ("feeling", "like", "fav", "knock", "knock2") \
+        if ask and not look_it_up and ask["kind"] in ("feeling", "like", "fav", "knock", "knock2", "check") \
                 and not (ask["kind"] == "fav" and sentence):
             answered = self._answer(ask, clean, kind, name, who, now)
             if answered:
@@ -314,6 +320,12 @@ class Chat:
                                now, news=news, ok=True, learned=bool(res.get("ok")), status=(l or res)["status"],
                                lesson_id=res.get("lesson_id"))
             return out, None
+
+        # 1b. a grumpy day: kind words cheer him up (robot/badday.py)
+        if not answered and badday.active(self.r.s, now) and badday.is_cheer(clean, kind):
+            line = badday.cheer(self.r, who, now)
+            if line:
+                return self._finish(c, [opener and opener[0], line], "happy", now, news=news), None
 
         # 2. "can you look up volcanoes?": a promise
         if not answered and look_it_up:
@@ -398,6 +410,9 @@ class Chat:
         op = self._opener(who, self.talk.pal(who), now, creator)
         if op is None:
             op = (self._fill("greet", now), None, "wave")
+        extra = self._hello_extra(who, now, creator)
+        if extra:
+            op = (op[0] + " " + extra, op[1], op[2])
         follow = op[1] or self._follow(c, "hello", None, who, now)
         c["ask"] = follow
         return self._finish(c, [op[0], follow and follow["text"]], op[2], now)
@@ -666,6 +681,21 @@ class Chat:
             bits.append("we talked about " + _list(p["topics"][-2:]) + ".")
         return " ".join(bits)
 
+    def _hello_extra(self, who, now, creator=False):
+        """A nickname he gives a familiar visitor (told once, then used), a meeting anniversary, his found day."""
+        bits = []
+        nick, new = nicknames.visitor(self.r, who) if not creator else ("", False)
+        if new:
+            bits.append("I've decided to call you %s. it's a nickname. I hope that's ok!" % nick)
+        elif nick and self.r.rng.random() < 0.4:
+            bits.append("hello, %s!" % nick)
+        met = birthdays.met_line(self.store, who, now)
+        if met:
+            bits.append(met)
+        if birthdays.party_today(self.r.s, now):
+            bits.append("it's my found day today! the day I woke up here.")
+        return " ".join(bits)[:MAX_REPLY]
+
     def _opener(self, who, pal, now, creator=False):
         """What he says first in a new conversation: (line, question or None, emote) or None.
         Someone he has chatted with before gets remembered; otherwise it depends on how he is."""
@@ -734,6 +764,10 @@ class Chat:
         def line(key, k, **kw):
             return {"kind": k, "text": self._fill(key, now, **kw), **kw}
 
+        if kind in ("other", "hello", "answer:feeling", "thanks", "nice", "answer:check") and self.r.s.get("action") != "sleep":
+            chk = asking.pick(self.r, who, now)      # a lesson he isn't sure of: "is that right?"
+            if chk:
+                return chk
         if kind == "small":
             q, ask_kind = self._small[0], self._small[1]
             return {"kind": ask_kind, "text": q} if q and rng.random() < 0.55 else None
@@ -767,6 +801,8 @@ class Chat:
 
     def _answer(self, ask, text, kind, name, who, now):
         """The visitor answered his question. Returns (line, emote) or None to treat it as new talk."""
+        if ask["kind"] == "check":
+            return asking.answer(self.r, ask, text, who, now)
         if ask["kind"] in ("knock", "knock2"):
             pass                    # anything goes in a knock-knock joke, even "who?"
         elif kind == "laugh":
