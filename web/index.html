@@ -45,6 +45,10 @@
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3V5L6 8z"/><path class="waves" d="M13 7.5a3.5 3.5 0 0 1 0 5M15 5.5a6.5 6.5 0 0 1 0 9"/><path class="mute" d="M13 7l5 6M18 7l-5 6"/></svg>
       <span class="visually-hidden">Sound</span>
     </button>
+    <button id="voice-toggle" class="sound-toggle voice-toggle" type="button" aria-pressed="false" title="His voice is off. Turn it on to hear him read his lines aloud (your browser's own speech).">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="3" width="10" height="9" rx="2.5"/><path d="M8 7h.01M12 7h.01M8.5 10h3M10 12v3M7 17h6"/></svg>
+      <span class="visually-hidden">His voice</span>
+    </button>
     <a class="mind-link" href="mind.html">His mind <span aria-hidden="true">→</span></a>
     <a class="mind-link admin-link" href="admin.html" title="Admin: settings, his memory file, logs" aria-label="Admin"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M8.6 2h2.8l.4 2.2 1.6.9 2.1-.8 1.4 2.4-1.7 1.5v1.6l1.7 1.5-1.4 2.4-2.1-.8-1.6.9-.4 2.2H8.6l-.4-2.2-1.6-.9-2.1.8-1.4-2.4 1.7-1.5V8.2L3.1 6.7l1.4-2.4 2.1.8 1.6-.9z"/></svg><span class="admin-word">Admin</span></a>
   </div>
@@ -128,6 +132,8 @@
     <button type="button" role="tab" id="tab-journal" aria-controls="m-journal">Journal</button>
     <button type="button" role="tab" id="tab-map" aria-controls="m-map">Map</button>
     <button type="button" role="tab" id="tab-questions" aria-controls="m-questions">Questions</button>
+    <button type="button" role="tab" id="tab-him" aria-controls="m-him">Him</button>
+    <button type="button" role="tab" id="tab-world" aria-controls="m-world">His world</button>
   </nav>
   <div class="module" id="m-teach" role="tabpanel" aria-labelledby="tab-teach" data-module="teach">
   <section class="teach" id="teach-sec">
@@ -329,6 +335,91 @@
     <ul id="q-answered" class="q-done"></ul>
   </section>
   </div>
+  <div class="module" id="m-him" role="tabpanel" aria-labelledby="tab-him" data-module="him">
+  <section id="shelf-sec" class="card">
+    <h2>His shelf</h2>
+    <p class="hint">Rocks, bolts and seeds he picks up on his own, at most one a day, plus keepsakes from mail, the market and Nimbus. After a few days on the shelf a find gets a nickname.</p>
+    <p id="shelf-empty" class="muted" hidden>Nothing yet. He'll find something on a wander soon.</p>
+    <div id="shelf" class="shelf"></div>
+  </section>
+  <section id="self-sec" class="card">
+    <h2>How he is</h2>
+    <div class="life">
+      <div class="life-row" id="him-bad" hidden><b>today</b> <span></span></div>
+      <div class="life-row"><b>reading</b> <span id="him-reading"></span></div>
+      <div class="life-row"><b>fears</b> <span id="him-fears"></span></div>
+      <div class="life-row"><b>his comfort</b> <span id="him-comfort"></span></div>
+      <div class="life-row"><b>birthdays</b> <span id="him-bday"></span></div>
+      <div class="life-row" id="him-you" hidden><b>your nickname</b> <span></span></div>
+      <div class="life-row" id="him-nicks" hidden><b>nicknames</b> <span></span></div>
+    </div>
+    <h3 class="small-h">His notebook</h3>
+    <p class="hint">One short line every night, spelled the way he can. His spelling gets better slowly, as you teach him more words.</p>
+    <ul id="notebook" class="notebook"></ul>
+  </section>
+  <section id="upgrade-sec" class="card">
+    <h2>His upgrades</h2>
+    <p class="hint">Every few weeks he can get one upgrade, and visitors choose which. One vote each. If nobody votes, he picks for himself.</p>
+    <div id="upg-vote"></div>
+    <p id="upg-msg" class="reply" aria-live="polite"></p>
+    <h3 class="small-h">What he has</h3>
+    <ul id="upg-have" class="on-list"></ul>
+  </section>
+  <section id="asked-sec" class="card">
+    <h2>Things he wasn't sure about</h2>
+    <p class="hint">When a lesson only partly checks out, he sometimes asks visitors in the chat whether it's true. Your answers are kept here, but only the fact-check decides what he believes.</p>
+    <ul id="asked" class="q-done"></ul>
+  </section>
+  </div>
+  <div class="module" id="m-world" role="tabpanel" aria-labelledby="tab-world" data-module="world">
+  <section id="ws-sec" class="card">
+    <h2>His workshop</h2>
+    <p class="hint">An old workshop called the Rusty Hammer, with a creaky tool arm named Hammy. He builds one thing at a time, a little each day, so every project takes days or weeks.</p>
+    <div id="ws" class="life"></div>
+    <ul id="ws-built" class="on-list"></ul>
+  </section>
+  <section id="places-sec" class="card">
+    <h2>Places he's exploring</h2>
+    <p class="hint">Far places he visits on long trips, about one a day at most. He figures them out slowly, one small discovery at a time. These are his own guesses, not facts.</p>
+    <div id="places" class="places"></div>
+  </section>
+  <section id="sky-sec" class="card">
+    <h2>His night sky</h2>
+    <p class="hint">On clear nights at his sky spot he sometimes names a star. Every five stars become one of his own constellations. It's his made-up map, not a real star chart. Tap a star.</p>
+    <div class="map-wrap"><canvas id="sky" width="800" height="420" role="img" aria-label="The stars he has named"></canvas>
+      <p id="sky-empty" class="map-empty" hidden>No stars named yet. He needs a clear night.</p></div>
+    <div id="sky-info" class="map-info" aria-live="polite"><span class="muted">Tap a star.</span></div>
+  </section>
+  <section id="signal-sec" class="card">
+    <h2>Strange signals</h2>
+    <p class="hint">Faint radio fragments he hears on clear nights, weeks apart. Nobody knows what they are.</p>
+    <ul id="signals" class="diary"></ul>
+  </section>
+  <section id="mail-sec" class="card">
+    <h2>Mail</h2>
+    <p class="hint">Every week or two a little rocket lands with a letter, a postcard or a parcel, from somewhere far away. Nobody knows who sends them.</p>
+    <ul id="mailbox" class="mailbox"></ul>
+  </section>
+  <section id="market-sec" class="card">
+    <h2>Market day</h2>
+    <p class="hint">Travelling robots set up stalls by his base on a fixed calendar, about one day in ten. He trades coins or things from his shelf.</p>
+    <div id="market" class="life"></div>
+  </section>
+  <section id="beetle-sec" class="card">
+    <h2>His beetle-bot</h2>
+    <div id="beetle" class="life"></div>
+  </section>
+  <section id="nimbus-sec" class="card">
+    <h2>Visits with Nimbus</h2>
+    <p class="hint">What they said the last few times they saw each other.</p>
+    <div id="scenes" class="scenes"></div>
+  </section>
+  <section id="buried-sec" class="card">
+    <h2>Lost in the sand</h2>
+    <p class="hint">Big dust storms bury things. He finds them again on his wanders, sometimes with something older too.</p>
+    <p id="buried" class="muted"></p>
+  </section>
+  </div>
   </div>
 </main>
 
@@ -355,6 +446,7 @@
 <script src="app.js"></script>
 <script src="ui.js"></script>
 <script src="extras.js"></script>
+<script src="more.js"></script>
 <script type="module" src="world.js"></script>
 </body>
 </html>

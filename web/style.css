@@ -869,3 +869,51 @@ body::before, body::after { transition: opacity 6s ease; }
 .admin-link { display: inline-flex; align-items: center; gap: 6px; }
 .admin-link svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
 @media (max-width: 520px) { .admin-link .admin-word { display: none; } .admin-link { padding: 6px 8px; } .mind-link + .admin-link { margin-left: 4px; } }
+
+/* ---------------- twenty more things (2026-12-06): voice, the Him and His world tabs */
+.voice-toggle { margin-left: 8px; }
+.sound-toggle + .voice-toggle { margin-left: 8px; }
+.voice-toggle svg > rect { fill: none; }
+.voice-toggle[aria-pressed="true"] svg > rect { fill: rgba(246, 236, 224, 0.25); }
+.tabs { grid-template-columns: repeat(5, 1fr); }
+.life-pills { display: contents; }
+.mars-strip .pill-life { color: var(--ink); border-color: var(--accent); }
+.shelf { display: grid; gap: 4px; }
+.shelf-items { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.shelf-item { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); font-size: 0.85rem; }
+.shelf-item.fav { border-color: var(--accent); box-shadow: 0 0 10px rgba(228, 122, 74, 0.25); }
+.shelf-ico { width: 14px; height: 14px; flex: none; border-radius: 50%; background: #9a5232; }
+.shelf-ico.shelf-bolt { border-radius: 3px; background: #a9adb2; transform: rotate(45deg) scale(0.8); }
+.shelf-ico.shelf-seed { border-radius: 50% 50% 50% 0; background: #7fb35a; transform: rotate(-45deg); }
+.shelf-ico.shelf-keepsake { background: #f2c94c; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); border-radius: 0; }
+.notebook { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; }
+.nb-line { font-family: "Comic Sans MS", "Chalkboard SE", "Marker Felt", ui-rounded, cursive; }
+.upg-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-top: 8px; }
+.upg-opt { display: grid; gap: 2px; text-align: left; padding: 10px 12px; font: inherit; color: inherit; cursor: pointer;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 12px; }
+.upg-opt:hover:not(:disabled) { border-color: var(--accent); }
+.upg-opt:disabled { opacity: 0.55; cursor: default; }
+.upg-opt span { font-size: 0.85rem; }
+.places { display: grid; gap: 10px; }
+.place { padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); }
+.place .small-h { margin-top: 0; }
+.place-found { margin: 4px 0; padding-left: 20px; font-size: 0.92rem; }
+.place p { margin: 4px 0 0; font-size: 0.88rem; }
+#sky { display: block; width: 100%; touch-action: manipulation; background: radial-gradient(120% 90% at 50% 30%, #1a1f3a, #05060c); }
+.mailbox { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.mail { display: flex; gap: 12px; align-items: flex-start; padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); }
+.mail p { margin: 4px 0 0; font-size: 0.92rem; }
+.postcard { width: 120px; height: 75px; flex: none; border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
+.scenes { display: grid; gap: 10px; }
+.scene { padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); }
+.scene p { margin: 2px 0; font-size: 0.92rem; }
+.say-bozo b { color: var(--accent); }
+.say-nimbus b { color: #7fd8ff; }
+.say-narr { color: var(--muted); font-style: italic; }
+@media (max-width: 520px) { .tabs [role="tab"] { padding: 8px 2px; font-size: 0.82rem; } .postcard { width: 96px; height: 60px; } }
+@media (max-width: 520px) {
+  .tabs { grid-template-columns: repeat(5, 1fr); }
+  header.top h1 { font-size: 1.12rem; }
+  .sound-toggle + .voice-toggle { margin-left: 4px; }
+}

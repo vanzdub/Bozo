@@ -37,7 +37,8 @@ function safeLink(src) {
 const ACTION_WORDS = { recharge: "recharging", sleep: "sleeping", sort_racks: "sorting racks", draw: "drawing",
   research: "researching", ponder: "pondering", wander: "wandering the dunes", watch_sky: "watching the sky", tinker: "tinkering",
   browse: "browsing Wikipedia", cafe: "getting a coffee", garden: "gardening", visit: "visiting Nimbus",
-  repair_shop: "at the Fix-It Booth" };
+  repair_shop: "at the Fix-It Booth", shelter: "hiding from the storm", explore: "exploring", workshop: "building",
+  market: "at the market" };
 const NEED_WORDS = { battery: "battery", curiosity: "curiosity", confusion: "confusion", loneliness: "loneliness" };
 
 async function loadState() {
@@ -212,7 +213,9 @@ const ACTION_INTRO = { recharge: "sitting at his solar panel", sleep: "asleep on
   wander: "out wandering the dunes", watch_sky: "looking up at the sky for Earth", tinker: "tinkering at his bench",
   browse: "reading Wikipedia on his own computer", cafe: "getting a coffee at the Tim Bolts kiosk",
   garden: "looking after his plants in the greenhouse", visit: "over the ridge visiting his neighbour Nimbus",
-  repair_shop: "getting a service at Sprocket's Fix-It Booth" };
+  repair_shop: "getting a service at Sprocket's Fix-It Booth", shelter: "hiding in the back of the warehouse from a dust storm",
+  explore: "far out exploring", workshop: "building something at his workshop, the Rusty Hammer",
+  market: "at the market stalls: it's market day" };
 const entrance = (() => {
   let seen = false;
   try { seen = sessionStorage.getItem("bozo_entered") === "1"; } catch (e) { /* private mode */ }
