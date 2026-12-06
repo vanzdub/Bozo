@@ -824,3 +824,48 @@ body::before, body::after { transition: opacity 6s ease; }
 .bubble3d.speak { font-style: normal; font-weight: 500; border: 2px solid var(--accent, #c05a32); }
 .bubble3d.speak.dots { letter-spacing: 3px; }
 @media (prefers-reduced-motion: reduce) { .chat-log li.pop, .tdots i { animation: none; } }
+
+/* ---------------- admin page */
+.admin .admin-main { padding-bottom: 48px; }
+.admin-grid { display: grid; grid-template-columns: 1fr; gap: 0 16px; }
+@media (min-width: 900px) { .admin-grid { grid-template-columns: 1fr 1fr; } .admin-main { max-width: 1100px; } }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.kpi { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm, 10px); background: var(--sunk, transparent); }
+.kpi .k-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.kpi strong { font-size: 1.25rem; font-weight: 650; overflow-wrap: anywhere; }
+.kpi .k-note { font-size: 0.78rem; color: var(--muted); }
+.admin .needs { margin-top: 14px; }
+.admin .lbl { display: block; font-size: 0.82rem; color: var(--muted); margin: 12px 0 0; }
+.admin .row { display: flex; gap: 8px; margin-top: 6px; align-items: center; }
+.admin .row input { flex: 1; min-width: 0; }
+.admin input { font: inherit; color: inherit; border: 1px solid var(--line); background: var(--sunk, transparent); border-radius: var(--radius-sm, 10px); padding: 10px 12px; }
+.admin .btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.admin label.button { display: inline-block; font-weight: 600; font-size: 0.92rem; padding: 9px 16px; border-radius: var(--radius-sm, 10px);
+  border: 1px solid var(--line); color: var(--accent); cursor: pointer; }
+.admin label.button:hover { background: var(--accent-soft, rgba(224, 122, 76, 0.14)); }
+.admin .btns button { margin: 0; }
+.admin details.danger { margin-top: 16px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.admin details.danger summary { cursor: pointer; color: var(--bad); font-weight: 600; font-size: 0.9rem; }
+.admin button.bad { background: var(--bad); margin-top: 6px; }
+.admin .wall li .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.admin .wall li .tools button, .admin .wall li > button { margin: 6px 6px 0 0; padding: 4px 10px; font-size: 0.8rem; }
+.admin .wall li > input { width: 100%; margin-top: 6px; }
+.admin #mems, .admin #lessons { max-height: 70vh; overflow-y: auto; }
+.log-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.log-tabs button { margin: 0; padding: 5px 12px; font-size: 0.82rem; }
+.log-tabs button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.admin-log { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow-y: auto; font-size: 0.86rem; }
+.admin-log li { display: grid; grid-template-columns: 7.5em 6.5em 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.admin-log .t { color: var(--muted); font-variant-numeric: tabular-nums; }
+.admin-log .tag { color: var(--accent); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 520px) { .admin-log li { grid-template-columns: 1fr; gap: 0; } }
+.admin pre { white-space: pre-wrap; font-size: 0.8rem; max-height: 60vh; overflow: auto; }
+.admin .warn-note { border-left: 3px solid var(--warn); padding-left: 10px; }
+.admin code { font-size: 0.85em; background: var(--sunk, rgba(0, 0, 0, 0.2)); padding: 1px 5px; border-radius: 5px; }
+.admin [hidden] { display: none !important; }
+.mind-link + .admin-link { margin-left: 8px; }
+.admin main.admin-main { display: block; max-width: 1100px; }
+.admin header.top > * { max-width: 1100px; }
+.admin-link { display: inline-flex; align-items: center; gap: 6px; }
+.admin-link svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+@media (max-width: 520px) { .admin-link .admin-word { display: none; } .admin-link { padding: 6px 8px; } .mind-link + .admin-link { margin-left: 4px; } }

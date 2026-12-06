@@ -4,45 +4,146 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bozo admin</title>
-<link rel="stylesheet" href="/style.css">
+<script src="mode.js"></script>
+<script src="browser/lock.js"></script>
+<script src="browser/boot.js"></script>
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
-<header><h1>Bozo admin</h1><p class="sub">Only works from this computer. Paste the admin token printed when the server started.</p></header>
-<main>
-  <section>
+<body class="admin">
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="23" fill="#c05a32"/>
+      <rect x="14" y="13" width="20" height="15" rx="4" fill="#efe6da"/>
+      <circle cx="20" cy="20.5" r="2.6" fill="#2b2420"/><circle cx="28" cy="20.5" r="2.6" fill="#2b2420"/>
+      <path d="M21 25h6" stroke="#2b2420" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <h1>Bozo admin</h1>
+      <p class="sub" id="where">Settings, his memory file, and everything he's been up to.</p>
+    </div>
+    <a class="mind-link" href="index.html"><span aria-hidden="true">←</span> Back to Bozo</a>
+  </div>
+  <nav class="jump" aria-label="Admin sections">
+    <a href="#overview">Overview</a><a href="#ai">AI</a><a href="#data">His memory file</a><a href="#wants-sec">Wants</a>
+    <a href="#mems-sec">Memories</a><a href="#lessons-sec">Lessons</a><a href="#log-sec">Log</a><a href="#access">Access</a>
+  </nav>
+</header>
+
+<main class="admin-main">
+  <section class="card" id="token-sec" hidden>
+    <h2>Admin token</h2>
+    <p class="sub">On your Mac, paste the admin token printed in Terminal when Bozo started.</p>
     <form id="tok" class="row"><input id="token" type="password" placeholder="admin token" autocomplete="off"><button>Use</button></form>
   </section>
-  <section>
-    <h2>Creator</h2>
-    <p class="sub">Marks this browser as Bozo's creator, so he greets you as his maker. It gives no extra fuel or powers. Do it in the browser you visit him with.</p>
-    <form id="creator" class="row"><input id="creator-name" maxlength="24" placeholder="what he calls you (optional)"><button>This is me</button></form>
-    <button id="creator-off" class="ghost" type="button">Forget me (on every browser)</button>
-    <p id="creator-msg" class="sub"></p>
+
+  <section class="card" id="overview">
+    <h2>Overview</h2>
+    <div class="kpis" id="kpis"><p class="sub">loading…</p></div>
+    <div class="needs" id="adm-needs"></div>
+    <p class="sub" id="brain-line"></p>
   </section>
-  <section>
-    <h2>His wants</h2>
-    <p class="sub">Things he wished for, each with what brought it on. Granting one tells him he got it (his mood lifts; no fuel, no progress).</p>
-    <ul id="wants" class="wall"></ul>
-    <h3>Tell him something</h3>
-    <form id="tell" class="row"><input id="tell-text" maxlength="140" placeholder="e.g. I put a new lamp in the warehouse"><button>Tell him</button></form>
-    <p id="tell-msg" class="sub"></p>
-  </section>
-  <section><h2>Today</h2><pre id="stats"></pre></section>
-  <section>
-    <h2>Backups</h2>
-    <button id="backup">Back up now</button>
-    <ul id="backups" class="wall"></ul>
-  </section>
-  <section>
+
+  <div class="admin-grid">
+    <section class="card" id="ai">
+      <h2>AI helper (optional)</h2>
+      <div data-mode="browser">
+        <p class="sub">Without a key Bozo runs on his rules alone. With a free Gemini key from
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>
+          he sometimes words a thought, a diary line or a chat reply with it, and it may help judge facts the rules can't settle.
+          The key is kept only in this browser and is sent only to Google. It never changes his needs, memories or progress.</p>
+        <form id="ai-form">
+          <label class="lbl" for="ai-key">Gemini API key</label>
+          <div class="row"><input id="ai-key" type="password" placeholder="AIza…" autocomplete="off" spellcheck="false">
+            <button type="button" class="ghost" id="ai-show">show</button></div>
+          <label class="lbl" for="ai-cap">Daily cap (AI calls a day, all purposes)</label>
+          <div class="row"><input id="ai-cap" type="number" min="0" max="5000" step="10" value="200"><button>Save</button></div>
+          <button type="button" class="ghost" id="ai-clear">Remove key</button>
+          <p class="sub" id="ai-msg" aria-live="polite"></p>
+        </form>
+      </div>
+      <div data-mode="server" hidden>
+        <p class="sub">On the Mac, set <code>GEMINI_API_KEY</code> (and optionally <code>BOZO_LLM_DAILY_CAP</code>) before
+          <code>python3 lostrobot.py</code>. See the README.</p>
+      </div>
+    </section>
+
+    <section class="card" id="data">
+      <h2>His memory file</h2>
+      <div data-mode="browser">
+        <p class="sub">On the website, Bozo lives in this browser only. Export a copy now and then; import it to move him to
+          another phone or computer (it replaces whatever Bozo that browser has). He catches up on the time in between.</p>
+        <div class="btns">
+          <button id="export" type="button">Export memory file</button>
+          <label class="button ghost" for="import-file">Import a memory file…</label>
+          <input id="import-file" type="file" accept=".db,application/octet-stream" hidden>
+        </div>
+        <p class="sub" id="data-msg" aria-live="polite"></p>
+        <details class="danger">
+          <summary>Start over</summary>
+          <p class="sub">Wipes Bozo in this browser and starts a brand-new one who knows nothing. Export first if you might want him back.</p>
+          <button id="reset" type="button" class="bad">Start a new Bozo</button>
+        </details>
+      </div>
+      <div data-mode="server" hidden>
+        <p class="sub">Automatic copies every 6 hours and nightly, kept 14 days.</p>
+        <button id="backup" type="button">Back up now</button>
+        <ul id="backups" class="wall"></ul>
+      </div>
+    </section>
+
+    <section class="card" id="creator-sec">
+      <h2>Creator</h2>
+      <p class="sub">Marks this browser as Bozo's creator, so he greets you as his maker. It gives no extra fuel or powers.</p>
+      <form id="creator" class="row"><input id="creator-name" maxlength="24" placeholder="what he calls you (optional)"><button>This is me</button></form>
+      <button id="creator-off" class="ghost" type="button">Forget me</button>
+      <p id="creator-msg" class="sub"></p>
+    </section>
+
+    <section class="card" id="wants-sec">
+      <h2>His wants</h2>
+      <p class="sub">Things he wished for, each with what brought it on. Granting one tells him he got it (his mood lifts; no fuel, no progress).</p>
+      <ul id="wants" class="wall"></ul>
+      <h3>Tell him something</h3>
+      <form id="tell" class="row"><input id="tell-text" maxlength="140" placeholder="e.g. I put a new lamp in the warehouse"><button>Tell him</button></form>
+      <p id="tell-msg" class="sub"></p>
+    </section>
+  </div>
+
+  <section class="card" id="mems-sec">
     <h2>Memories</h2>
     <form id="search" class="row"><input id="q" placeholder="search text or topic"><button>Search</button></form>
     <ul id="mems" class="wall"></ul>
   </section>
-  <section>
+
+  <section class="card" id="lessons-sec">
     <h2>Recent lessons</h2>
     <ul id="lessons" class="wall"></ul>
   </section>
+
+  <section class="card" id="log-sec">
+    <h2>Log</h2>
+    <p class="sub">What he did and felt, newest first, and what was changed from this page.</p>
+    <div class="log-tabs" role="group" aria-label="Which log">
+      <button type="button" class="ghost on" data-log="events">His events</button>
+      <button type="button" class="ghost" data-log="admin">Admin actions</button>
+      <button type="button" class="ghost" data-log="counters">Today's counters</button>
+    </div>
+    <ul id="log" class="admin-log"></ul>
+    <pre id="stats" hidden></pre>
+    <button type="button" class="ghost" id="log-more">Older</button>
+  </section>
+
+  <section class="card" id="access" data-mode="browser">
+    <h2>Access</h2>
+    <p class="sub">The site asks for the password once per device (or every visit, if you untick "keep me signed in").</p>
+    <button type="button" id="sign-out" class="ghost">Sign out on this device</button>
+    <p class="sub">To change the password: on your Mac run <code>python3 tools/set_password.py</code> in the Bozo folder,
+      then commit and push. Only a salted hash is stored, never the password.</p>
+    <p class="sub warn-note">This lock keeps casual visitors out. It is not strong security: the website is plain files, so a
+      determined person who can read them can get past it.</p>
+  </section>
 </main>
-<script src="/admin.js"></script>
+<script src="admin.js"></script>
 </body>
 </html>
