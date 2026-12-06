@@ -113,7 +113,10 @@ html.bozo-locked body { visibility: hidden; }
     });
   }
 
-  if (isUnlocked()) unlocked();
+  // the shared Bozo (DESIGN.md s39): everyone may look; only the admin page is locked
+  const LIVE = window.BOZO_LIVE && window.BOZO_LIVE.repo ? window.BOZO_LIVE : null;
+  const ADMIN_PAGE = /admin(\.html)?$/.test(location.pathname);
+  if (isUnlocked() || (LIVE && !ADMIN_PAGE)) unlocked();
   else showLock();
 
   // ------------------------------------------------------------ status pill
@@ -130,6 +133,8 @@ html.bozo-locked body { visibility: hidden; }
     pill.textContent = text || "";
     pill.classList.toggle("bad", !!bad);
   }
+
+  if (LIVE) { window.BOZO = sharedBozo(LIVE, status, store, unlockedP, session, UNLOCK_KEY); return; }
 
   // ------------------------------------------------------------ the brain
   const pending = new Map();      // id -> {resolve, reject, msg}
@@ -279,4 +284,198 @@ html.bozo-locked body { visibility: hidden; }
       store.del(UNLOCK_KEY);
     },
   };
+
+  // ------------------------------------------------------------ the shared Bozo
+  // Nothing runs in this browser. GitHub wakes Bozo every half hour (tools/wake.py) and saves what the
+  // site shows as files on the `bozo-live` branch; GET /api/... reads those. What visitors send goes
+  // into his Firebase mailbox (robot/mailbox.py) and he answers when he next wakes up.
+  function sharedBozo(cfg, status, store, unlockedP, session, UNLOCK_KEY) {
+    const RAW = "https://raw.githubusercontent.com/" + cfg.repo + "/" + (cfg.branch || "bozo-live") + "/";
+    const FB = cfg.firebase && cfg.firebase.projectId ? cfg.firebase : null;
+    const DOCS = FB ? "https://firestore.googleapis.com/v1/projects/" + FB.projectId + "/databases/(default)/documents" : "";
+    const KEYQ = FB && FB.apiKey ? "?key=" + encodeURIComponent(FB.apiKey) : "";
+    const MAIL_KEY = "bozo_mail", VKEY = "bozo_vault_key";
+    const realFetch = window.fetch.bind(window);
+    const cache = new Map();
+    const PAGED = { wall: 1, racks: 1, diary: 1, letters: 1 };
+
+    function rnd(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a).map((b) => b.toString(16).padStart(2, "0")).join(""); }
+    function visitor() { let v = store.get("bozo_visitor"); if (!v) { v = rnd(12); store.set("bozo_visitor", v); } return v; }
+    function json(obj, code) { return new Response(JSON.stringify(obj), { status: code || 200, headers: { "Content-Type": "application/json; charset=utf-8" } }); }
+
+    function file(name, binary) {
+      const minute = Math.floor(Date.now() / 60000);
+      const k = name + "@" + minute;
+      if (!cache.has(k)) {
+        cache.set(k, realFetch(RAW + name + "?m=" + minute, { cache: "no-store" }).then((r) => {
+          if (!r.ok) throw new Error("Bozo hasn't saved this yet");
+          return binary ? r.arrayBuffer() : r.json();
+        }));
+        setTimeout(() => cache.delete(k), 61000);
+      }
+      return cache.get(k);
+    }
+    const pub = (name) => file("public/" + name + ".json");
+
+    // ---- reading
+    function search(index, q) {
+      q = (q || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, index.max_q || 60).toLowerCase();
+      const stop = new Set(index.stop || []);
+      const terms = (q.match(/[a-z0-9À-ɏ']+/g) || []).filter((w) => w.length > 1 && !stop.has(w)).slice(0, 5);
+      if (!terms.length) return { q, results: [] };
+      const hit = (r) => { const hay = ((r.text || "") + " " + (r.topic || "")).toLowerCase(); return terms.every((t) => hay.includes(t)); };
+      return { q, results: (index.items || []).filter(hit).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 30) };
+    }
+
+    async function get(path, q) {
+      const name = path.slice(5);
+      if (PAGED[name]) {
+        const d = await pub(name);
+        const b = parseInt(q.get("before") || "", 10);
+        const items = b ? d.items.filter((x) => x.id < b) : d.items;
+        const n = name === "racks" && q.get("limit") ? Math.min(48, parseInt(q.get("limit"), 10) || d.size) : d.size;
+        return items.slice(0, n);
+      }
+      if (name === "search") return search(await pub("search"), q.get("q"));
+      if (name === "research_rack") {
+        const d = await pub("research_rack");
+        const n = parseInt(q.get("limit") || "", 10);
+        return n ? d.slice(0, n) : d;
+      }
+      if (name.startsWith("admin/")) return adminGet(name.slice(6), q);
+      return pub(name.replace("/", "_"));
+    }
+
+    // ---- the owner's locked bundle
+    function vaultKey() { return store.get(VKEY) || ""; }
+    async function adminBundle() {
+      const key = vaultKey();
+      if (!key) { const e = new Error("paste your Bozo key below"); e.code = 403; throw e; }
+      const buf = await file("public/admin.bzv", true);
+      try { return JSON.parse(new TextDecoder().decode(await window.BozoVault.decrypt(buf, key))); }
+      catch (err) { const e = new Error(err.message); e.code = 403; throw e; }
+    }
+    async function adminGet(name, q) {
+      const b = await adminBundle();
+      if (name === "stats") return b.stats;
+      if (name === "wants") return b.wants;
+      if (name === "backups") return [];
+      if (name === "memories") {
+        const t = (q.get("q") || "").toLowerCase();
+        return (b.memories || []).filter((m) => !t || (m.text || "").toLowerCase().includes(t) || (m.topic || "").toLowerCase().includes(t));
+      }
+      if (name === "events") {
+        const before = parseInt(q.get("before") || "", 10);
+        return { events: (b.events.events || []).filter((e) => !before || e.id < before).slice(0, 100), admin: b.events.admin || [] };
+      }
+      const e = new Error("not found"); e.code = 404; throw e;
+    }
+
+    // ---- the mailbox
+    function pending() { try { return JSON.parse(store.get(MAIL_KEY) || "[]"); } catch (e) { return []; } }
+    function setPending(list) { store.set(MAIL_KEY, JSON.stringify(list.slice(-30))); }
+    async function post(path, raw, sig) {
+      if (!FB) throw new Error("no mailbox yet");
+      const id = rnd(12);
+      const fields = { path: { stringValue: path }, raw: { stringValue: raw }, from: { stringValue: visitor() } };
+      if (sig) fields.sig = { stringValue: sig };
+      const name = "projects/" + FB.projectId + "/databases/(default)/documents/mail/" + id;
+      const r = await realFetch(DOCS + ":commit" + KEYQ, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ writes: [{ update: { name, fields }, currentDocument: { exists: false },
+          updateTransforms: [{ fieldPath: "at", setToServerValue: "REQUEST_TIME" }] }] }) });
+      if (!r.ok) throw new Error("the mailbox said no (" + r.status + ")");
+      let text = "";
+      try { text = JSON.parse(raw).text || ""; } catch (e) { /* not text */ }
+      const list = pending(); list.push({ id, path, at: Date.now(), text: String(text).slice(0, 80) }); setPending(list);
+      return id;
+    }
+    async function checkMail() {
+      if (!FB) return;
+      const list = pending(), keep = [];
+      for (const m of list) {
+        let done = false;
+        try {
+          const r = await realFetch(DOCS + "/mail/" + m.id + KEYQ, { cache: "no-store" });
+          if (r.ok) {
+            const d = await r.json();
+            const f = d.fields || {};
+            if (f.reply && f.reply.stringValue) {
+              let reply = null;
+              try { reply = JSON.parse(f.reply.stringValue); } catch (e) { reply = null; }
+              window.dispatchEvent(new CustomEvent("bozo-mail", { detail: { path: m.path, text: m.text, reply } }));
+              done = true;
+            }
+          } else if (r.status === 404 && Date.now() - m.at > 3600e3) done = true;
+        } catch (e) { /* offline: try later */ }
+        if (!done && Date.now() - m.at < 3 * 86400e3) keep.push(m);
+      }
+      setPending(keep);
+    }
+    if (FB) { setTimeout(checkMail, 3000); setInterval(checkMail, 60000); }
+
+    const SENT = {
+      "/api/teach": { ok: true, status: "sent", badge: "on its way to Mars",
+        reply: "got it! your lesson is on its way to me on Mars. I'll read it and check it when I wake up (I wake about every half hour)." },
+      "/api/chat": { parts: ["*bzzt* your message is on its way to Mars...", "I'll answer when I wake up. come back in a little while!"] },
+      "/api/leave": { ok: true, message: "sent! he'll find it next time he wakes up." },
+      "/api/upgrade": { ok: true, message: "your vote is on its way to him." },
+    };
+    const CLOSED = { ok: false, reply: "*static* ...my mailbox isn't open yet. come back soon!", message: "his mailbox isn't open yet.",
+      parts: ["*static* ...my mailbox isn't open yet.", "come back soon!"] };
+
+    window.fetch = async function (input, init) {
+      const url = typeof input === "string" ? input : (input && input.url) || "";
+      let u;
+      try { u = new URL(url, location.href); } catch (e) { return realFetch(input, init); }
+      const at = u.pathname.indexOf("/api/");
+      if (u.origin !== location.origin || at < 0) return realFetch(input, init);
+      const path = u.pathname.slice(at);
+      const method = ((init && init.method) || "GET").toUpperCase();
+      try {
+        if (method === "GET") return json(await get(path, u.searchParams));
+        const raw = typeof (init && init.body) === "string" ? init.body.slice(0, 2000) : "{}";
+        if (path.startsWith("/api/admin/")) {
+          const key = vaultKey();
+          if (!key) return json({ error: "paste your Bozo key below" }, 403);
+          await post(path, raw, await window.BozoVault.sign(path + "\n" + raw, key));
+          return json({ ok: true, reply: "sent. he'll do it when he wakes up.", message: "sent. he'll do it when he wakes up." });
+        }
+        if (!SENT[path]) return json({ error: "not found" }, 404);
+        if (!FB) return json(CLOSED);
+        await post(path, raw);
+        return json(SENT[path]);
+      } catch (e) {
+        return json({ error: e.message, reply: "*static* ...I couldn't hear you. try again?" }, e.code || 503);
+      }
+    };
+
+    // when did he last save?
+    pub("meta").then((m) => {
+      const mins = Math.round((Date.now() / 1000 - m.saved_at) / 60);
+      if (mins > 90) status("Bozo has been asleep for a while (last saved " + Math.round(mins / 60) + " h ago).");
+    }).catch(() => status("Bozo hasn't woken up on GitHub yet.", true));
+
+    return {
+      server: false,
+      shared: true,
+      ready: Promise.resolve(true),
+      unlocked: unlockedP,
+      vaultKey,
+      setVaultKey(k) { if (k) store.set(VKEY, k.trim()); else store.del(VKEY); },
+      async command(type) {
+        if (type === "stats") return (await adminBundle()).extra;
+        if (type === "export") {
+          const key = vaultKey();
+          if (!key) throw new Error("paste your Bozo key first");
+          const buf = await file("vault/robot.bzv", true);
+          return (await window.BozoVault.decrypt(buf, key)).buffer;
+        }
+        throw new Error("the shared Bozo can't do that from a browser");
+      },
+      settings() { return { key: "", cap: 0 }; },
+      saveSettings() { return Promise.reject(new Error("on the shared Bozo the AI key is a GitHub secret (BOZO_AI_KEY)")); },
+      checkMail,
+      signOut() { session.del(UNLOCK_KEY); store.del(UNLOCK_KEY); },
+    };
+  }
 })();

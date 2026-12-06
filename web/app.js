@@ -652,6 +652,25 @@ async function sendChat(text) {
   } finally { chatBusy = false; btn.disabled = false; box.focus({ preventScroll: true }); }
 }
 $("chat").addEventListener("submit", (e) => { e.preventDefault(); sendChat($("chat-text").value); });
+// The shared Bozo (DESIGN.md s39): what you sent waited in his mailbox, and his answer comes back
+// after his next wake-up. browser/boot.js checks the mailbox and tells us here.
+window.addEventListener("bozo-mail", async (ev) => {
+  const d = ev.detail || {}, res = d.reply || {};
+  if (d.path === "/api/teach") {
+    $("reply").textContent = "Bozo (from Mars): " + (res.reply || "I got your lesson.") + (res.badge ? " [" + res.badge + "]" : "");
+    loadWall(false); loadState(); loadTable(); loadYou();
+  } else if (d.path === "/api/chat") {
+    while (chatBusy) await wait(500);
+    chatBusy = true;
+    try {
+      if (d.text) chatLine("me", d.text, "you said, earlier");
+      await playReply(res, res.learned ? "noted as a lesson: " + (res.badge || "checking...") : "his answer, back from Mars");
+      if (res.learned) { loadWall(false); loadState(); loadTable(); }
+    } finally { chatBusy = false; }
+  } else {
+    loadSalvage(false);
+  }
+});
 // while you type, he turns to you and listens
 let listenT = 0;
 $("chat-text").addEventListener("input", () => {

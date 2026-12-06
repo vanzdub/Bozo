@@ -1,0 +1,48 @@
+# Wakes the one shared Bozo on a timer (DESIGN.md section 39).
+# Each run opens his locked memory from the `bozo-live` branch, lets him live for a few
+# minutes (catching up first), reads his mailbox, and saves him back. Nothing is deployed:
+# the website just reads the files this saves.
+name: Bozo wakes up
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"      # about every 30 minutes; GitHub may run it a little late
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "How many minutes he stays awake this time"
+        default: "6"
+
+permissions:
+  contents: write              # only to save his memory to the bozo-live branch
+
+concurrency:
+  group: bozo-wake             # one Bozo, one wake-up at a time
+  cancel-in-progress: false
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get his saved memory
+        run: |
+          git config --global user.name "Bozo"
+          git config --global user.email "bozo@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin bozo-live >/dev/null; then
+            git clone --quiet --depth 1 --branch bozo-live "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" live
+          else
+            mkdir live && git -C live init -q && git -C live remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          fi
+
+      - name: Wake up
+        env:
+          BOZO_VAULT_KEY: ${{ secrets.BOZO_VAULT_KEY }}
+          BOZO_SALT: ${{ secrets.BOZO_SALT }}
+          BOZO_AI_KEY: ${{ secrets.BOZO_AI_KEY }}
+          BOZO_AI_CAP: ${{ vars.BOZO_AI_CAP }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT: ${{ vars.FIREBASE_PROJECT }}
+        run: python3 tools/wake.py --live live --push --minutes "${{ github.event.inputs.minutes || '6' }}"

@@ -6,6 +6,8 @@
 <title>Bozo admin</title>
 <script src="mode.js"></script>
 <script src="browser/lock.js"></script>
+<script src="browser/live.js"></script>
+<script src="browser/vault.js"></script>
 <script src="browser/boot.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -44,6 +46,18 @@
     <p class="sub" id="brain-line"></p>
   </section>
 
+  <section class="card" id="vault-sec" data-mode="shared" hidden>
+    <h2>Your Bozo key</h2>
+    <p class="sub">The shared Bozo's memory is locked in the public repo. Paste the key from your
+      <code>Bozo keys.txt</code> file (the same value as the <code>BOZO_VAULT_KEY</code> secret on GitHub) to see this
+      page and to send him admin actions. It stays in this browser only.</p>
+    <form id="vault-form">
+      <div class="row"><input id="vault-key" type="password" placeholder="64 letters and numbers" autocomplete="off" spellcheck="false">
+        <button type="button" class="ghost" id="vault-show">show</button><button>Save</button></div>
+      <p class="sub" id="vault-msg" aria-live="polite"></p>
+    </form>
+  </section>
+
   <div class="admin-grid">
     <section class="card" id="ai">
       <h2>AI helper (optional)</h2>
@@ -61,6 +75,11 @@
           <button type="button" class="ghost" id="ai-clear">Remove key</button>
           <p class="sub" id="ai-msg" aria-live="polite"></p>
         </form>
+      </div>
+      <div data-mode="shared" hidden>
+        <p class="sub">The shared Bozo lives on GitHub, so his optional Gemini key is a repository secret named
+          <code>BOZO_AI_KEY</code> (Settings &gt; Secrets and variables &gt; Actions). The daily cap is the variable
+          <code>BOZO_AI_CAP</code>. Without a key he runs on his rules alone.</p>
       </div>
       <div data-mode="server" hidden>
         <p class="sub">On the Mac, set <code>GEMINI_API_KEY</code> (and optionally <code>BOZO_LLM_DAILY_CAP</code>) before
@@ -84,6 +103,12 @@
           <p class="sub">Wipes Bozo in this browser and starts a brand-new one who knows nothing. Export first if you might want him back.</p>
           <button id="reset" type="button" class="bad">Start a new Bozo</button>
         </details>
+      </div>
+      <div data-mode="shared" hidden>
+        <p class="sub">The shared Bozo's memory is saved on GitHub after every wake-up. Download a copy now and then and
+          keep it somewhere safe. It's a normal memory file, so it also opens with the Mac version.</p>
+        <div class="btns"><button id="export-shared" type="button">Download his memory file</button></div>
+        <p class="sub" id="data-msg-shared" aria-live="polite"></p>
       </div>
       <div data-mode="server" hidden>
         <p class="sub">Automatic copies every 6 hours and nightly, kept 14 days.</p>
@@ -134,7 +159,7 @@
     <button type="button" class="ghost" id="log-more">Older</button>
   </section>
 
-  <section class="card" id="access" data-mode="browser">
+  <section class="card" id="access" data-mode="browser shared">
     <h2>Access</h2>
     <p class="sub">The site asks for the password once per device (or every visit, if you untick "keep me signed in").</p>
     <button type="button" id="sign-out" class="ghost">Sign out on this device</button>

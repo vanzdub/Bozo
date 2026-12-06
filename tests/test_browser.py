@@ -157,8 +157,9 @@ class SiteFiles(unittest.TestCase):
     def test_pages_load_the_lock_before_anything_else(self):
         for page in ("index.html", "mind.html", "admin.html"):
             html = open(os.path.join(ROOT, "web", page)).read()
-            first = re.findall(r'<script[^>]*src="([^"]+)"', html)[:3]
-            self.assertEqual(first, ["mode.js", "browser/lock.js", "browser/boot.js"], page)
+            first = re.findall(r'<script[^>]*src="([^"]+)"', html)[:5]
+            self.assertEqual(first, ["mode.js", "browser/lock.js", "browser/live.js", "browser/vault.js",
+                                     "browser/boot.js"], page)
             self.assertNotIn('src="/', html, page)    # relative paths work on GitHub Pages and the Mac
             self.assertNotIn('href="/', html, page)
 
