@@ -6,5 +6,5 @@
 window.BOZO_LIVE = {
   repo: "vanzdub/Bozo",
   branch: "bozo-live",
-  firebase: { projectId: "", apiKey: "" },
+  firebase: { projectId: "bozo-780db", apiKey: "AIzaSyB0A0YKQdfbQ6w1TuBRmqZq44tRx_nXQp8" },
 };
