@@ -6,7 +6,12 @@ name: Bozo wakes up
 
 on:
   schedule:
-    - cron: "7,37 * * * *"      # about every 30 minutes; GitHub may run it a little late
+    # owner, 2026-12-07: awake by day, asleep at night (Toronto time; GitHub's clock is UTC).
+    # Day, 6 AM to 11 PM Toronto: four times an hour, so visitors get answers within ~15 minutes.
+    - cron: "7,22,37,52 0-3,11-23 * * *"
+    # Night, 11 PM to 6 AM Toronto: once an hour. He sleeps through it by his own rules anyway;
+    # mail waits for morning. (In summer time this window slides an hour; that's fine.)
+    - cron: "7 4-10 * * *"
   workflow_dispatch:
     inputs:
       minutes:

@@ -1173,8 +1173,8 @@ over a free Python host (no timers, so no research while nobody visits), Firebas
 free plan can't run code) and the Mac with a tunnel (offline when the Mac sleeps). He also
 approved his Firebase project's free Spark plan as the visitor mailbox.
 
-- **Wake-ups** (`.github/workflows/bozo-wake.yml`, `tools/wake.py`): a timer at :07 and :37
-  each hour. Each run opens his memory, lives the minutes since the last run one by one with
+- **Wake-ups** (`.github/workflows/bozo-wake.yml`, `tools/wake.py`): a timer: by day (6 AM to 11 PM Toronto)
+  at :07, :22, :37 and :52, at night once an hour (owner 2026-12-07). Each run opens his memory, lives the minutes since the last run one by one with
   the full life loop (`robot/live.py` `LiveApp.tick`, own research included; gaps over 3 h,
   when GitHub's timer stalled, use the old coarse catch-up), reads his mail, then stays awake
   in real time for 6 minutes and saves. One run at a time (concurrency group).
