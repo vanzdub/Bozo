@@ -22,7 +22,7 @@ architecture, data model, the fuel rule, fact-checking, safety and cost.
 - `web/browser/` + `robot/browser.py`: the website version (GitHub Pages, no server). The same
   `robot/` brain runs in the browser with Pyodide, behind a password lock (DESIGN.md s37).
   After adding a file to `robot/`, run `python3 tools/site_files.py`.
-- One shared Bozo (DESIGN.md s39): `tools/wake.py` + `.github/workflows/bozo-wake.yml` wake him on
+- One shared Bozo (DESIGN.md s39): he runs on the owner's Mac with `python3 tools/home.py`; `tools/wake.py` + `.github/workflows/bozo-wake.yml` wake him on
   GitHub; `robot/live.py`, `robot/vault.py` (his locked memory), `robot/mailbox.py` (Firebase mailbox,
   rules in `firebase/`). The site reads `public/` on the `bozo-live` branch (`web/browser/live.js`).
 - `docs/DESIGN.md`: design, phases, open questions.
