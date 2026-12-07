@@ -51,3 +51,4 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_PROJECT: ${{ vars.FIREBASE_PROJECT }}
         run: python3 tools/wake.py --live live --push --minutes "${{ github.event.inputs.minutes || '6' }}"
+
