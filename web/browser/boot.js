@@ -415,7 +415,7 @@ html.bozo-locked body { visibility: hidden; }
 
     const SENT = {
       "/api/teach": { ok: true, status: "sent", badge: "on its way to Mars",
-        reply: "got it! your lesson is on its way to me on Mars. I'll read it and check it when I wake up (I wake about every half hour)." },
+        reply: "got it! your lesson is on its way to me on Mars. I'll read it and check it when I wake up (I wake about every 15 minutes)." },
       "/api/chat": { parts: ["*bzzt* your message is on its way to Mars...", "I'll answer when I wake up. come back in a little while!"] },
       "/api/leave": { ok: true, message: "sent! he'll find it next time he wakes up." },
       "/api/upgrade": { ok: true, message: "your vote is on its way to him." },
