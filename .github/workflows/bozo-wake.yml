@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: write              # only to save his memory to the bozo-live branch
+  actions: write               # only to start his next wake-up (see the last step)
 
 concurrency:
   group: bozo-wake             # one Bozo, one wake-up at a time
@@ -28,7 +29,7 @@ concurrency:
 jobs:
   wake:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
 
@@ -52,3 +53,23 @@ jobs:
           FIREBASE_PROJECT: ${{ vars.FIREBASE_PROJECT }}
         run: python3 tools/wake.py --live live --push --minutes "${{ github.event.inputs.minutes || '6' }}"
 
+      # GitHub's own timer above can be slow or skip runs, so each wake-up also books the next one
+      # itself (owner, 2026-12-07). It waits, then starts one new run, unless another is already
+      # waiting or running, so there is never more than one chain. Public repo: these minutes are free.
+      - name: Book the next wake-up
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          hour=$(date -u +%H)
+          if [ "$hour" -ge 4 ] && [ "$hour" -le 10 ]; then nap=52; else nap=8; fi   # night: hourly; day: ~15 min
+          echo "Napping $nap minutes before booking the next wake-up."
+          sleep $((nap * 60))
+          others=$(gh api "repos/${{ github.repository }}/actions/workflows/bozo-wake.yml/runs?per_page=20" \
+            --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }}) | select(.status != \"completed\")] | length")
+          if [ "$others" = "0" ]; then
+            gh api -X POST "repos/${{ github.repository }}/actions/workflows/bozo-wake.yml/dispatches" -f ref=main
+            echo "Next wake-up booked."
+          else
+            echo "Another wake-up is already on its way; not booking a second one."
+          fi
