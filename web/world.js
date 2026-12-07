@@ -219,6 +219,72 @@ const skyDome = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16),
 skyDome.renderOrder = -1; skyDome.frustumCulled = false;
 if (GFX !== "flat") scene.add(skyDome);
 
+// Mars clouds (2026-12-06): thin, wispy water-ice clouds very high up, like the ones Curiosity and
+// Perseverance photograph. Drawn on a dome inside the sky, projected onto a high flat layer so the
+// streaks shrink toward the horizon. Pale and bluish-white, brightest near the sun; at dawn and dusk
+// they catch the low sun with a faint mother-of-pearl shimmer (Mars "twilight clouds"). On clear days
+// only a few faint wisps; on cloud days the streaks spread; dust storms hide them.
+const cloudU = {
+  sunDir: skyU.sunDir, cover: { value: 0 }, light: { value: 1 }, glow: { value: 0 }, drift: { value: 0 },
+  tint: { value: new THREE.Color("#eaf0fa") }, haze: { value: new THREE.Color("#e2a98a") },
+};
+const CLOUD_FRAG = `uniform vec3 sunDir, tint, haze; uniform float cover, light, glow, drift; varying vec3 vDir;
+  float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+  float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < OCT; i++) { s += a * vn(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }
+  void main() {
+    vec3 d = normalize(vDir);
+    if (d.y < 0.015) discard;
+    vec2 p = d.xz / (d.y + 0.08) * 1.6;                  // a high flat layer seen in perspective
+    p = mat2(0.82, -0.57, 0.57, 0.82) * p + vec2(drift, drift * 0.35);
+    vec2 w = vec2(fbm(p * 0.3), fbm(p * 0.3 + 7.3));       // soft bending, so streaks curl like wind-blown ice
+    vec2 q = p + (w - 0.5) * 2.4;
+    float body = fbm(q * 0.32 + 3.1);                      // where the wisps gather
+    // long thin fibres along the wind: ridged noise, stretched, two layers
+    float f1 = 1.0 - abs(2.0 * fbm(vec2(q.x * 0.18, q.y * 3.2)) - 1.0);
+    float f2 = 1.0 - abs(2.0 * fbm(vec2(q.x * 0.35, q.y * 7.0) + 4.0) - 1.0);
+    float streak = pow(f1, 4.0) * 0.7 + pow(f2, 6.0) * 0.45;
+    float waves = 0.5 + 0.5 * sin(q.x * 2.4 + body * 7.0); // faint ripples (gravity waves), seen on Mars too
+    float tufts = smoothstep(0.3, 0.75, fbm(q * vec2(0.6, 1.4) + 11.0));   // breaks the fibres into separate wisps
+    float m = smoothstep(0.64 - cover * 0.24, 0.86, body) * (0.1 + streak) * (0.3 + 0.7 * tufts) * mix(1.0, 0.45 + 0.55 * waves, 0.35);
+    m *= smoothstep(0.015, 0.22, d.y);                     // thin out into the dusty horizon
+    float s = max(dot(d, normalize(sunDir)), 0.0);
+    vec3 c = tint * light * (0.85 + 0.6 * pow(s, 6.0));   // ice scatters forward: brighter around the sun
+    c = mix(c, haze, 0.35 * (1.0 - smoothstep(0.0, 0.35, d.y)));
+    // the low sun through thin ice: soft pastel bands, strongest where the cloud is thinnest
+    float hue = fract(streak * 1.5 + body * 2.0 + s * 0.8);
+    vec3 pearl = 0.6 + 0.4 * cos(6.2832 * (hue + vec3(0.0, 0.33, 0.67)));
+    c = mix(c, c * pearl * 1.15, glow * (0.15 + 0.85 * pow(s, 3.0)) * (1.0 - m * 0.6));
+    gl_FragColor = vec4(c, clamp(m * (0.6 + cover * 0.6), 0.0, 0.85));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+const cloudDome = new THREE.Mesh(new THREE.SphereGeometry(360, 32, 16), new THREE.ShaderMaterial({
+  uniforms: cloudU, vertexShader: SKY_VERT, fragmentShader: CLOUD_FRAG, defines: { OCT: LOW ? 4 : 5 },
+  side: THREE.BackSide, transparent: true, depthWrite: false, fog: false }));
+cloudDome.renderOrder = -0.5; cloudDome.frustumCulled = false;
+scene.add(cloudDome);
+const CLOUD_DAY = new THREE.Color("#eaf0fa"), CLOUD_TWILIGHT = new THREE.Color("#c9d8f2"), CLOUD_NIGHT = new THREE.Color("#6a6f86");
+let cloudsSet = false;
+function updateClouds(dt, now, night, dusk, bg) {
+  const sky = now.sky || "clear";
+  let cover = sky === "clouds" ? 0.85 : sky === "hazy" ? 0.4 : sky === "windy" ? 0.3 : 0.12;
+  if (now.fog) cover = Math.max(cover, 0.5);
+  cover *= 1 - Math.min(1, storm * 1.4);                 // dust storms hide the ice clouds
+  const twilight = !night && (now.phase === "dawn" || now.phase === "sunset" || dusk);
+  const k = cloudsSet ? Math.min(1, dt * 0.5) : 1;      // the first real weather shows at once, then changes drift slowly
+  if (wx) cloudsSet = true;
+  cloudU.cover.value += (cover - cloudU.cover.value) * k;
+  cloudU.light.value += ((night ? 0.14 : twilight ? 0.95 : 1) - cloudU.light.value) * k;
+  cloudU.glow.value += ((twilight ? 1 : 0) - cloudU.glow.value) * k;
+  cloudU.tint.value.lerp(night ? CLOUD_NIGHT : twilight ? CLOUD_TWILIGHT : CLOUD_DAY, k);
+  cloudU.haze.value.copy(bg);
+  cloudU.drift.value += dt * (sky === "windy" ? 0.06 : 0.015);
+  cloudDome.position.copy(camera.position);
+  cloudDome.visible = cloudU.cover.value > 0.02;
+}
+
 // The same sky, blurred, lights everything a little and shows in shiny metal (image-based
 // lighting). Rebuilt only when the sky colour changes or you step in or out of the warehouse.
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -1191,12 +1257,7 @@ for (let i = 0; i < SNOW_N; i++) { snowPos[i * 3] = (Math.random() - 0.5) * 60; 
 snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
 const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: "#f4f8ff", size: 0.2, transparent: true, opacity: 0.85 }));
 snow.visible = false; scene.add(snow);
-const cloudMat = new THREE.MeshBasicMaterial({ color: "#f2ece6", transparent: true, opacity: 0.0, depthWrite: false, fog: false, side: THREE.DoubleSide });
-const iceClouds = [0, 1, 2, 3, 4].map((i) => {
-  const c = new THREE.Mesh(new THREE.PlaneGeometry(70, 18), cloudMat);
-  c.rotation.x = Math.PI / 2; c.position.set(-80 + i * 40, 70 + (i % 2) * 8, -40 + (i % 3) * 30); c.rotation.z = i * 0.7;
-  scene.add(c); return c;
-});
+// (the ice clouds themselves are the cloud dome near the sky, above)
 const GROUND_RED = new THREE.Color("#b4592f"), FROST = new THREE.Color("#d9c9c2");
 const SUNSET_SKY = new THREE.Color("#7f9cc6"), FOG_WHITE = new THREE.Color("#d8cfc8");
 
@@ -1301,9 +1362,6 @@ function lifeFrame(t, dt, a, moving) {
     }
     snowGeo.attributes.position.needsUpdate = true;
   }
-  const cloudy = now.sky === "clouds" ? 0.55 : now.sky === "hazy" ? 0.2 : 0;
-  cloudMat.opacity += (cloudy - cloudMat.opacity) * Math.min(1, dt);
-  iceClouds.forEach((c, i) => { c.position.x += dt * (0.6 + i * 0.1); if (c.position.x > 120) c.position.x = -120; c.visible = cloudMat.opacity > 0.02; });
   ground.material.color.lerp(now.frost ? FROST : GROUND_RED, Math.min(1, dt * 0.5));
   // the greenhouse: its machines, doors, lights and his can
   gh.frame(t, dt, { a, moving, you, bozo: bozo.position });
@@ -1569,6 +1627,7 @@ function frame() {
   if (GFX !== "flat") hemi.color.lerp(night ? HEMI_NIGHT : HEMI_DAY, dt);   // moonless Mars nights are cold and blue
   // sky dome, image lighting, and the sun's shadow box centred on you (snapped, so edges don't shimmer)
   updateSky(scene.background, night, !night && !dusk && storm < 0.6);
+  updateClouds(dt, wnow, night, dusk, scene.background);
   if ((envTick++ % 45) === 0 || inside !== envInside) { envInside = inside; updateEnv(inside); }
   if ((envTick % 120) === 1) dress(scene);
   const sx = Math.round(you.x / 2) * 2, sz = Math.round(you.z / 2) * 2;
