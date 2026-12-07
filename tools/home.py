@@ -77,6 +77,15 @@ def main():
     if not os.environ.get("BOZO_VAULT_KEY"):
         sys.exit("I can't find BOZO_VAULT_KEY in %s" % KEYS_FILE)
     token = os.environ.get("BOZO_GITHUB_TOKEN", "").strip()
+    if not token and sys.stdin.isatty():
+        import getpass
+        print("To update the website, paste your GitHub token and press Enter (it stays hidden;"
+              " press Enter alone to skip):", flush=True)
+        token = getpass.getpass("Token: ").strip()
+        if token:
+            with open(KEYS_FILE, "a") as f:
+                f.write("\nName: BOZO_GITHUB_TOKEN\nValue: %s\n" % token)
+            print("Saved it in %s. You won't be asked again." % KEYS_FILE, flush=True)
     if not token:
         print("No BOZO_GITHUB_TOKEN: Bozo runs, but the website won't update.", flush=True)
     live_dir = os.path.join(ROOT, "live")
