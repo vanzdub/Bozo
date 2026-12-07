@@ -9,7 +9,7 @@ places.py, signals.py.
 All plain rules with daily caps and slow calendars; none earns fuel, adds lesson memories,
 changes verdicts or shows progress toward home.
 """
-from . import (badday, beetle, birthdays, buried, collection, config, fears, mail, market, nicknames, places, reading,
+from . import (badday, beetle, birthdays, buried, collection, config, fears, inventions, mail, market, nicknames, places, reading,
                signals, stars, upgrades, workshop)
 
 THOUGHTS = {
@@ -90,6 +90,7 @@ def finish(robot, a, t):
 
 def nightly(robot, t):
     reading.nightly(robot, t)
+    inventions.nightly(robot, t)
 
 
 def thought(robot, line, t):

@@ -917,3 +917,33 @@ body::before, body::after { transition: opacity 6s ease; }
   header.top h1 { font-size: 1.12rem; }
   .sound-toggle + .voice-toggle { margin-left: 4px; }
 }
+
+/* his own inventions (robot/inventions.py, 2026-12-07) */
+.inv-ladder { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.inv-step { font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted);
+  background: rgba(255, 255, 255, 0.02); }
+.inv-step.done { color: var(--ink); border-color: rgba(120, 190, 230, 0.35); }
+.inv-step.now { color: #e6f4ff; border-color: rgba(120, 190, 230, 0.8); background: rgba(70, 140, 190, 0.22);
+  box-shadow: 0 0 14px rgba(90, 170, 230, 0.25); }
+.inv-hint { margin: 6px 0 10px; font-size: 0.9rem; }
+.inv-current { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; padding: 12px; border-radius: 14px;
+  border: 1px solid rgba(120, 190, 230, 0.25); background: rgba(40, 90, 130, 0.08); }
+.inv-current > div { flex: 1 1 220px; min-width: 0; }
+.inv-current p { margin: 4px 0 0; }
+.inv-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.inv-name { display: block; font-size: 1rem; margin: 4px 0 2px; overflow-wrap: anywhere; }
+.inv-why { font-size: 0.84rem; color: var(--muted); margin: 6px 0 0; overflow-wrap: anywhere; }
+.blueprint { width: 100%; max-width: 240px; height: auto; border-radius: 10px; display: block;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(140, 200, 235, 0.2); }
+.blueprint.big { max-width: 300px; flex: 0 1 300px; }
+.inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.inv-card { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 12px; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03); font-size: 0.88rem; }
+.inv-card .blueprint { max-width: none; }
+.inv-out { font-size: 0.75rem; align-self: flex-start; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.inv-out.works { color: var(--ok); border-color: currentColor; }
+.inv-out.wobbly { color: var(--warn); border-color: currentColor; }
+.inv-out.flop { color: var(--bad); border-color: currentColor; }
+@media (max-width: 520px) { .blueprint.big { max-width: none; flex-basis: 100%; } }
+.inv-more { grid-column: 1 / -1; justify-self: center; font: inherit; font-size: 0.85rem; color: var(--ink); background: transparent;
+  border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; cursor: pointer; }

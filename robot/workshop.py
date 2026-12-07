@@ -15,7 +15,7 @@ tools. He finds it on about day WORKSHOP_OPEN_DAY. Plain rules:
   on, a bridge on the way to the crater, a bench for sky-watching, a radio tower that
   helps him listen). Never fuel, memories or progress toward home.
 """
-from . import config, life_clock
+from . import config, inventions, life_clock
 
 NAME = "the Rusty Hammer"
 ARM = "Hammy"
@@ -84,10 +84,14 @@ def step(robot, t, minutes):
                 s["thought"] = "a whole workshop! with a tool arm! I'm going to build something."
         return
     _day(w, t)
-    if s["action"] == "workshop" and w["current"] and w["today"] < config.WORKSHOP_MIN_PER_DAY:
+    own = inventions.st(s)["current"]
+    if s["action"] == "workshop" and (w["current"] or own) and w["today"] < config.WORKSHOP_MIN_PER_DAY:
         n = min(minutes, config.WORKSHOP_MIN_PER_DAY - w["today"])
         w["today"] += n
-        w["current"]["done"] += n
+        if w["current"]:
+            w["current"]["done"] += n
+        else:
+            inventions.work(s, n)
 
 
 def can_work(s, t):
@@ -97,27 +101,39 @@ def can_work(s, t):
     _day(w, t)
     if w["today"] >= config.WORKSHOP_MIN_PER_DAY:
         return False
-    if w["current"]:
+    if w["current"] or inventions.st(s)["current"]:
         return True
     p = _next(w)
-    return bool(p and w["scrap"] >= p[3])
+    return bool(p and w["scrap"] >= p[3]) or inventions.can_start(s, w)
 
 
 def score(s, t, storm):
     if not can_work(s, t) or storm > 0.6:
         return -9
-    return config.WORKSHOP_PULL + s["curiosity"] / 100 * 0.25 + (0.1 if st(s)["current"] else 0)
+    busy = st(s)["current"] or inventions.st(s)["current"]
+    return config.WORKSHOP_PULL + s["curiosity"] / 100 * 0.25 + (0.1 if busy else 0)
 
 
 def start(robot, t):
-    """At the bench: start the next project if there's none on the go."""
+    """At the bench: start the next project if there's none on the go.
+
+    The fixed projects and his own inventions (robot/inventions.py) take turns: after a
+    fixed project he tries one of his own ideas, then the next fixed one, and so on."""
     w = st(robot.s)
-    if not w["current"]:
-        p = _next(w)
-        if p and w["scrap"] >= p[3]:
-            w["scrap"] -= p[3]
-            w["current"] = {"key": p[0], "done": 0, "since": t}
-            robot.store.event(t, "workshop", "started building %s at %s." % (p[1], NAME))
+    v = inventions.st(robot.s)
+    if w["current"] or v["current"]:
+        return
+    p = _next(w)
+    fixed_ok = bool(p and w["scrap"] >= p[3])
+    if v.get("turn") == "own" or not p:
+        if inventions.start(robot, t, w):
+            return
+    if fixed_ok:
+        w["scrap"] -= p[3]
+        w["current"] = {"key": p[0], "done": 0, "since": t}
+        robot.store.event(t, "workshop", "started building %s at %s." % (p[1], NAME))
+    elif inventions.can_start(robot.s, w):
+        inventions.start(robot, t, w)
 
 
 def finish(robot, t):
@@ -125,11 +141,14 @@ def finish(robot, t):
     w = st(s)
     cur = w["current"]
     if not cur:
+        if inventions.finish(robot, t):
+            inventions.st(s)["turn"] = "fixed"
         return None
     p = BY_KEY[cur["key"]]
     if cur["done"] >= p[2]:
         w["built"].append(p[0])
         w["current"] = None
+        inventions.st(s)["turn"] = "own"
         days = max(1, round((t - cur["since"]) / 86400))
         robot.store.event(t, "workshop", "finished my %s! it took %d day%s. %s." % (
             p[1].split(" ", 1)[1], days, "" if days == 1 else "s", DONE[p[0]]))
@@ -149,6 +168,9 @@ def gather(robot, action):
 def thought(robot):
     w = st(robot.s)
     cur = w.get("current")
+    own = inventions.thought(robot) if not cur else None
+    if own:
+        return own
     p = BY_KEY[cur["key"]][1].split(" ", 1)[1] if cur else "something"
     return robot.rng.choice(THOUGHTS).format(arm=ARM, p=p)
 
@@ -168,5 +190,6 @@ def public(s, t):
             "current": {"key": cur["key"], "name": BY_KEY[cur["key"]][1], "how_far": how_far(cur["done"], BY_KEY[cur["key"]][2])}
             if cur else None,
             "next": None if cur or not nxt else {"name": nxt[1], "scrap": nxt[3]},
+            "own": inventions.public(s),
             "built": [{"key": k, "name": BY_KEY[k][1], "does": BY_KEY[k][4]} for k in w["built"]],
             "working": s.get("action") == "workshop"}
