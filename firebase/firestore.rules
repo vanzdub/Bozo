@@ -1,0 +1,31 @@
+rules_version = '2';
+// Bozo's mailbox (robot/mailbox.py, DESIGN.md section 39). Paste this into
+// Firebase console > Firestore Database > Rules, then Publish.
+//
+// Visitors may only drop one small letter in the box, and read back the one
+// letter whose id they made (to see Bozo's reply). Nobody on the website can
+// list, change or delete mail. Bozo's wake-up runner signs in as a service
+// account, which these rules don't limit.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /mail/{id} {
+      allow get: if true;
+      allow create: if id.size() >= 20 && id.size() <= 40
+        && request.resource.data.keys().hasOnly(['path', 'raw', 'from', 'at', 'sig'])
+        && request.resource.data.keys().hasAll(['path', 'raw', 'from', 'at'])
+        && request.resource.data.at == request.time
+        && request.resource.data.raw is string && request.resource.data.raw.size() <= 2000
+        && request.resource.data.from is string && request.resource.data.from.size() <= 64
+        && (
+          request.resource.data.path in ['/api/teach', '/api/chat', '/api/leave', '/api/upgrade']
+          || (request.resource.data.path is string
+              && request.resource.data.path.matches('/api/admin/[a-z_]{1,20}')
+              && request.resource.data.sig is string && request.resource.data.sig.size() == 64)
+        );
+      allow list, update, delete: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

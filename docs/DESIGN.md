@@ -1164,3 +1164,51 @@ all seven by about six months; places finished at about nine months; the 12 sign
 nine months; storm fear 75 to 64 in a year.
 Action mix within a couple of points of before (explore about 3 %, workshop 1 %, market 0.4 %, shelter
 only in big storms), need ranges the same, fuel by bots and teachers unchanged.
+
+## 39. One shared Bozo, kept alive by GitHub (2026-12-06, owner: "I want bozo to be 1 file, anyone can visit him to view his progress from when we started")
+
+Section 37 put a separate Bozo in every browser, which looked like "his data got wiped" on a
+second device. Now there is one Bozo for everyone. The owner chose GitHub (free, no server)
+over a free Python host (no timers, so no research while nobody visits), Firebase-only (its
+free plan can't run code) and the Mac with a tunnel (offline when the Mac sleeps). He also
+approved his Firebase project's free Spark plan as the visitor mailbox.
+
+- **Wake-ups** (`.github/workflows/bozo-wake.yml`, `tools/wake.py`): a timer at :07 and :37
+  each hour. Each run opens his memory, lives the minutes since the last run one by one with
+  the full life loop (`robot/live.py` `LiveApp.tick`, own research included; gaps over 3 h,
+  when GitHub's timer stalled, use the old coarse catch-up), reads his mail, then stays awake
+  in real time for 6 minutes and saves. One run at a time (concurrency group).
+- **His memory** lives on the `bozo-live` branch as `vault/robot.bzv`, locked with
+  `robot/vault.py` (HMAC-SHA256 counter-mode stream + HMAC tag, standard library) and the
+  `BOZO_VAULT_KEY` secret, because the repo is public and the file holds hidden state (fuel,
+  progress, visitor hashes). Each save is one parentless commit, force-pushed, so the branch
+  never piles up old copies. The first run starts from `live-seed/robot.bzv` (the Mac Bozo).
+- **What the site shows** is `public/*.json` on that branch, written by the very same public
+  request handler (so nothing hidden is in it; the test checks), plus `public/admin.bzv`
+  (the admin page's data, locked). Paged lists are saved whole and paged in the browser;
+  search runs in the browser over `search.json`. `web/browser/boot.js` answers the page's
+  `fetch("/api/...")` from these files (`window.BOZO_LIVE` in `web/browser/live.js`).
+  Pages are open to everyone; only the admin page keeps the password lock.
+- **Mailbox** (`robot/mailbox.py`, `firebase/firestore.rules`): what visitors send (lessons
+  with their name, chat, gifts, votes) is one Firestore document each. Rules: anyone may
+  create one small item of a fixed shape (path from a fixed list, raw JSON up to 2,000
+  characters, a random browser id, server time) and read one item by its id; nobody can
+  list, change or delete. The runner signs in as a service account (RS256 via the `openssl`
+  command), reads new mail (60 per wake-up at most), replays each item through the request
+  handler as that visitor (`MailHandler`: each browser id is its own salted hash, so the fuel
+  rule still counts different teachers), writes his reply onto the item, and deletes answered
+  mail after 14 days. The visitor's page checks for the reply and shows it ("from Mars").
+- **Admin**: the owner pastes the vault key into the admin page (kept in that browser). It
+  opens `admin.bzv`, downloads his memory file, and signs admin actions (HMAC with the key)
+  which travel through the mailbox; unsigned admin mail is refused. "This is me" marks the
+  owner's browser id as the creator. The AI key and cap are GitHub secrets/variables.
+- **Honest limits**: answers arrive at the next wake-up (up to about half an hour; GitHub
+  can run timers late). Visitors don't get a personal "you" view yet. The free Firestore
+  quota is 20,000 writes and 50,000 reads a day; a flood beyond that closes the mailbox until
+  the quota resets, and Bozo himself is unaffected. GitHub pauses timers in a repo with no
+  activity for 60 days; his own saves are pushes, which should count as activity.
+- Tested: `tests/test_live.py` (vault round trip and tampering, the browser's vault.js opening
+  a Python-locked file and matching signatures, no hidden state in public files, paging, mail
+  shape checks and signed admin, Firestore client with a fake transport, a full wake-up, and a
+  simulated week of half-hourly wake-ups with nobody visiting: he keeps living, needs stay in
+  range, and he researches on his own several times a day).

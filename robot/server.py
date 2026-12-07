@@ -35,6 +35,7 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/index.html": ("index.html", "text/html"), "/mind.html": ("mind.html", "text/html"),
           "/admin.html": ("admin.html", "text/html"),
           "/browser/boot.js": ("browser/boot.js", "text/javascript"), "/browser/lock.js": ("browser/lock.js", "text/javascript"),
+          "/browser/live.js": ("browser/live.js", "text/javascript"), "/browser/vault.js": ("browser/vault.js", "text/javascript"),
           "/vendor/three.module.min.js": ("vendor/three.module.min.js", "text/javascript"),
           "/vendor/GLTFLoader.js": ("vendor/GLTFLoader.js", "text/javascript"),
           "/vendor/BufferGeometryUtils.js": ("vendor/BufferGeometryUtils.js", "text/javascript")}

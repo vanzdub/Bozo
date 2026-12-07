@@ -6,8 +6,23 @@ const B = window.BOZO || { server: true, ready: Promise.resolve(true) };
 const SERVER = !!B.server;
 let token = SERVER ? sessionStorage.getItem("bozo_admin") || "" : "browser";
 
-document.querySelectorAll("[data-mode]").forEach((e) => { e.hidden = e.dataset.mode !== (SERVER ? "server" : "browser"); });
-if (SERVER) {
+const SHARED = !!B.shared;
+const MODE = SERVER ? "server" : SHARED ? "shared" : "browser";
+document.querySelectorAll("[data-mode]").forEach((e) => { e.hidden = !e.dataset.mode.split(" ").includes(MODE); });
+if (SHARED) {
+  $("where").textContent = "The one shared Bozo that everyone visits. GitHub wakes him about every half hour; what you do here reaches him then.";
+  $("vault-key").value = B.vaultKey();
+  $("vault-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    B.setVaultKey($("vault-key").value.trim());
+    $("vault-msg").textContent = "Saved in this browser only.";
+    refresh();
+  });
+  $("vault-show").addEventListener("click", () => {
+    const i = $("vault-key"); i.type = i.type === "password" ? "text" : "password";
+    $("vault-show").textContent = i.type === "password" ? "show" : "hide";
+  });
+} else if (SERVER) {
   $("token-sec").hidden = false;
   $("token").value = token;
   $("where").textContent = "Bozo on this computer (python3 lostrobot.py).";
@@ -70,14 +85,14 @@ async function overview() {
     const bar = el("div", null, "bar"); const s = el("span"); s.style.width = Math.max(0, Math.min(100, v)) + "%";
     bar.appendChild(s); d.appendChild(bar); n.appendChild(d);
   });
-  $("brain-line").textContent = "Brain: " + state.brain + ". " + (SERVER ? "" : "Runs in this browser and keeps living (catching up) while the page is closed.");
+  $("brain-line").textContent = "Brain: " + state.brain + ". " + (SERVER ? "" : SHARED ? "Lives on GitHub; this page shows his last save" + (extra && extra.last_ts ? " (" + ago(extra.last_ts) + " ago)" : "") + "." : "Runs in this browser and keeps living (catching up) while the page is closed.");
   $("stats").textContent = JSON.stringify(st, null, 2);
   return true;
 }
 
 // ------------------------------------------------------------ AI settings (website)
 function loadAI() {
-  if (SERVER) return;
+  if (SERVER || SHARED) return;
   const s = B.settings();
   $("ai-key").value = s.key;
   $("ai-cap").value = isNaN(s.cap) ? 200 : s.cap;
@@ -136,6 +151,18 @@ if (!SERVER) {
     if (!confirm("Wipe Bozo in this browser and start a new one who knows nothing?")) return;
     if (!confirm("Really? This can't be undone unless you exported him.")) return;
     try { await B.command("reset"); $("data-msg").textContent = "A brand-new Bozo is waking up."; refresh(); } catch (err) { $("data-msg").textContent = err.message; }
+  });
+  if ($("export-shared")) $("export-shared").addEventListener("click", async () => {
+    $("data-msg-shared").textContent = "fetching his memory from GitHub…";
+    try {
+      const buf = await B.command("export");
+      const a = el("a");
+      a.href = URL.createObjectURL(new Blob([buf], { type: "application/octet-stream" }));
+      a.download = "bozo-memory-" + new Date().toISOString().slice(0, 10) + ".db";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      $("data-msg-shared").textContent = "Saved " + a.download + " (" + Math.round(buf.byteLength / 1024) + " KB).";
+    } catch (err) { $("data-msg-shared").textContent = "Couldn't download: " + err.message; }
   });
   $("sign-out").addEventListener("click", () => { B.signOut(); location.href = "index.html"; });
 }
