@@ -1178,6 +1178,10 @@ approved his Firebase project's free Spark plan as the visitor mailbox.
   the full life loop (`robot/live.py` `LiveApp.tick`, own research included; gaps over 3 h,
   when GitHub's timer stalled, use the old coarse catch-up), reads his mail, then stays awake
   in real time for 6 minutes and saves. One run at a time (concurrency group).
+  **Update (owner, 2026-12-07):** he now lives on the owner's Mac, awake all the time
+  (`python3 tools/home.py`): one long wake-up that saves and pushes to `bozo-live` every 5 minutes,
+  so the site still shows him while the Mac is on. The GitHub timer is off (manual backup only);
+  the Firebase mailbox stays set aside unless FIREBASE_SERVICE_ACCOUNT is set on the Mac.
 - **His memory** lives on the `bozo-live` branch as `vault/robot.bzv`, locked with
   `robot/vault.py` (HMAC-SHA256 counter-mode stream + HMAC tag, standard library) and the
   `BOZO_VAULT_KEY` secret, because the repo is public and the file holds hidden state (fuel,

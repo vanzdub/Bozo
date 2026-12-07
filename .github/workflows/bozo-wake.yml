@@ -5,13 +5,9 @@
 name: Bozo wakes up
 
 on:
-  schedule:
-    # owner, 2026-12-07: awake by day, asleep at night (Toronto time; GitHub's clock is UTC).
-    # Day, 6 AM to 11 PM Toronto: four times an hour, so visitors get answers within ~15 minutes.
-    - cron: "7,22,37,52 0-3,11-23 * * *"
-    # Night, 11 PM to 6 AM Toronto: once an hour. He sleeps through it by his own rules anyway;
-    # mail waits for morning. (In summer time this window slides an hour; that's fine.)
-    - cron: "7 4-10 * * *"
+  # owner, 2026-12-07: Bozo now lives on Mark's Mac (python3 tools/home.py), awake all the time,
+  # and his Mac sends each save to bozo-live. No timer here any more, so two Bozos never fight over
+  # his memory. Run this by hand only as a backup while the Mac is off.
   workflow_dispatch:
     inputs:
       minutes:
@@ -20,7 +16,6 @@ on:
 
 permissions:
   contents: write              # only to save his memory to the bozo-live branch
-  actions: write               # only to start his next wake-up (see the last step)
 
 concurrency:
   group: bozo-wake             # one Bozo, one wake-up at a time
@@ -52,24 +47,3 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_PROJECT: ${{ vars.FIREBASE_PROJECT }}
         run: python3 tools/wake.py --live live --push --minutes "${{ github.event.inputs.minutes || '6' }}"
-
-      # GitHub's own timer above can be slow or skip runs, so each wake-up also books the next one
-      # itself (owner, 2026-12-07). It waits, then starts one new run, unless another is already
-      # waiting or running, so there is never more than one chain. Public repo: these minutes are free.
-      - name: Book the next wake-up
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          hour=$(date -u +%H)
-          if [ "$hour" -ge 4 ] && [ "$hour" -le 10 ]; then nap=52; else nap=8; fi   # night: hourly; day: ~15 min
-          echo "Napping $nap minutes before booking the next wake-up."
-          sleep $((nap * 60))
-          others=$(gh api "repos/${{ github.repository }}/actions/workflows/bozo-wake.yml/runs?per_page=20" \
-            --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }}) | select(.status != \"completed\")] | length")
-          if [ "$others" = "0" ]; then
-            gh api -X POST "repos/${{ github.repository }}/actions/workflows/bozo-wake.yml/dispatches" -f ref=main
-            echo "Next wake-up booked."
-          else
-            echo "Another wake-up is already on its way; not booking a second one."
-          fi

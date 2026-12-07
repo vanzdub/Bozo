@@ -137,27 +137,32 @@ def main(argv=None, researcher=None, box=None, clock=time.time, sleep=time.sleep
     app.tick(start)                       # catch up on the time since the last wake-up
     deadline = start + a.minutes * 60
     next_mail = next_save = start
-    while True:
-        now = clock()
-        if box and now >= next_mail:
+    stopped = False
+    try:
+        while True:
+            now = clock()
+            if box and now >= next_mail:
+                try:
+                    n = read_mail(app, box, key, now)
+                    if n:
+                        log("read %d mail" % n)
+                except Exception:
+                    traceback.print_exc()
+                next_mail = now + MAIL_SECONDS
             try:
-                n = read_mail(app, box, key, now)
-                if n:
-                    log("read %d mail" % n)
+                app.tick(now)
             except Exception:
                 traceback.print_exc()
-            next_mail = now + MAIL_SECONDS
-        try:
-            app.tick(now)
-        except Exception:
-            traceback.print_exc()
-        if now >= next_save + SAVE_SECONDS and now < deadline - 30:
-            save(app, a.live, key, a.push, now)
-            next_save = now
-            log("saved")
-        if now >= deadline:
-            break
-        sleep(min(TICK_SECONDS, max(1, deadline - now)))
+            if now >= next_save + SAVE_SECONDS and now < deadline - 30:
+                save(app, a.live, key, a.push, now)
+                next_save = now
+                log("saved")
+            if now >= deadline:
+                break
+            sleep(min(TICK_SECONDS, max(1, deadline - now)))
+    except KeyboardInterrupt:          # Ctrl+C on a Mac (tools/home.py): save first, then stop
+        stopped = True
+        log("stopping; saving him first")
     if box:
         try:
             box.tidy(clock() - mailbox.KEEP_DAYS * 86400)
@@ -173,6 +178,8 @@ def main(argv=None, researcher=None, box=None, clock=time.time, sleep=time.sleep
     log("asleep again. mood %s, doing %s" % (out["mood"], out["action"]))
     app.store.db.close()
     os.remove(db)
+    if stopped:
+        raise KeyboardInterrupt
     return out
 
 

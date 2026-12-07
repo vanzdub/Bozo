@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Run the one shared Bozo on your Mac, awake all the time (owner, 2026-12-07).
+
+    python3 tools/home.py
+
+He lives here in Terminal, day and night, by his own rules (he still charges and
+sleeps when his battery or the hour says so). Every few minutes he saves, and the
+save goes to the `bozo-live` branch, so the website keeps showing him to everyone
+while this Mac is on. Close Terminal or press Ctrl+C to stop him; start him again
+with the same command and he catches up on the time he missed.
+
+Keys are read from ~/Documents/Bozo keys.txt ("Name: X" then "Value: Y" lines):
+    BOZO_VAULT_KEY      unlocks his memory (required)
+    BOZO_SALT           (optional)
+    BOZO_GITHUB_TOKEN   a GitHub token that may write to this repo, so his saves
+                        reach the website (without it he runs, but the site doesn't update)
+Environment variables with the same names win over the file.
+The Firebase mailbox stays off unless FIREBASE_SERVICE_ACCOUNT is set.
+"""
+import os
+import subprocess
+import sys
+import time
+import traceback
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..")
+sys.path.insert(0, HERE)
+sys.path.insert(0, ROOT)
+
+import wake  # noqa: E402
+
+KEYS_FILE = os.path.expanduser("~/Documents/Bozo keys.txt")
+REPO = "vanzdub/Bozo"
+FOREVER_MINUTES = 60 * 24 * 365 * 100
+
+
+def read_keys(path=KEYS_FILE):
+    """Name/Value pairs from the keys file. Never printed."""
+    out, name = {}, None
+    try:
+        with open(path) as f:
+            for line in f:
+                line = line.strip()
+                if line.lower().startswith("name:"):
+                    name = line[5:].strip()
+                elif line.lower().startswith("value:") and name:
+                    out[name] = line[6:].strip()
+                    name = None
+    except OSError:
+        pass
+    return out
+
+
+def get_live(live_dir, token):
+    """A checkout of the bozo-live branch, fresh from GitHub."""
+    pull = "https://github.com/%s.git" % REPO
+    if not os.path.isdir(os.path.join(live_dir, ".git")):
+        subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", "bozo-live", pull, live_dir], check=True)
+    else:
+        g = ["git", "-C", live_dir]
+        subprocess.run(g + ["remote", "set-url", "origin", pull], check=True)
+        subprocess.run(g + ["fetch", "-q", "--depth", "1", "origin", "bozo-live"], check=True)
+        subprocess.run(g + ["reset", "-q", "--hard", "FETCH_HEAD"], check=True)
+    if token:
+        push = "https://x-access-token:%s@github.com/%s.git" % (token, REPO)
+        subprocess.run(["git", "-C", live_dir, "remote", "set-url", "--push", "origin", push], check=True)
+    for k, v in (("user.name", "Bozo"), ("user.email", "bozo@users.noreply.github.com")):
+        subprocess.run(["git", "-C", live_dir, "config", k, v], check=True)
+
+
+def main():
+    keys = read_keys()
+    for name in ("BOZO_VAULT_KEY", "BOZO_SALT", "BOZO_GITHUB_TOKEN"):
+        if not os.environ.get(name) and keys.get(name):
+            os.environ[name] = keys[name]
+    if not os.environ.get("BOZO_VAULT_KEY"):
+        sys.exit("I can't find BOZO_VAULT_KEY in %s" % KEYS_FILE)
+    token = os.environ.get("BOZO_GITHUB_TOKEN", "").strip()
+    if not token:
+        print("No BOZO_GITHUB_TOKEN: Bozo runs, but the website won't update.", flush=True)
+    live_dir = os.path.join(ROOT, "live")
+    while True:
+        try:
+            get_live(live_dir, token)
+            args = ["--live", live_dir, "--minutes", str(FOREVER_MINUTES)]
+            wake.main(args + (["--push"] if token else []))
+        except KeyboardInterrupt:
+            print("\nBozo is saved. Start him again with: python3 tools/home.py", flush=True)
+            return
+        except Exception:
+            traceback.print_exc()
+            print("Something went wrong; restarting him in a minute.", flush=True)
+            try:
+                time.sleep(60)
+            except KeyboardInterrupt:
+                return
+
+
+if __name__ == "__main__":
+    main()
