@@ -555,3 +555,7 @@ EXPLORE_PULL = 0.25
 SIGNAL_FIRST_DAY = 14
 SIGNAL_GAP_DAYS = 18       # at least this long between clues (14 with the radio tower or antenna)
 SIGNAL_CHANCE = 0.25       # chance per clear night at his sky spot once a clue is due
+
+# His own inventions (robot/inventions.py, 2026-12-07): ideas from what he knows, built at the workshop.
+INV_LEVEL_GAP_DAYS = 18    # at least this long between steps up to a bigger kind of thing
+INV_PRACTICE = 3           # things he must make of the kind he makes now before trying the next kind

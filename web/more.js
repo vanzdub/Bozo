@@ -193,6 +193,7 @@
     }
     const bl = $("ws-built"); bl.replaceChildren();
     (ws.built || []).forEach((x) => bl.appendChild(el("li", null, x.name + ": " + x.does)));
+    showInventions(ws.own);
     // places
     const pl = $("places"); pl.replaceChildren();
     ((w.places || {}).places || []).forEach((p) => {
@@ -254,6 +255,121 @@
     const bu = w.buried || {};
     $("buried").textContent = (bu.under && bu.under.length ? "still under the sand: " + bu.under.join(", ") + "." : "nothing lost right now.") +
       (bu.mystery ? " a storm uncovered something old out there, too." : "");
+  }
+
+  // ------------------------------------------------------------ his own inventions (robot/inventions.py)
+  const OUTCOME = { works: "it works", wobbly: "sort of works", flop: "didn't work" };
+  function showInventions(v) {
+    const sec = $("inv-sec");
+    if (!sec) return;
+    if (!v) { sec.hidden = true; return; }
+    sec.hidden = false;
+    const lad = $("inv-ladder"); lad.replaceChildren();
+    (v.kinds || []).forEach((k, i) => {
+      const c = el("span", "inv-step" + (i < v.level ? " done" : i === v.level ? " now" : ""), i <= v.level ? k : "?");
+      if (i > v.level) c.title = "not yet";
+      lad.appendChild(c);
+    });
+    $("inv-hint").textContent = "Now he makes " + v.kind + ". " + v.hint;
+    const now = $("inv-now"); now.replaceChildren();
+    if (v.current) {
+      const box = el("div", "inv-current");
+      const c = document.createElement("canvas"); c.width = 360; c.height = 220; c.className = "blueprint big";
+      blueprint(c, v.current, v.current.progress);
+      const txt = el("div");
+      txt.append(el("p", "inv-label", "on the bench now"), el("h3", "inv-name", v.current.name),
+        el("p", "muted", v.current.how_far), whyList(v.current.from));
+      box.append(c, txt); now.appendChild(box);
+    } else now.appendChild(el("p", "muted", v.made && v.made.length ? "no idea on the bench right now. he's thinking." :
+      "no inventions yet. once he knows a few things for sure, he'll have his first idea."));
+    const g = $("inv-made"); g.replaceChildren();
+    (v.made || []).forEach((m, i) => {
+      const card = el("div", "inv-card " + m.outcome);
+      if (i >= 6) card.hidden = !g.dataset.all;
+      const c = document.createElement("canvas"); c.width = 240; c.height = 150; c.className = "blueprint";
+      blueprint(c, m, 1);
+      card.append(c, el("b", "inv-name", m.name),
+        el("span", "inv-out " + m.outcome, OUTCOME[m.outcome] || m.outcome),
+        el("span", "muted", m.days + " day" + (m.days > 1 ? "s" : "") + " of work · " + ago(m.at)), whyList(m.from));
+      g.appendChild(card);
+    });
+    if (!g.children.length) g.appendChild(el("p", "muted", "nothing yet."));
+    if ((v.made || []).length > 6 && !g.dataset.all) {
+      const more = el("button", "inv-more", "show older ones");
+      more.type = "button";
+      more.addEventListener("click", () => { g.dataset.all = "1"; g.querySelectorAll(".inv-card").forEach((c) => { c.hidden = false; }); more.remove(); });
+      g.appendChild(more);
+    }
+  }
+  function whyList(from) {
+    const p = el("p", "inv-why");
+    p.textContent = "the idea: " + (from || []).map((f) => f.why).join("; ");
+    return p;
+  }
+  // A plan drawn by code, never from a picture: more parts for bigger kinds of things (level 0..6).
+  // Parts he hasn't built yet are dashed.
+  function blueprint(c, m, done) {
+    const x = c.getContext("2d"), W = c.width, H = c.height;
+    let seed = (m.seed >>> 0) || 1;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const g = x.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, "#0f2a3d"); g.addColorStop(1, "#13324a");
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.strokeStyle = "rgba(140, 200, 235, 0.10)"; x.lineWidth = 1;
+    const step = W / 18;
+    for (let gx = 0; gx < W; gx += step) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, H); x.stroke(); }
+    for (let gy = 0; gy < H; gy += step) { x.beginPath(); x.moveTo(0, gy); x.lineTo(W, gy); x.stroke(); }
+    const lv = m.level || 0, s = W / 240, cx = W / 2, base = H * 0.74;
+    const L = (pts) => { x.beginPath(); pts.forEach(([px, py], k) => (k ? x.lineTo(px * s, py * s) : x.moveTo(px * s, py * s))); x.stroke(); };
+    const R = (px, py, w, h) => x.strokeRect(px * s, py * s, w * s, h * s);
+    const C = (px, py, r) => { x.beginPath(); x.arc(px * s, py * s, r * s, 0, Math.PI * 2); x.stroke(); };
+    const gear = (gx, gy, r) => { C(gx, gy, r); C(gx, gy, r * 0.3);
+      for (let k = 0; k < 8; k++) { const q = k * Math.PI / 4 + rnd() * 0.2; L([[gx + Math.cos(q) * r, gy + Math.sin(q) * r], [gx + Math.cos(q) * (r + 4), gy + Math.sin(q) * (r + 4)]]); } };
+    const wheels = (x0, x1, y, r) => { C(x0, y, r); C(x1, y, r); C(x0, y, 2); C(x1, y, 2); };
+    const coil = (px, py, h) => { const z = []; for (let k = 0; k <= 8; k++) z.push([px + (k % 2 ? 6 : -6), py - k * h / 8]); L(z); };
+    const by = base / s, j = () => (rnd() - 0.5) * 14;
+    // every kind is a list of parts, simplest first; bigger kinds have more and busier parts
+    const P = {
+      model: [() => R(95 + j(), by - 40, 50, 30), () => C(120, by - 54, 12), () => L([[105, by - 10], [100, by], [140, by], [135, by - 10]])],
+      toy: [() => R(80, by - 44, 80, 32), () => wheels(96, 144, by - 4, 9), () => C(120, by - 58, 12), () => coil(70, by - 16, 34),
+            () => L([[160, by - 30], [174, by - 30], [174, by - 38], [182, by - 38]])],
+      gadget: [() => R(75, by - 60, 90, 54), () => C(100, by - 36, 12), () => L([[100, by - 36], [106, by - 44]]),
+               () => L([[150, by - 60], [156, by - 96], [166, by - 100]]), () => R(130, by - 28, 22, 12),
+               () => L([[75, by - 20], [52, by - 20], [52, by]]), () => C(147, by - 44, 4)],
+      machine: [() => R(60, by - 64, 120, 60), () => gear(90, by - 82, 14 + j() / 3), () => gear(122, by - 90, 10),
+                () => L([[160, by - 64], [160, by - 108], [172, by - 108], [172, by - 64]]), () => L([[60, by - 30], [36, by - 30], [36, by - 10], [22, by - 10]]),
+                () => gear(150, by - 38, 9), () => R(76, by - 50, 34, 22), () => L([[180, by - 20], [206, by - 20], [206, by - 50]]), () => C(206, by - 56, 6)],
+      big_model: [() => L([[24, by], [216, by], [206, by + 10], [34, by + 10], [24, by]]), () => R(40, by - 46, 30, 46), () => L([[38, by - 46], [55, by - 64], [72, by - 46]]),
+                  () => R(84, by - 70, 26, 70), () => R(122, by - 34, 40, 34), () => C(182, by - 36, 14), () => L([[182, by - 22], [182, by]]),
+                  () => L([[24, by - 6], [216, by - 6]]), () => gear(100, by - 92, 10), () => R(170, by - 80, 24, 14), () => L([[140, by - 34], [140, by - 60], [152, by - 64]])],
+      simulator: [() => L([[30, by], [40, by - 90], [200, by - 90], [210, by]]), () => R(70, by - 84, 100, 46),
+                  () => L([[72, by - 58], [100, by - 66], [130, by - 56], [168, by - 66]]), () => R(80, by - 32, 80, 12),
+                  () => L([[110, by - 20], [104, by], [136, by], [130, by - 20]]), () => C(96, by - 26, 4), () => C(144, by - 26, 4),
+                  () => L([[120, by - 32], [120, by - 38]]), () => gear(24, by - 80, 8), () => gear(216, by - 80, 8),
+                  () => L([[40, by - 90], [30, by - 102]]), () => L([[200, by - 90], [210, by - 102]]), () => R(176, by - 82, 18, 28)],
+    };
+    let parts;
+    if (m.kind === "program") {
+      parts = [() => R(50, 22, 140, 92), () => R(100, 114, 40, 10), () => L([[80, 130], [160, 130]])];
+      for (let k = 0; k < 7; k++) { const px = 60 + rnd() * 100, py = 32 + rnd() * 70, w = 4 + rnd() * 30;
+        parts.push(rnd() < 0.5 ? () => R(px, py, 6, 6) : () => L([[px, py], [px + w, py]])); }
+    } else parts = P[m.kind] || P.model;
+    const built = Math.round(parts.length * Math.max(0, Math.min(1, done)));
+    x.lineWidth = Math.max(1.2, W / 200); x.lineCap = "round"; x.lineJoin = "round";
+    parts.forEach((f, i) => {
+      x.setLineDash(i < built ? [] : [4, 4]);
+      x.strokeStyle = i < built ? "rgba(225, 242, 255, 0.92)" : "rgba(160, 205, 235, 0.45)";
+      f();
+    });
+    // a dimension line and the plan's corner label
+    x.setLineDash([]); x.strokeStyle = "rgba(160, 205, 235, 0.5)"; x.lineWidth = 1;
+    x.beginPath(); x.moveTo(12 * s, H - 14 * s); x.lineTo(W - 12 * s, H - 14 * s); x.stroke();
+    x.fillStyle = "rgba(200, 230, 250, 0.75)"; x.font = Math.round(9 * s) + "px ui-monospace, monospace";
+    x.fillText("PLAN " + String(m.seed % 1000).padStart(3, "0") + " · " + (m.kind || "").replace("_", " ").toUpperCase(), 10 * s, 14 * s);
+    if (m.outcome === "flop") { x.strokeStyle = "rgba(240, 130, 120, 0.85)"; x.lineWidth = 2 * s;
+      x.beginPath(); x.moveTo(W - 34 * s, 8 * s); x.lineTo(W - 12 * s, 28 * s); x.moveTo(W - 12 * s, 8 * s); x.lineTo(W - 34 * s, 28 * s); x.stroke(); }
+    if (m.outcome === "works") { x.strokeStyle = "rgba(140, 220, 150, 0.9)"; x.lineWidth = 2 * s;
+      x.beginPath(); x.moveTo(W - 34 * s, 18 * s); x.lineTo(W - 26 * s, 26 * s); x.lineTo(W - 12 * s, 8 * s); x.stroke(); }
   }
 
   // ------------------------------------------------------------ his night sky

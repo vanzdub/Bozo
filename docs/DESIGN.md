@@ -1212,3 +1212,33 @@ approved his Firebase project's free Spark plan as the visitor mailbox.
   shape checks and signed admin, Firestore client with a fake transport, a full wake-up, and a
   simulated week of half-hourly wake-ups with nobody visiting: he keeps living, needs stay in
   range, and he researches on his own several times a day).
+
+## 40. His own inventions, growing with what he knows (2026-12-07, owner: "create basic projects to start, as he continues to create different things and explore wikipedia, his knowledge slowly develops into bigger better creations")
+
+`robot/inventions.py`, shown in a new "His inventions" card on the "His world" tab (`web/more.js`). Plain rules,
+no key, never fuel, memories, verdicts or progress toward home.
+
+* **Ideas from what he really knows.** Each invention is about one to three things taken from his checked
+  lessons (confirmed or partly, still remembered, not superseded) and pages he read himself on Wikipedia.
+  It keeps where each came from ("Maya taught me about trains", "I read about Windmill on Wikipedia").
+  Opinions, unchecked hearsay, contradicted lessons and anything that looks like a real person (born/died,
+  job words, life years) are never used. Names come from fixed patterns per kind; topic text is filtered
+  again, length-capped and shown with textContent.
+* **Seven kinds, slowly:** little scrap models, toys that move, gadgets (two ideas), machines, little programs
+  on the workshop's old terminal, big working models (three ideas), simulators. He steps up one kind only
+  when all hold: he made `INV_PRACTICE` (3) things of the kind he makes now, he knows enough different checked
+  things and has read enough pages (`NEEDS`), his reading level is high enough, and `INV_LEVEL_GAP_DAYS` (18)
+  passed since the last step. Checked at night (`life.nightly`). No skipping, nobody can speed it up.
+* **Shares the bench.** Same `workshop` action, same 40 minutes a day; fixed projects and his own ideas take
+  turns (after a fixed project, one of his own). Scrap cost 0-8 by kind; work 80 minutes (a model, about two
+  days) to 1100 minutes (a simulator, about four weeks).
+* **Not every one works.** Chance it works grows with practice at that kind and drops a little for bigger
+  kinds; flops count as practice. A working one eases curiosity and loneliness a little.
+* **Page:** the kinds as chips (later ones are "?" until he reaches them, no numbers or bars), a line in words
+  on what he still needs, the one on the bench with a blueprint drawn by code (more parts for bigger kinds,
+  unbuilt parts dashed), and the newest things he made with "it works / sort of works / didn't work".
+* State lives in `s["inv"]` (last 40 kept), so the shared Bozo keeps it in his vault like everything else.
+
+Simulation (365 days, 10 visitors a day, `sim.py` "Slow growth" table): first own invention around
+week three, toys at about two months, machines at six months, simulators at about a year, 20 made in the
+year. With fewer teachers he stays on the smaller kinds for much longer.
