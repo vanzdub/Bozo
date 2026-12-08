@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import beliefs, belongings, body, cafe, character, computer, config, diary, drawing, dreams, fixit, fuel, garden, greenhouse, habits, letter, life, mars, moods, neighbour, notes, pet, planner, promises, questions, quirks, salvage, sketches, voice, wants, weather, whatson
+from . import beliefs, belongings, body, cafe, character, computer, config, diary, drawing, dreams, fixit, fuel, garden, greenhouse, habits, letter, life, mars, mirror, moods, neighbour, notes, pet, planner, promises, questions, quirks, salvage, sketches, voice, wants, weather, whatson
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -111,6 +111,7 @@ class Robot:
             self.s["parts_wear"] = body.fresh_parts(self.s.get("wear", 15.0))
         if "life_since" not in self.s:   # the 2026-12-06 features start today for a Bozo who was already running
             self.s["life_since"] = now if self.s.get("born_at", now) < now - 3600 else self.s.get("born_at", now)
+        mirror.started(self.s, now)      # knowing himself starts today too, for a Bozo who was already running
         garden.ensure(self, now)
         if old or not self.s.get("pet"):
             self.s.pop("pet", None)

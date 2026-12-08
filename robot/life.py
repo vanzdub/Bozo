@@ -9,8 +9,8 @@ places.py, signals.py.
 All plain rules with daily caps and slow calendars; none earns fuel, adds lesson memories,
 changes verdicts or shows progress toward home.
 """
-from . import (badday, beetle, birthdays, buried, collection, config, fears, inventions, mail, market, nicknames, places, reading,
-               signals, stars, upgrades, workshop)
+from . import (badday, beetle, birthdays, buried, collection, config, fears, inventions, mail, market, mirror, nicknames, places,
+               reading, signals, stars, upgrades, workshop)
 
 THOUGHTS = {
     "explore": ["off to explore! I packed nothing, because I have no bag.", "a long trip today. I like long trips.",
@@ -25,6 +25,8 @@ def step(robot, t, minutes, night, daylight, storm):
     fears.step(robot, t, minutes, storm, night)
     beetle.step(robot, t, minutes, night)
     workshop.step(robot, t, minutes)
+    from .engine import hour
+    mirror.observe(robot, t, minutes, hour(t))       # his mood record, for knowing himself (robot/mirror.py)
     if s["minutes"] % 30 == 0 or minutes >= 10:     # the slow calendars don't need every minute
         badday.step(robot, t)
         birthdays.step(robot, t)
@@ -91,6 +93,7 @@ def finish(robot, a, t):
 def nightly(robot, t):
     reading.nightly(robot, t)
     inventions.nightly(robot, t)
+    mirror.nightly(robot, t)
 
 
 def thought(robot, line, t):
@@ -100,6 +103,8 @@ def thought(robot, line, t):
         line = robot.rng.choice(fears.THOUGHTS[s["scared"]]).format(c=fears.comfort(s))
     elif badday.active(s, t) and robot.rng.random() < 0.4:
         line = badday.thought(robot)
+    elif s["action"] in ("ponder", "watch_sky") and robot.rng.random() < 0.15:
+        line = mirror.thought(robot) or line          # a thought about himself
     return reading.speak(line, s, robot.rng)
 
 
@@ -155,7 +160,7 @@ def more(robot, t, who=""):
                 "reading": reading.public(s), "badday": badday.public(s, t), "upgrades": upgrades.public(s, t, who),
                 "nicknames": nicknames.public(s), "your_nickname": nicknames.visitor(robot, who)[0] if who and
                 any(x == who[:16] for x in s.get("nick_told") or []) else "",
-                "asked": asking.public(robot)},
+                "asked": asking.public(robot), "mirror": mirror.public(s, t)},
         "world": {"workshop": workshop.public(s, t), "nimbus": nimbus_talk.public(s), "buried": buried.public(s),
                   "sky": stars.public(s), "mail": mail.public(s, t), "beetle": beetle.public(s), "market": market.public(s, t),
                   "places": places.public(s), "signals": signals.public(s)},
