@@ -46,6 +46,25 @@ class Web(unittest.TestCase):
         self.assertIn(b, [x[0] for x in nb])
         self.assertIn("mammal", [x[2] for x in nb if x[0] == b][0])
 
+    def test_not_a_mammal_is_not_about_mammals(self):
+        st, r, _ = make()
+        a = mem(st, "dog", "a dog is a mammal that barks", T0)
+        b = mem(st, "turtle", "a turtle is a reptile, not a mammal", T0 + 10)
+        brain.link_new(r, T0 + 30)
+        self.assertNotIn("mammal", " ".join(x[2] for x in brain.neighbours(r.s, a) if x[0] == b))
+
+    def test_old_links_from_a_denied_word_are_dropped_once(self):
+        st, r, _ = make()
+        a = mem(st, "dog", "a dog is a mammal that barks", T0)
+        b = mem(st, "turtle", "a turtle is a reptile, not a mammal", T0 + 10)
+        c = mem(st, "cat", "a cat is a mammal", T0 + 20)
+        brain.strengthen(r.s, a, b, T0, "they both have \u201cmammal\u201d in them", 0.3)
+        brain.strengthen(r.s, a, c, T0, "they both have \u201cmammal\u201d in them", 0.3)
+        r.s["brain"]["v"] = 1
+        brain.recheck(r)
+        self.assertNotIn(brain._key(a, b), r.s["brain"]["links"])
+        self.assertIn(brain._key(a, c), r.s["brain"]["links"])
+
     def test_unused_links_fade_away_slowly(self):
         st, r, _ = make()
         brain.strengthen(r.s, 1, 2, T0, "x", config.BRAIN_LINK_START)
