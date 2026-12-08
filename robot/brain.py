@@ -26,6 +26,8 @@ rules, no model. It never changes fuel, verdicts or hidden progress. The only
 memory change is the normal recall boost pondering always gave, now aimed along a
 link instead of at a random memory.
 """
+import re
+
 from . import config, drawing
 from .textutil import content_words
 
@@ -71,7 +73,7 @@ def st(s):
     b = s.get("brain")
     if not b:
         b = s["brain"] = {"since": 0, "mind": [], "links": {}, "chain": [], "learn": {}, "insights": [],
-                          "last_insight": 0, "start": None, "linked_at": 0, "ponder": None, "last_chain_event": 0}
+                          "last_insight": 0, "start": None, "linked_at": 0, "ponder": None, "last_chain_event": 0, "v": 2}
     return b
 
 
@@ -149,6 +151,8 @@ def step(robot, t, minutes):
     if s["minutes"] % 30 and minutes < 10:
         return
     _fade_mind(b, t)
+    if b.get("v", 1) < 2:
+        recheck(robot)
     for k, (what, how) in WORRIES.items():
         v = how(s)
         if v:
@@ -170,9 +174,13 @@ def visitor(robot, t):
 
 
 # ------------------------------------------------------------------ the web of memories
+_NOT = re.compile(r"\b(?:not|no|never|isn't|aren't|wasn't|nor)\s+(?:a\s+|an\s+|the\s+)?([a-z]+)", re.I)
+
+
 def _features(m):
     text = "%s %s" % (m.get("topic") or "", (m.get("text") or "")[:200])
-    words = set(w for w in content_words(text) if len(w) > 2)
+    denied = set(content_words(" ".join(_NOT.findall(text))))    # "a turtle is not a mammal": not about mammals
+    words = set(w for w in content_words(_NOT.sub(" ", text)) if len(w) > 2) - denied
     groups = set()
     for w in words:
         g = drawing.SHAPES.get(w)
@@ -230,6 +238,20 @@ def link_new(robot, t):
         b["linked_at"], b["linked_id"] = m["racked_at"], m["id"]
     _trim(b)
     return made
+
+
+def recheck(robot):
+    """Once: drop word links the first version made from words that were denied ("not a mammal")."""
+    b = st(robot.s)
+    b["v"] = 2
+    for k in list(b["links"]):
+        why = b["links"][k][2]
+        if "\u201c" not in why:
+            continue
+        word = why.split("\u201c")[1].split("\u201d")[0]
+        ms = [robot.store.memory(e) for e in _ends(k)]
+        if any(not m or word not in _features(m)[0] for m in ms):
+            del b["links"][k]
 
 
 def strengthen(s, a, b_, t, why="", amount=None):
