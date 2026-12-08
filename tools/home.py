@@ -18,6 +18,7 @@ Environment variables with the same names win over the file.
 The Firebase mailbox stays off unless FIREBASE_SERVICE_ACCOUNT is set.
 """
 import os
+import re
 import subprocess
 import sys
 import time
@@ -52,6 +53,14 @@ def read_keys(path=KEYS_FILE):
     return out
 
 
+def clean_token(t):
+    """Pasting into Terminal can wrap the token in invisible bracketed-paste codes (ESC[200~ ... ESC[201~),
+    which break the push URL. A GitHub token is only letters, digits and underscores, so keep just those."""
+    t = re.sub(r"\x1b\[[0-9;]*~", "", t or "")
+    t = re.sub(r"\[20[01]~", "", t)
+    return re.sub(r"[^A-Za-z0-9_]", "", t)
+
+
 def get_live(live_dir, token):
     """A checkout of the bozo-live branch, fresh from GitHub."""
     pull = "https://github.com/%s.git" % REPO
@@ -76,12 +85,12 @@ def main():
             os.environ[name] = keys[name]
     if not os.environ.get("BOZO_VAULT_KEY"):
         sys.exit("I can't find BOZO_VAULT_KEY in %s" % KEYS_FILE)
-    token = os.environ.get("BOZO_GITHUB_TOKEN", "").strip()
+    token = clean_token(os.environ.get("BOZO_GITHUB_TOKEN", ""))
     if not token and sys.stdin.isatty():
         import getpass
         print("To update the website, paste your GitHub token and press Enter (it stays hidden;"
               " press Enter alone to skip):", flush=True)
-        token = getpass.getpass("Token: ").strip()
+        token = clean_token(getpass.getpass("Token: "))
         if token:
             with open(KEYS_FILE, "a") as f:
                 f.write("\nName: BOZO_GITHUB_TOKEN\nValue: %s\n" % token)
