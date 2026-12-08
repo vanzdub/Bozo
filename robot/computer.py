@@ -57,6 +57,11 @@ def options(robot, now):
     pr = promises.next_topic(s)
     if pr:      # a promise to a visitor comes first, even if he read about it lately
         return [(9.0, pr["topic"], "he promised a visitor he'd look up %s" % pr["topic"], pr["id"])]
+    from . import notes
+    n = notes.next_note(robot, now)
+    if n:       # a note a visitor stuck on his screen (robot/notes.py): one per sitting
+        return [(8.0, n["topic"], "%s left a note on his computer about %s" % (n["name"] or "a visitor", n["topic"]),
+                 0, n["id"])]
     q = s.get("question") or {}
     if q.get("topic"):
         out.append((3.0, q["topic"], "he wants to find out about %s himself" % q["topic"]))
@@ -84,7 +89,7 @@ def start_session(robot, now):
     s["browse_seq"] = s.get("browse_seq", 0) + 1
     s["browse"] = {"session": s["browse_seq"], "query": clean_text(topic, 60), "why": why[:120], "trail": [],
                    "next_at": now + 60, "pages": 0, "done": False, "note": "", "at": now,
-                   "promise": pick[3] if len(pick) > 3 else 0}
+                   "promise": pick[3] if len(pick) > 3 else 0, "note_id": pick[4] if len(pick) > 4 else 0}
     if topic in (s.get("browse_next") or []):
         s["browse_next"].remove(topic)
     return why
@@ -178,6 +183,9 @@ class Computer:
                 if b.get("promise"):
                     from . import promises
                     promises.keep(r, b["promise"], {}, now)
+                if b.get("note_id"):
+                    from . import notes
+                    s["thought"] = notes.read(r, b["note_id"], None, None, now) or s["thought"]
             else:     # a dead link: forget it and try another one next time
                 b["trail"][-1]["links"] = [l for l in b["trail"][-1].get("links") or [] if l != title]
                 b["next_at"] = now + 60
@@ -199,6 +207,7 @@ class Computer:
         reminded = self._remind(t, now)
         self.store.update_reading(rid, drawing=spec, reminded=reminded["id"] if reminded else None)
         self.store.counter_add("browse_pages", day_key(now), 1)
+        self.store.put("readings_total", int(self.store.get("readings_total", 0) or 0) + 1)
         b["trail"].append({"id": rid, "title": t, "url": page.get("url") or "", "description": desc,
                            "text": first, "links": links})
         b["pages"] += 1
@@ -216,6 +225,9 @@ class Computer:
                 from . import promises
                 if promises.keep(r, b["promise"], page, now):
                     s["thought"] = ("found it! I'll tell them about %s next time they visit." % t)[:160]
+            if b.get("note_id"):
+                from . import notes
+                s["thought"] = notes.read(r, b["note_id"], page, rid, now) or s["thought"]
         if reminded:
             self.store.event(now, "browse", "reading about %s reminded him of what %s taught him" % (
                 t, reminded.get("teacher_name") or "a visitor"))
@@ -248,8 +260,25 @@ class Computer:
                      "text": cur["text"], "links": cur["links"][:6]} if cur else None,
             "searching": on and not trail and not b.get("done"),
             "pages_today": self.pages_today(now), "saved": (s.get("browse_next") or [])[-5:],
-            "badge": BADGE,
+            "badge": BADGE, "notes": notes_public(s, now),
+            "read_total": int(self.store.get("readings_total", 0) or 0) or self.store.count_readings(),
         }
+
+
+def notes_public(s, now):
+    from . import notes
+    return notes.public(s, now)
+
+
+def history(store, before=None, limit=20):
+    """His whole reading history, newest first, a page at a time (the site's "What he's read")."""
+    where, args = "1=1", []
+    if before:
+        where, args = "id < ?", [int(before)]
+    return [{"id": r["id"], "session": r.get("session"), "title": r["title"], "url": r.get("url") or "",
+             "description": r.get("description") or "", "came_from": r.get("came_from") or "",
+             "why": r.get("why") or "", "at": r["ts"], "reminded": bool(r.get("reminded"))}
+            for r in store.readings(where, args, limit=min(int(limit), 50))]
 
 
 def public_reading(r):

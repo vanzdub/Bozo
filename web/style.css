@@ -947,3 +947,18 @@ body::before, body::after { transition: opacity 6s ease; }
 @media (max-width: 520px) { .blueprint.big { max-width: none; flex-basis: 100%; } }
 .inv-more { grid-column: 1 / -1; justify-self: center; font: inherit; font-size: 0.85rem; color: var(--ink); background: transparent;
   border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; cursor: pointer; }
+
+/* notes visitors stick on his screen, and his reading history (robot/notes.py, DESIGN s41) */
+.pc-notes { margin-top: 10px; }
+.pc-notes-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.82rem; }
+.pc-notes-list li { padding: 4px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--sunk, var(--card)); }
+.pc-notes-list li.waiting { border-color: rgba(242, 201, 76, 0.55); background: rgba(242, 201, 76, 0.10); }
+.pc-notes-list li.done { color: var(--muted); }
+.pc-notes-list li.empty { color: var(--muted); font-style: italic; border-style: dashed; }
+.pc-note-form { display: flex; gap: 6px; flex-wrap: wrap; }
+.pc-note-form input { flex: 1 1 200px; min-width: 0; }
+.pc-history { margin-top: 10px; font-size: 0.88rem; }
+.pc-history summary { cursor: pointer; color: var(--muted); }
+.pc-hist { list-style: none; margin: 6px 0 0; padding: 0; max-height: 320px; overflow-y: auto; }
+.pc-hist li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.pc-hist a { color: inherit; font-weight: 600; }

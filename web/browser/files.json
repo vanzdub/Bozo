@@ -45,6 +45,7 @@
   "neighbour.py",
   "nicknames.py",
   "nimbus_talk.py",
+  "notes.py",
   "novelty.py",
   "pet.py",
   "places.py",

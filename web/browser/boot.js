@@ -297,7 +297,7 @@ html.bozo-locked body { visibility: hidden; }
     const MAIL_KEY = "bozo_mail", VKEY = "bozo_vault_key";
     const realFetch = window.fetch.bind(window);
     const cache = new Map();
-    const PAGED = { wall: 1, racks: 1, diary: 1, letters: 1 };
+    const PAGED = { wall: 1, racks: 1, diary: 1, letters: 1, readings: 1 };
 
     function rnd(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a).map((b) => b.toString(16).padStart(2, "0")).join(""); }
     function visitor() { let v = store.get("bozo_visitor"); if (!v) { v = rnd(12); store.set("bozo_visitor", v); } return v; }
@@ -419,6 +419,7 @@ html.bozo-locked body { visibility: hidden; }
       "/api/chat": { parts: ["*bzzt* your message is on its way to Mars...", "I'll answer when I wake up. come back in a little while!"] },
       "/api/leave": { ok: true, message: "sent! he'll find it next time he wakes up." },
       "/api/upgrade": { ok: true, message: "your vote is on its way to him." },
+      "/api/note": { ok: true, sent: true, message: "your note is on its way to Mars. it shows up on his screen in a few minutes." },
     };
     const CLOSED = { ok: false, reply: "*static* ...my mailbox isn't open yet. come back soon!", message: "his mailbox isn't open yet.",
       parts: ["*static* ...my mailbox isn't open yet.", "come back soon!"] };

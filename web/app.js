@@ -343,7 +343,61 @@ function showComputer(c) {
     else li.textContent = x.title;
     ol.appendChild(li);
   });
+  showNotes(c.notes);
+  $("pc-total").textContent = c.read_total ? "(" + c.read_total + " page" + (c.read_total > 1 ? "s" : "") + ")" : "";
 }
+
+// notes visitors stuck on his screen (robot/notes.py)
+function showNotes(n) {
+  if (!n) return;
+  const ul = $("pc-notes"); ul.textContent = "";
+  (n.waiting || []).forEach((x) => ul.appendChild(el("li", "waiting", "“" + x.topic + "” from " + x.from + " · " + ago(x.at))));
+  (n.read || []).slice(0, 4).forEach((x) => ul.appendChild(el("li", "done",
+    (x.status === "read" ? "read “" + (x.title || x.topic) + "”" : "couldn't find “" + x.topic + "”") + " from " + x.from
+    + (x.read_at ? " · " + ago(x.read_at) : ""))));
+  if (!ul.children.length) ul.appendChild(el("li", "empty", "no notes yet. leave him the first one!"));
+}
+$("note-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = $("note-text").value.trim();
+  if (!text) return;
+  const btn = e.target.querySelector("button");
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/note", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text.slice(0, 200), name: $("name").value.slice(0, 24) }) });
+    const res = await r.json();
+    $("note-msg").textContent = res.message || "...";
+    if (res.ok) $("note-text").value = "";
+    if (res.notes) showNotes(res.notes);
+  } catch (err) {
+    $("note-msg").textContent = "the note blew away in the wind. try again?";
+  } finally { btn.disabled = false; }
+});
+
+// his reading history, newest first
+let histOldest = null;
+async function loadHistory(more) {
+  const q = more && histOldest ? "?before=" + histOldest : "";
+  let rows = [];
+  try { rows = await (await fetch("/api/readings" + q)).json(); } catch (e) { rows = []; }
+  if (!Array.isArray(rows)) rows = [];
+  const ul = $("pc-hist");
+  if (!more) ul.textContent = "";
+  rows.forEach((r) => {
+    const li = el("li");
+    const href = wikiUrl(r.url);
+    if (href) { const a = el("a", null, r.title); a.href = href; a.rel = "noopener noreferrer"; a.target = "_blank"; li.appendChild(a); }
+    else li.appendChild(el("b", null, r.title));
+    li.appendChild(el("span", "muted", " · " + ago(r.at) + " · " + (r.why || "")));
+    ul.appendChild(li);
+  });
+  if (!more && !rows.length) ul.appendChild(el("li", "muted", "nothing yet."));
+  if (rows.length) histOldest = rows[rows.length - 1].id;
+  $("pc-hist-more").hidden = rows.length < 20;
+}
+$("pc-history").addEventListener("toggle", () => { if ($("pc-history").open) loadHistory(false); });
+$("pc-hist-more").addEventListener("click", () => loadHistory(true));
 
 
 // ---------------------------------------------------------------- wall
@@ -667,6 +721,9 @@ window.addEventListener("bozo-mail", async (ev) => {
       await playReply(res, res.learned ? "noted as a lesson: " + (res.badge || "checking...") : "his answer, back from Mars");
       if (res.learned) { loadWall(false); loadState(); loadTable(); }
     } finally { chatBusy = false; }
+  } else if (d.path === "/api/note") {
+    $("note-msg").textContent = "Bozo (from Mars): " + (res.message || "got your note.");
+    loadState();
   } else {
     loadSalvage(false);
   }

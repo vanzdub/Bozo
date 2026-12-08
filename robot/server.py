@@ -16,11 +16,11 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import explore
-from . import beliefs, belongings, body, cafe, character, config, dreams, engine, faces, fixit, fuel, garden, letter, life, mars, moods, neighbour, pet, planner, promises, quirks, safety, salvage, sketches, upgrades, wants, weather, whatson
+from . import beliefs, belongings, body, cafe, character, config, dreams, engine, faces, fixit, fuel, garden, letter, life, mars, moods, neighbour, notes, pet, planner, promises, quirks, safety, salvage, sketches, upgrades, wants, weather, whatson
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
 from .chat import Chat
-from .computer import Computer, public_reading
+from .computer import Computer, public_reading, history as computer_history
 from .llm import LLM
 from .research import WikiResearcher
 from .store_sqlite import Store, make_backup
@@ -459,6 +459,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/questions":
                 with app.lock:
                     return self._send(200, explore.board(app.robot, app.store, time.time()))
+            if path == "/api/readings":        # everything he read on his computer (robot/computer.py)
+                b = q.get("before") or ""
+                with app.lock:
+                    return self._send(200, computer_history(app.store, int(b) if b.isdigit() else None))
             if path == "/api/racks":
                 b, n = q.get("before"), q.get("limit") or ""
                 return self._send(200, app.racks(b if b and b.isdigit() else None,
@@ -521,6 +525,17 @@ class Handler(BaseHTTPRequestHandler):
                         faces.note(app.robot, who, now)
                         app.robot.save()
                 return self._send(200, {"ok": ok, "message": msg})
+            if path == "/api/note":         # a Wikipedia page left on his computer (robot/notes.py)
+                who = self._who()
+                now = time.time()
+                with app.lock:
+                    ok, key = notes.leave(app.robot, who, body.get("name") if isinstance(body.get("name"), str) else "",
+                                          body.get("text") if isinstance(body.get("text"), str) else "", now)
+                    if ok:
+                        faces.note(app.robot, who, now)
+                    app.robot.save()
+                    return self._send(200, {"ok": ok, "message": notes.MESSAGES.get(key, "..."),
+                                            "notes": notes.public(app.robot.s, now)})
             if path == "/api/upgrade":      # one vote per visitor per round, from the fixed list (robot/upgrades.py)
                 who = self._who()
                 if app.store.is_banned(who):

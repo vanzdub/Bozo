@@ -15,8 +15,14 @@ Keys are read from ~/Documents/Bozo keys.txt ("Name: X" then "Value: Y" lines):
     BOZO_GITHUB_TOKEN   a GitHub token that may write to this repo, so his saves
                         reach the website (without it he runs, but the site doesn't update)
 Environment variables with the same names win over the file.
-The Firebase mailbox stays off unless FIREBASE_SERVICE_ACCOUNT is set.
+
+His mailbox (visitors' notes on his computer, lessons, chat; robot/mailbox.py) opens when
+the Firebase service-account key file is found: the JSON file Firebase downloads
+("bozo-780db-firebase-adminsdk-....json") in ~/Documents or ~/Downloads, or a path given as
+FIREBASE_KEY_FILE in the keys file. Without it he runs, but visitors' notes don't reach him.
 """
+import glob
+import json
 import os
 import re
 import subprocess
@@ -51,6 +57,26 @@ def read_keys(path=KEYS_FILE):
     except OSError:
         pass
     return out
+
+
+def find_firebase_key(keys, home=None):
+    """The service-account JSON (text) for his mailbox, or "" if there isn't one. Never printed."""
+    home = home or os.path.expanduser("~")
+    paths = [keys.get("FIREBASE_KEY_FILE", "")]
+    for folder in ("Documents", "Downloads"):
+        paths += sorted(glob.glob(os.path.join(home, folder, "*firebase-adminsdk*.json")), reverse=True)
+    for p in paths:
+        if not p:
+            continue
+        try:
+            with open(os.path.expanduser(p)) as f:
+                text = f.read()
+            d = json.loads(text)
+        except (OSError, ValueError):
+            continue
+        if isinstance(d, dict) and d.get("type") == "service_account" and d.get("private_key") and d.get("client_email"):
+            return text
+    return ""
 
 
 def clean_token(t):
@@ -97,6 +123,16 @@ def main():
             print("Saved it in %s. You won't be asked again." % KEYS_FILE, flush=True)
     if not token:
         print("No BOZO_GITHUB_TOKEN: Bozo runs, but the website won't update.", flush=True)
+    if not os.environ.get("FIREBASE_SERVICE_ACCOUNT"):
+        sa = find_firebase_key(keys)
+        if sa:
+            os.environ["FIREBASE_SERVICE_ACCOUNT"] = sa
+    if os.environ.get("FIREBASE_SERVICE_ACCOUNT"):
+        os.environ.setdefault("FIREBASE_PROJECT", "bozo-780db")
+        print("Mailbox open: visitors' notes and lessons from the website reach him.", flush=True)
+    else:
+        print("Mailbox closed: no Firebase key file found in Documents or Downloads, so visitors'"
+              " notes from the website can't reach him (see docs/DESIGN.md s41).", flush=True)
     live_dir = os.path.join(ROOT, "live")
     while True:
         try:
