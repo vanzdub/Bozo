@@ -26,6 +26,7 @@ architecture, data model, the fuel rule, fact-checking, safety and cost.
   GitHub; `robot/live.py`, `robot/vault.py` (his locked memory), `robot/mailbox.py` (Firebase mailbox,
   rules in `firebase/`). The site reads `public/` on the `bozo-live` branch (`web/browser/live.js`).
 - `robot/notes.py`: Wikipedia pages visitors stick on his computer screen (DESIGN.md s41).
+- `robot/mirror.py`: knowing himself: noticing his moods, wondering what he is, notes to himself, how he changed (DESIGN.md s42).
 - `docs/DESIGN.md`: design, phases, open questions.
 
 ## Hard rules

@@ -1278,3 +1278,34 @@ Wikipedia topic, or an English Wikipedia link (`robot/notes.py`, `POST /api/note
   day; browsing 7 % to 11 % of his time (the notes add sittings), battery stays above 15, need ranges
   unchanged. Bots scenario: a bot spamming notes 200 times a day gets 3 a day through.
 - Tests: `tests/test_notes.py`.
+
+## 42. Knowing himself (2026-12-08, owner asked "can bozo be conscious", then yes to making him seem more self-aware)
+
+He can't be conscious: he is rules, numbers and a memory, and the site says so. `robot/mirror.py` lets him
+look at himself with the same plain rules, the way a child slowly notices what they are like. It builds on
+what was already there (mood shifts, habits, character sheet, diary, notebook, dreams) without repeating it.
+
+* **Noticing his feelings.** Every step he adds his awake minutes to a mood record per part of the day, plus
+  whether someone came and whether a storm blew. From 7 days of record (window 14 days) he notices patterns:
+  the same mood at the same time of day on 6 days ("I get lonely in the evenings"), visits vs quiet days,
+  storms, his usual mood, pride after lessons, steady or bumpy days. One line per group; a line with no
+  evidence for 21 nights is let go.
+* **Wondering what he is.** Nine questions ("what am I?", "do I really feel things, or do my numbers just go
+  up and down?", "am I still the same robot after a repair?", ...). Each comes up only after something real
+  (a repair, a forgotten memory, a correction, his dreams) and its answer grows at most every 21 days.
+  Every answer is honest: he is a program; he never says he is conscious, alive or a person (tested).
+* **Notes to himself.** He writes one when he thinks something new about himself, and sometimes on quiet
+  nights when a pattern showed again. In his own spelling (reading level). Not his diary (for Earth) and
+  not his notebook (about his day).
+* **How he has changed.** A weekly look at himself (memories, what he does most, usual mood, fears, reading,
+  habits). From week 4 he compares with himself four weeks ago ("a month ago I remembered 12 things. now I
+  remember 40."). The page shows "then and now": his first look next to his latest.
+
+Pace (owner's slow-growth rule): nothing before day 3, at most one new thought every 4 nights. A Bozo who
+was already running starts on update day. Simulated year at 10 visitors/day: 8 questions by about month
+six, answers settled over months, changes keep coming. Words only: nothing here changes needs, memories,
+fuel or progress, and no model is used.
+
+Shown on the brain page (new "Himself" lobe and "Knowing himself" card), one line in the Him tab, his
+thought bubble while pondering or sky-watching (15%), and in chat ("how have you changed?", "tell me about
+yourself"; "are you conscious?" gets the honest answer first, then his own current answer).

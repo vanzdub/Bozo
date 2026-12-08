@@ -41,6 +41,7 @@
   "mailbox.py",
   "market.py",
   "mars.py",
+  "mirror.py",
   "moods.py",
   "neighbour.py",
   "nicknames.py",

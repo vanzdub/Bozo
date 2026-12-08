@@ -319,7 +319,7 @@ form select { flex: 1; min-width: 0; font: inherit; color: inherit; background: 
 .reading-list li .pill { margin-left: 4px; }
 
 /* ---------------- his brain page (2026-12-03): a glass jar with six lobes, one per part of his mind */
-.mind { --l-wonder: #4f9be0; --l-believe: #9b74de; --l-want: #e0784a; --l-feel: #e0618f; --l-remember: #4fb36a; --l-habit: #d9a43a; }
+.mind { --l-wonder: #4f9be0; --l-believe: #9b74de; --l-want: #e0784a; --l-feel: #e0618f; --l-remember: #4fb36a; --l-habit: #d9a43a; --l-self: #3fb8b0; }
 .mind main { max-width: 1100px; }
 .brain-hero { display: grid; gap: 14px; margin-top: 14px; }
 .mind-grid { align-items: start; }
@@ -346,6 +346,7 @@ form select { flex: 1; min-width: 0; font: inherit; color: inherit; background: 
 #brain .lobe-count { fill: #fff; font-size: 10.5px; paint-order: stroke; stroke: rgba(0, 0, 0, 0.45); stroke-width: 3px; pointer-events: none; }
 #brain .lobe-wonder { --lc: var(--l-wonder); } #brain .lobe-believe { --lc: var(--l-believe); } #brain .lobe-want { --lc: var(--l-want); }
 #brain .lobe-feel { --lc: var(--l-feel); } #brain .lobe-remember { --lc: var(--l-remember); } #brain .lobe-habit { --lc: var(--l-habit); }
+#brain .lobe-self { --lc: var(--l-self); }
 #brain .lobe.busy .lobe-body { fill-opacity: 1; stroke: #fff; animation: lobe-pulse 1.8s ease-in-out infinite; }
 #brain .lobe.stirred .gyrus { stroke: rgba(255, 255, 255, 0.7); }
 #brain .spark { fill: #fff6c8; filter: drop-shadow(0 0 3px #ffe27a); pointer-events: none; }
@@ -376,6 +377,18 @@ form select { flex: 1; min-width: 0; font: inherit; color: inherit; background: 
 .lobe-sec[data-lobe="wonder"] { --lc: var(--l-wonder); } .lobe-sec[data-lobe="believe"] { --lc: var(--l-believe); }
 .lobe-sec[data-lobe="want"] { --lc: var(--l-want); } .lobe-sec[data-lobe="feel"] { --lc: var(--l-feel); }
 .lobe-sec[data-lobe="remember"] { --lc: var(--l-remember); } .lobe-sec[data-lobe="habit"] { --lc: var(--l-habit); }
+.lobe-sec[data-lobe="self"] { --lc: var(--l-self); }
+@media (min-width: 800px) { .self-sec { grid-column: 1 / -1; } }
+.mind .card ul.self-wonders, .mind .card ul.self-notes { list-style: none; padding: 0; }
+.self-wonders li { padding: 8px 10px; margin: 6px 0; border-left: 3px solid var(--l-self); background: rgba(63, 184, 176, 0.06); border-radius: 0 8px 8px 0; }
+.self-q { font-weight: 700; }
+.self-a { margin: 4px 0; font-style: italic; }
+.self-notes li { padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.then-now { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.then-now-head { font-weight: 700; margin-bottom: 4px; }
+.then-now-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.then-now-row .then { color: var(--muted); }
+.then-now-row .now { color: var(--l-self); font-weight: 600; }
 .lobe-sec.flash { animation: sec-flash 1.4s ease; }
 @keyframes sec-flash { 0% { box-shadow: 0 0 0 4px var(--lc); } 100% { box-shadow: var(--shadow); } }
 .q-line { font-weight: 600; margin: 4px 0; }

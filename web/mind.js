@@ -35,10 +35,12 @@ const LOBES = [
   { k: "wonder", name: "Wondering", cx: 92, cy: 108, rx: 60, ry: 38 },
   { k: "want", name: "Wanting", cx: 268, cy: 108, rx: 60, ry: 38 },
   { k: "believe", name: "Believing", cx: 180, cy: 66, rx: 62, ry: 36 },
+  { k: "self", name: "Himself", cx: 180, cy: 206, rx: 40, ry: 21, small: true },
 ];
 const BUSY = { browse: "wonder", wander: "wonder", research: "wonder", ponder: "remember", sort_racks: "remember",
   draw: "remember", watch_sky: "feel", tinker: "want", cafe: "feel", visit: "feel", garden: "habit", repair_shop: "want",
   shelter: "feel", explore: "wonder", workshop: "want", market: "feel" };
+const selfOf = (d) => d.mirror || { noticed: [], wonders: [], notes: [], changes: [] };
 
 function squiggle(cx, y, half, amp) {
   let d = "M" + (cx - half) + " " + y;
@@ -59,6 +61,7 @@ function activity(d) {
     feel: d.mood === "content" || d.mood === "sleepy" ? 0.35 + 0.4 * (nd.loneliness || 0) / 100 : 0.85,
     remember: 0.25 + 0.75 * Math.min(1, (d.memory.kept || 0) / 40),
     habit: 0.2 + 0.8 * Math.min(1, d.habits.length / 4),
+    self: 0.2 + 0.8 * Math.min(1, (selfOf(d).noticed.length + selfOf(d).wonders.length) / 6),
   };
 }
 
@@ -71,6 +74,7 @@ function counts(d) {
     feel: d.mood,
     remember: plural(d.memory.kept, "memory", "memories"),
     habit: plural(d.habits.length, "habit"),
+    self: plural(selfOf(d).wonders.length, "question"),
   };
 }
 
@@ -79,6 +83,7 @@ function drawBrain(d) {
   const act = activity(d), cnt = counts(d);
   let busy = d.asleep ? "" : (BUSY[d.action] || "");
   if (!busy && /usually/.test(d.why || "")) busy = "habit";
+  if (!d.asleep && d.action === "ponder" && selfOf(d).notes.length && Date.now() / 1000 - selfOf(d).notes[0].at < 86400) busy = "self";
   const changed = d.belief_changes.some((c) => Date.now() / 1000 - c.at < 86400);
 
   // the glass jar on his head, its base plate, and the cable down to his battery
@@ -100,11 +105,13 @@ function drawBrain(d) {
       tabindex: 0, role: "link", "aria-label": L.name + ": " + cnt[L.k] + ". Show what's in it." }, svg);
     g.style.setProperty("--a", (0.35 + 0.6 * clamp01(act[L.k])).toFixed(2));
     sv("ellipse", { class: "lobe-body", cx: L.cx, cy: L.cy, rx: L.rx, ry: L.ry }, g);
-    sv("path", { class: "gyrus", d: squiggle(L.cx, L.cy - L.ry * 0.55, L.rx * 0.5, 4) }, g);
-    sv("path", { class: "gyrus", d: squiggle(L.cx, L.cy + L.ry * 0.58, L.rx * 0.55, 4) }, g);
-    const name = sv("text", { class: "lobe-name", x: L.cx, y: L.cy + 1, "text-anchor": "middle" }, words);
+    if (!L.small) {
+      sv("path", { class: "gyrus", d: squiggle(L.cx, L.cy - L.ry * 0.55, L.rx * 0.5, 4) }, g);
+      sv("path", { class: "gyrus", d: squiggle(L.cx, L.cy + L.ry * 0.58, L.rx * 0.55, 4) }, g);
+    }
+    const name = sv("text", { class: "lobe-name", x: L.cx, y: L.cy + (L.small ? -1 : 1), "text-anchor": "middle" }, words);
     name.textContent = L.name;
-    const c = sv("text", { class: "lobe-count", x: L.cx, y: L.cy + 16, "text-anchor": "middle" }, words);
+    const c = sv("text", { class: "lobe-count", x: L.cx, y: L.cy + (L.small ? 12 : 16), "text-anchor": "middle" }, words);
     c.textContent = cnt[L.k];
     const go = () => { const t = $(L.k); if (t) { t.scrollIntoView({ behavior: calm ? "auto" : "smooth" }); flash(t); } };
     g.addEventListener("click", go);
@@ -284,7 +291,42 @@ function render(d) {
   $("wx-line").textContent = wx ? "It's " + wx.season_text + ". Right now: " + wx.words + ". Tomorrow: " + wx.tomorrow + "." : "";
   list("habits", d.habits, (h) => { const li = el("li", null, "he " + h.line); li.appendChild(el("div", "muted", "noticed " + ago(h.since))); return li; },
     "none yet. he's still finding his routine.");
+  renderSelf(selfOf(d));
   $("honesty").textContent = d.honesty;
+}
+
+// knowing himself (robot/mirror.py)
+function renderSelf(m) {
+  list("self-wonders", m.wonders, (w) => {
+    const li = el("li");
+    li.appendChild(el("div", "self-q", w.q));
+    if (w.a) li.appendChild(el("div", "self-a", "“" + w.a + "”"));
+    li.appendChild(el("div", "muted", "wondering since " + ago(w.since) + (w.stage ? " · his answer has grown " + plural(w.stage, "time")
+      + ", last " + ago(w.changed) : "") + (w.stage + 1 >= w.stages ? " · he's settled on this for now" : "")));
+    return li;
+  }, "nothing yet. he starts wondering about himself after a few days.");
+  list("self-noticed", m.noticed, (n) => {
+    const li = el("li", "own", "“" + n.line + "”");
+    li.appendChild(el("div", "muted", "he noticed this " + ago(n.since)));
+    return li;
+  }, "nothing yet. he needs a week or two of his own mood record first.");
+  list("self-notes", m.notes, (n) => { const li = el("li", null, n.text); li.appendChild(el("div", "muted", ago(n.at))); return li; },
+    "his notes are empty so far.");
+  list("self-changes", m.changes, (c) => { const li = el("li", null, "“" + c.text + "”"); li.appendChild(el("div", "muted", ago(c.at))); return li; },
+    "he compares himself with how he was four weeks ago, so nothing yet.");
+  const box = $("self-then"); box.textContent = "";
+  box.hidden = !m.then_now;
+  if (m.then_now) {
+    const tn = m.then_now;
+    box.appendChild(el("div", "then-now-head", "Then (" + ago(tn.from) + ") and now"));
+    tn.rows.forEach((r) => {
+      const row = el("div", "then-now-row");
+      row.appendChild(el("span", "muted", r.what));
+      row.appendChild(el("span", "then", r.then));
+      row.appendChild(el("span", "now", r.now));
+      box.appendChild(row);
+    });
+  }
 }
 
 async function load() {

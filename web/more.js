@@ -133,6 +133,10 @@
     const bd = h.birthdays || {};
     $("him-bday").textContent = (bd.party ? "today is his found day! " + bd.party.years + " year" + (bd.party.years > 1 ? "s" : "") + ". " : "") +
       "found day: " + bd.found_day + " · sol " + bd.sol + (bd.next_milestone ? " · next big day: sol " + bd.next_milestone : "");
+    const mi = h.mirror || {};
+    const lastQ = (mi.wonders || [])[0];
+    row("him-self", lastQ ? "he's been wondering “" + lastQ.q + "” (more in his brain, under Himself)" :
+      (mi.noticed || []).length ? "he noticed: “" + mi.noticed[mi.noticed.length - 1].line + "”" : "");
     row("him-you", h.your_nickname ? "he calls you " + h.your_nickname : "");
     row("him-nicks", (h.nicknames || []).slice(0, 6).map((n) => n.who + ": “" + n.nick + "”").join(" · "));
     const nb = $("notebook"); nb.replaceChildren();

@@ -559,3 +559,17 @@ SIGNAL_CHANCE = 0.25       # chance per clear night at his sky spot once a clue 
 # His own inventions (robot/inventions.py, 2026-12-07): ideas from what he knows, built at the workshop.
 INV_LEVEL_GAP_DAYS = 18    # at least this long between steps up to a bigger kind of thing
 INV_PRACTICE = 3           # things he must make of the kind he makes now before trying the next kind
+
+# Knowing himself (robot/mirror.py, 2026-12-08): he notices his own moods, wonders what he is, writes notes to
+# himself and remembers how he has changed. Slow on purpose: about one new thought about himself a few nights apart.
+MIRROR_FIRST_DAY = 3       # his first question about himself, after a few days
+MIRROR_NOTICE_FROM = 7     # nights of mood records before he notices patterns in his feelings
+MIRROR_WINDOW_DAYS = 14    # evidence from this many days
+MIRROR_SLOT_DAYS = 6       # the same mood at the same time of day on this many days = something he notices
+MIRROR_FORGET_NIGHTS = 21  # something he noticed with no evidence for this long, he lets go
+MIRROR_GAP_DAYS = 4        # at least this long between new thoughts about himself (noticing, wondering, answering, changing)
+MIRROR_ANSWER_DAYS = 21    # his answer to one of his questions can change at most this often
+MIRROR_SNAP_DAYS = 7       # he takes a look at himself once a week ...
+MIRROR_CHANGE_DAYS = 28    # ... and compares with himself this long ago
+MIRROR_MAX_NOTICED = 6
+MIRROR_NOTES_KEEP = 40

@@ -19,7 +19,7 @@ import re
 import time
 from collections import defaultdict, deque
 
-from . import asking, badday, birthdays, body, config, dreams, faces, garden, mars, neighbour, nicknames, promises, safety, smalltalk, talk, weather
+from . import asking, badday, birthdays, body, config, dreams, faces, garden, mars, mirror, neighbour, nicknames, promises, safety, smalltalk, talk, weather
 from .classify import classify
 from .engine import day_key
 from .textutil import STOPWORDS, content_words, normalize, words as raw_words
@@ -45,6 +45,8 @@ TALK = [
     (r"\b(neighbou?r|nimbus)\b", "neighbour"),
     (r"\b(rust\w*|squeak\w*|repairs?|fix-it|oil)\b", "body"),
     (r"\b(are you|r u) (alive|conscious|real|sentient|a person|human)\b|\bdo you (feel|think|dream)\b", "honest"),
+    (r"\bhow have (you|u) changed\b|\babout (yourself|urself)\b|\bwhat do (you|u) wonder\b|"
+     r"\bwhat are (you|u) like\b|\bdo (you|u) know (yourself|urself|what (you|u) are)\b", "self"),
     (r"\bhow are (you|u)\b|\bhow do you feel\b|\bhow('?s| is) it going\b|\byou ok\b", "how"),
     (r"\b(?:are|r) (?:you|u) (?:still |now |already )?(\w+ing|asleep|awake|busy|there|tired|hungry|bored|happy|"
      r"sad|lonely|alright|angry|scared|cold|hot|sick|broken|ok|okay)\b", "you_state"),
@@ -225,10 +227,10 @@ TALK_STATE = (r"\b(?:are|r) (?:you|u) (?:still |now |already )?(\w+ing|asleep|aw
               r"happy|sad|lonely|alright|angry|scared|cold|hot|sick|broken|ok|okay)\b")
 
 # talk that is never a lesson unless it also holds a sentence like "a dog is a mammal"
-SOCIAL = {"you_state", "past", "his_fav", "jokes", "laugh", "thanks", "bye", "nice", "hello", "feelings", "idk", "tellme", "how", "honest"}
+SOCIAL = {"you_state", "past", "his_fav", "jokes", "laugh", "thanks", "bye", "nice", "hello", "feelings", "idk", "tellme", "how", "honest", "self"}
 
 # how he moves in the 3D view while he says it (web/world.js)
-EMOTES = {"you_state": "nod", "past": "wistful", "his_fav": "happy", "jokes": "happy", "laugh": "happy", "tellme": "excited", "idk": "shrug", "hello": "wave", "bye": "wave", "thanks": "happy", "nice": "happy", "how": "nod", "who": "nod",
+EMOTES = {"you_state": "nod", "past": "wistful", "his_fav": "happy", "jokes": "happy", "laugh": "happy", "tellme": "excited", "idk": "shrug", "hello": "wave", "bye": "wave", "thanks": "happy", "nice": "happy", "how": "nod", "who": "nod", "self": "think",
           "where": "nod", "honest": "nod", "me": "happy", "doing": "nod", "know": "think", "dream": "wistful",
           "weather": "wistful", "garden": "happy", "neighbour": "nod", "body": "shrug", "feelings": "sad"}
 # quick replies: answers to his question, then things to ask him (with the TALK kind they lead to)
@@ -582,6 +584,15 @@ class Chat:
             return self._fill("body", now, parts_line=line)
         if kind == "you_state":
             return self._state(text, now)
+        if kind == "self":          # knowing himself (robot/mirror.py)
+            return mirror.chat_line(self.r)[:MAX_REPLY]
+        if kind == "honest":        # the honest answer first, then what he has come to think himself
+            line = self._fill("honest", now)
+            for key in ("feel", "what"):
+                mine = mirror.current_answer(s, key)
+                if mine and len(line) + len(mine) + 26 <= MAX_REPLY:
+                    return line + " I wonder about that too. " + mine
+            return line
         if kind == "tellme":
             rows = self.store.memories("forgotten_at IS NULL AND hidden=0 AND kind IN ('fact','correction') "
                                        "AND verdict='confirmed'", order="RANDOM()", limit=1)

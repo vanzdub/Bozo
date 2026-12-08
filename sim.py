@@ -11,7 +11,7 @@ import argparse, collections, os, random, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import json
 from robot import beliefs, character, config, faces, fuel, notes, pet, promises, salvage, wants
-from robot import inventions, places as places_, reading, stars, upgrades, workshop
+from robot import inventions, mirror, places as places_, reading, stars, upgrades, workshop
 from robot.llm import LLM
 from robot.engine import Robot, day_key
 from robot.lessons import Teacher
@@ -174,7 +174,9 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False, ending
                 mail=(s_.get("mail") or {}).get("n", 0), beetle=bool((s_.get("beetle") or {}).get("found")),
                 fears="%d/%d" % (round((s_.get("fears") or {}).get("storms", 0)), round((s_.get("fears") or {}).get("dark", 0))),
                 bad=s_.get("bad_days", 0), inv=inventions.st(s_)["n"], invlv=inventions.st(s_)["level"],
-                know="%d/%d" % (inventions.st(s_)["know"]["topics"], inventions.st(s_)["know"]["pages"]))))
+                know="%d/%d" % (inventions.st(s_)["know"]["topics"], inventions.st(s_)["know"]["pages"]),
+                self="%d/%d/%d/%d" % (len(mirror.st(s_)["wonders"]), sum(w["stage"] for w in mirror.st(s_)["wonders"]),
+                                      len(mirror.st(s_)["noticed"]), len(mirror.st(s_)["changes"])))))
         if (d + 1) % 30 == 0 or d == days - 1:
             monthly.append((d + 1, r.active_count(), st.count_memories(), st.count_memories("forgotten_at IS NOT NULL"),
                             {k: round(v, 2) for k, v in fuel.levels(r.s["stocks"]).items()}))
@@ -246,7 +248,9 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False, ending
         last_dreams=[e["text"] for e in st.q("select text from events where type='dream' order by id desc limit 3")],
         last_diary=(st.one("select text from diary order by id desc limit 1") or {}).get("text", ""))
     mind["growth"] = growth
-    return dict(mind=mind, body=body, acts=acts, moods=moods, lo=lo, hi=hi, monthly=monthly, look=look, hits=hits, miss=miss,
+    mind["mirror"] = dict(events=[e["text"] for e in st.q("select text from events where type='self' order by id")],
+                          pub=mirror.public(s, t))
+    return dict(state=s, mind=mind, body=body, acts=acts, moods=moods, lo=lo, hi=hi, monthly=monthly, look=look, hits=hits, miss=miss,
                 fuel_by=fuel_by, lessons=st.count_memories(), rejected=st.q("select name, sum(value) v from counters where name like 'rejected_%' group by name"))
 
 
@@ -327,11 +331,18 @@ def report(days, visitors, scenario, ai=False, db=None, grant=False, ending_now=
               "Dreams: %d dreamed, %d told in the morning. Last: %s" % (al["dreams"], al["dreams_told"], " | ".join(al["last_dreams"])),
               "Last diary: " + al["last_diary"]]
     lines += ["", "Slow growth (2026-12-06 features; reading level 0-10, places = steps figured out of 20, fears = storms/dark):",
-              "  day  read words shelf stars groups built places clues upgrades mail beetle fears  bad days  invented kind  knows/pages"]
+              "  day  read words shelf stars groups built places clues upgrades mail beetle fears  bad days  invented kind  knows/pages"
+              "  himself (questions/answers grown/noticed/changes)"]
     lines += ["  %-4d %4d %5d %5d %5d %6d %5d %6d %5d %8d %4d %6s %6s %4d" % (
         d_, g_["read"], g_["words"], g_["shelf"], g_["stars"], g_["groups"], g_["built"], g_["places"], g_["clues"],
         g_["upgrades"], g_["mail"], "yes" if g_["beetle"] else "no", g_["fears"], g_["bad"]) +
-        "  %8d %-10s %s" % (g_["inv"], inventions.KINDS[g_["invlv"]][0], g_["know"]) for d_, g_ in mi["growth"]]
+        "  %8d %-10s %-11s %s" % (g_["inv"], inventions.KINDS[g_["invlv"]][0], g_["know"], g_["self"]) for d_, g_ in mi["growth"]]
+    mr = mi["mirror"]
+    lines += ["", "Knowing himself: %d new thoughts about himself (%.2f/day), %d notes to himself kept" % (
+        len(mr["events"]), len(mr["events"]) / days, len(mirror.st(out["state"])["notes"]))]
+    lines += ["  " + e for e in mr["events"][:8]] + (["  ..."] if len(mr["events"]) > 12 else []) + ["  " + e for e in mr["events"][8:][-4:]]
+    lines += ["  noticed now: " + (" | ".join(n["line"] for n in mr["pub"]["noticed"]) or "nothing")]
+    lines += ["  wonders now: " + (" | ".join("%s (%d/%d)" % (w["q"], w["stage"] + 1, w["stages"]) for w in mr["pub"]["wonders"]) or "none")]
     lines += ["Rejected: " + (", ".join("%s %d" % (r["name"][9:], r["v"]) for r in out["rejected"]) or "none")]
     return "\n".join(lines)
 
