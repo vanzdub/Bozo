@@ -16,13 +16,13 @@
   <div class="brand">
     <div>
       <h1>Bozo's brain</h1>
-      <p class="sub">What he wonders, believes, wants, feels, remembers, does out of habit and has worked out about himself. Tap a part of his brain to look inside.</p>
+      <p class="sub">What he wonders, believes, wants, feels, remembers, does out of habit and has worked out about himself, and how one thought leads to the next. Tap a part of his brain to look inside.</p>
     </div>
   </div>
   <nav class="jump" aria-label="Parts of his brain">
     <a href="index.html">Back to Bozo</a><a href="admin.html">Admin</a><a href="#wonder">Wondering</a><a href="#believe">Believing</a>
     <a href="#want">Wanting</a><a href="#feel">Feeling</a><a href="#remember">Remembering</a><a href="#habit">Habits</a>
-    <a href="#self">Himself</a>
+    <a href="#self">Himself</a><a href="#think">Thinking</a>
   </nav>
 </header>
 <main>
@@ -139,6 +139,24 @@
       <h3>How he has changed</h3>
       <ul id="self-changes"></ul>
       <div id="self-then" class="then-now" hidden></div>
+    </section>
+
+    <section class="card lobe-sec think-sec" id="think" data-lobe="think">
+      <h2>Thinking</h2>
+      <p class="muted">His brain engine: plain rules that join everything up. A few things stay on his mind and fade
+        over hours. Memories that are alike get linked, and one memory reminds him of another. Over weeks he learns
+        what actually helps him feel better. He only links things he already knows, so it never makes him know more.</p>
+      <h3>On his mind right now</h3>
+      <div id="think-mind" class="think-mind"></div>
+      <h3>His web of memories</h3>
+      <p id="think-web-line" class="muted"></p>
+      <svg id="think-web" class="think-web" viewBox="0 0 600 340" role="img" aria-label="Bozo's memories, drawn as dots, with lines between the ones he has linked."></svg>
+      <ul id="think-links" class="think-links"></ul>
+      <h3>Trains of thought</h3>
+      <ul id="think-chain"></ul>
+      <h3>What he has learned helps him</h3>
+      <ul id="think-learned" class="sheet"></ul>
+      <p id="think-learn-note" class="muted"></p>
     </section>
   </div>
 </main>

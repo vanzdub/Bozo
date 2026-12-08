@@ -319,7 +319,7 @@ form select { flex: 1; min-width: 0; font: inherit; color: inherit; background: 
 .reading-list li .pill { margin-left: 4px; }
 
 /* ---------------- his brain page (2026-12-03): a glass jar with six lobes, one per part of his mind */
-.mind { --l-wonder: #4f9be0; --l-believe: #9b74de; --l-want: #e0784a; --l-feel: #e0618f; --l-remember: #4fb36a; --l-habit: #d9a43a; --l-self: #3fb8b0; }
+.mind { --l-wonder: #4f9be0; --l-believe: #9b74de; --l-want: #e0784a; --l-feel: #e0618f; --l-remember: #4fb36a; --l-habit: #d9a43a; --l-self: #3fb8b0; --l-think: #c9c35a; }
 .mind main { max-width: 1100px; }
 .brain-hero { display: grid; gap: 14px; margin-top: 14px; }
 .mind-grid { align-items: start; }
@@ -377,7 +377,7 @@ form select { flex: 1; min-width: 0; font: inherit; color: inherit; background: 
 .lobe-sec[data-lobe="wonder"] { --lc: var(--l-wonder); } .lobe-sec[data-lobe="believe"] { --lc: var(--l-believe); }
 .lobe-sec[data-lobe="want"] { --lc: var(--l-want); } .lobe-sec[data-lobe="feel"] { --lc: var(--l-feel); }
 .lobe-sec[data-lobe="remember"] { --lc: var(--l-remember); } .lobe-sec[data-lobe="habit"] { --lc: var(--l-habit); }
-.lobe-sec[data-lobe="self"] { --lc: var(--l-self); }
+.lobe-sec[data-lobe="self"] { --lc: var(--l-self); } .lobe-sec[data-lobe="think"] { --lc: var(--l-think); }
 @media (min-width: 800px) { .self-sec { grid-column: 1 / -1; } }
 .mind .card ul.self-wonders, .mind .card ul.self-notes { list-style: none; padding: 0; }
 .self-wonders li { padding: 8px 10px; margin: 6px 0; border-left: 3px solid var(--l-self); background: rgba(63, 184, 176, 0.06); border-radius: 0 8px 8px 0; }
@@ -975,3 +975,17 @@ body::before, body::after { transition: opacity 6s ease; }
 .pc-hist { list-style: none; margin: 6px 0 0; padding: 0; max-height: 320px; overflow-y: auto; }
 .pc-hist li { padding: 4px 0; border-bottom: 1px solid var(--line); }
 .pc-hist a { color: inherit; font-weight: 600; }
+
+/* his brain engine (robot/brain.py): on his mind, the web of memories, trains of thought */
+@media (min-width: 800px) { .think-sec { grid-column: 1 / -1; } }
+.think-mind { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.think-chip { border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 0.9rem;
+  background: color-mix(in srgb, var(--l-think) calc(var(--w) * 30%), transparent); opacity: calc(0.45 + var(--w) * 0.55);
+  overflow-wrap: anywhere; }
+.think-chip .k { color: var(--muted); font-size: 0.78rem; margin-right: 6px; }
+.think-web { width: 100%; height: auto; max-height: 360px; display: block; margin: 6px 0; }
+.think-web line { stroke: var(--l-think); stroke-linecap: round; }
+.think-web circle { fill: var(--l-remember); stroke: rgba(0,0,0,0.35); }
+.think-web circle.hub { fill: var(--l-think); }
+.think-web text { fill: currentColor; font-size: 12px; paint-order: stroke; stroke: var(--bg, #0d1117); stroke-width: 3px; }
+.think-links { font-size: 0.88rem; }

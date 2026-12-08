@@ -292,6 +292,7 @@ function render(d) {
   list("habits", d.habits, (h) => { const li = el("li", null, "he " + h.line); li.appendChild(el("div", "muted", "noticed " + ago(h.since))); return li; },
     "none yet. he's still finding his routine.");
   renderSelf(selfOf(d));
+  renderThinking(d.thinking);
   $("honesty").textContent = d.honesty;
 }
 
@@ -327,6 +328,79 @@ function renderSelf(m) {
       box.appendChild(row);
     });
   }
+}
+
+// his brain engine (robot/brain.py)
+const MIND_KIND = { memory: "memory", worry: "worry", visitor: "visitor", question: "question" };
+function renderThinking(t) {
+  t = t || { mind: [], chain: [], web: { nodes: [], edges: [] }, links: 0, insights: [], learning: false };
+  const box = $("think-mind"); box.textContent = "";
+  if (!t.mind.length) box.appendChild(el("span", "muted", "nothing much. his head is quiet."));
+  t.mind.forEach((m) => {
+    const c = el("span", "think-chip");
+    c.style.setProperty("--w", Math.max(0.1, Math.min(1, m.w)).toFixed(2));
+    c.appendChild(el("span", "k", MIND_KIND[m.kind] || m.kind));
+    c.appendChild(document.createTextNode(m.what));
+    box.appendChild(c);
+  });
+  $("think-web-line").textContent = t.links ? plural(t.links, "link") + " between his memories. Thicker lines are links he has used more."
+    : "no links yet. they form as lessons go onto his racks.";
+  drawWeb(t.web);
+  list("think-links", t.web.edges.slice(0, 6), (e) => {
+    const name = (id) => (t.web.nodes.find((n) => n.id === id) || {}).topic || "?";
+    const li = el("li", null, name(e.a) + " ↔ " + name(e.b));
+    if (e.why) li.appendChild(el("span", "muted", " (" + e.why + ")"));
+    return li;
+  });
+  list("think-chain", t.chain, (c) => {
+    const li = el("li", null, "“" + c.from + "” reminded him of “" + c.to + "”");
+    li.appendChild(el("div", "muted", (c.why ? c.why + " · " : "") + ago(c.at)));
+    return li;
+  }, "none yet. when he thinks things over, he follows a link from what's on his mind.");
+  list("think-learned", t.insights, (i) => {
+    const li = el("li", "own", "“" + i.line + "”");
+    li.appendChild(el("div", "muted", "he worked this out " + ago(i.at)));
+    return li;
+  }, t.learning ? "nothing he's sure of yet. he needs lots of tries at each thing." : "he starts learning from experience after his first week.");
+  $("think-learn-note").textContent = "After each thing he does he checks if he felt less lonely, curious or muddled than his other "
+    + "choices usually leave him. When a feeling is strong he leans a little toward what helps it. He says at most one new thing every few days.";
+}
+
+// a simple, steady layout: the most-linked memories in the middle, the rest in rings around them
+function drawWeb(web) {
+  const svg = $("think-web"); svg.textContent = "";
+  const nodes = web.nodes, edges = web.edges;
+  if (!nodes.length) return;
+  const deg = {}; edges.forEach((e) => { deg[e.a] = (deg[e.a] || 0) + e.w; deg[e.b] = (deg[e.b] || 0) + e.w; });
+  const order = nodes.slice().sort((a, b) => (deg[b.id] || 0) - (deg[a.id] || 0) || a.id - b.id);
+  const pos = {}, W = 600, H = 340, cx = W / 2, cy = H / 2;
+  let rings = 0, left = order.length - 1;
+  while (left > 0) { rings++; left -= 7 * rings; }
+  const rx = (W / 2 - 70) / Math.max(1, rings), ry = (H / 2 - 30) / Math.max(1, rings);   // fill the box
+  let i = 0, ring = 0;
+  while (i < order.length) {
+    const n = ring === 0 ? 1 : 7 * ring;
+    for (let j = 0; j < n && i < order.length; j++, i++) {
+      const a = (j / n) * Math.PI * 2 + ring * 0.5;
+      pos[order[i].id] = [cx + Math.cos(a) * ring * rx, cy + Math.sin(a) * ring * ry];
+    }
+    ring++;
+  }
+  edges.forEach((e) => {
+    const p = pos[e.a], q = pos[e.b];
+    if (!p || !q) return;
+    const ln = sv("line", { x1: p[0], y1: p[1], x2: q[0], y2: q[1], "stroke-width": (1 + e.w * 5).toFixed(1) }, svg);
+    ln.style.opacity = (0.25 + e.w * 0.7).toFixed(2);
+    const tt = sv("title", {}, ln); tt.textContent = e.why || "linked";
+  });
+  order.forEach((n, k) => {
+    const p = pos[n.id];
+    sv("circle", { cx: p[0], cy: p[1], r: k === 0 ? 9 : 6, class: k === 0 ? "hub" : "" }, svg);
+    if (k < 14) {
+      const tx = sv("text", { x: p[0], y: p[1] - 11, "text-anchor": "middle" }, svg);
+      tx.textContent = n.topic;
+    }
+  });
 }
 
 async function load() {

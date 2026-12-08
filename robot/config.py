@@ -573,3 +573,30 @@ MIRROR_SNAP_DAYS = 7       # he takes a look at himself once a week ...
 MIRROR_CHANGE_DAYS = 28    # ... and compares with himself this long ago
 MIRROR_MAX_NOTICED = 6
 MIRROR_NOTES_KEEP = 40
+
+# His brain engine (robot/brain.py, 2026-12-08): what's on his mind, a web of linked memories, learning what helps.
+# Slow on purpose: learning starts after a week, needs many tries, and he says one new thing he learned every few days.
+BRAIN_MIND_MAX = 5         # things on his mind at once
+BRAIN_MIND_HALF_HOURS = 3  # something on his mind fades to half in this long unless it comes back
+BRAIN_TOPIC_FROM_MIND = 0.5   # chance his thought bubble is about the memory on his mind
+BRAIN_LINK_SCAN = 400      # memories compared when linking a new one
+BRAIN_LINK_BATCH = 6      # memories linked per half hour (an older Bozo links what he already knew over a few days)
+BRAIN_LINKS_PER_NEW = 2    # links a new memory gets to the ones most like it
+BRAIN_LINKS_PER_MEMORY = 8
+BRAIN_LINKS_MAX = 800
+BRAIN_LINK_START = 0.3     # a new link's strength (0-1)
+BRAIN_LINK_USE = 0.05      # a link he follows (or dreams along) gets this much stronger
+BRAIN_LINK_HALF_DAYS = 60  # an unused link halves in this many days
+BRAIN_LINK_DROP = 0.05     # below this a link is gone
+BRAIN_CHAIN_KEEP = 12      # trains of thought kept for the brain page
+BRAIN_CHAIN_EVENT_HOURS = 6   # at most one "X reminded me of Y" line in his log this often
+BRAIN_LEARN_RATE = 0.04    # each try moves what he knows about an action this much of the way (slow)
+BRAIN_LEARN_MIN = 12       # tries of an action before he trusts what he learned about it
+BRAIN_LEARN_FROM_DAYS = 7  # days before learning from experience starts to steer him
+BRAIN_PRESSING = 55        # a feeling this strong makes him lean toward what helps it
+BRAIN_PULL = 0.1           # the most that lean adds to an action's score (a habit adds 0.12)
+BRAIN_EDGE_SCALE = 8.0     # points per hour better than his other choices for the full lean
+BRAIN_INSIGHT_EDGE = 4.0   # this much better (points per hour) and he notices it out loud
+BRAIN_INSIGHT_GAP_DAYS = 5
+BRAIN_INSIGHTS_MAX = 8
+BRAIN_WEB_SHOW = 30        # links drawn on the brain page

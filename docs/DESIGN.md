@@ -1320,3 +1320,34 @@ fuel or progress, and no model is used.
 Shown on the brain page (new "Himself" lobe and "Knowing himself" card), one line in the Him tab, his
 thought bubble while pondering or sky-watching (15%), and in chat ("how have you changed?", "tell me about
 yourself"; "are you conscious?" gets the honest answer first, then his own current answer).
+
+## 43. His brain engine (2026-12-08, owner asked "can we give Bozo a brain engine", then chose "a thinking core (rules)")
+`robot/brain.py` joins his separate parts up so he seems to think. Plain rules, no model, numbers in `config.py`
+under "His brain engine". Shown on the brain page as **Thinking** (`/mind#think`).
+
+**What's on his mind.** Up to 5 things he is thinking about now: a lesson that just arrived, the memory a
+thought led to, someone who came by, his open question, a worry (battery under 25, loneliness over 70, muddle
+over 65, curiosity over 80, a dust storm). Each fades to half in 3 hours unless it comes back. Half the time the
+topic of his thought bubble is the memory at the front of his mind.
+
+**A web of memories.** When a memory is on his racks it is linked to the 2 most alike (shared content words,
+or the same kind of thing from the drawing word list: "they're both animals"), or else to what he learned just
+before it the same day. An older Bozo links what he already knew 6 memories per half hour. Dreams strengthen the
+link between the two memories they mixed. Links start at 0.3, get +0.05 each time he follows one, halve after
+60 unused days and go below 0.05; at most 8 per memory and 800 in all. He only links things he already knows,
+so the web never makes him know more.
+
+**Trains of thought.** Pondering follows a link from the memory on his mind (weighted by strength, not straight
+back, not to a memory with the same topic): "dogs... that reminds me of whales." When he finishes, the memory he
+was reminded of gets the usual recall boost (as pondering always gave a random memory) and goes to the front of
+his mind. One "X reminded me of Y" line in his log at most every 6 hours. With no links he recalls a random
+memory as before.
+
+**Learning from experience.** After each choice (not sleep, charging, hiding from storms, lesson work, or when a
+visitor came during it) he compares his loneliness, curiosity and muddle per hour before and after, and moves
+his estimate 4% of the way toward it, starting from "no idea". After 12 tries per action, from his second week,
+when a feeling is over 55 he leans toward what helps it most compared with his other choices: at most +0.1 (a
+habit is +0.12), one reason per action. The reason shows as "he has learned it helps when he feels lonely". Every
+5 nights at most he says one new thing he learned ("I've noticed watching the sky for Earth helps when I'm
+lonely"), up to 8; one that stops being true he lets go. Simulation: 90 days, 4 things learned; a year, 6; the
+action mix is the same as without the lean (within a percent). None of it changes fuel, verdicts or progress.

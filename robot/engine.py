@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import beliefs, belongings, body, cafe, character, computer, config, diary, drawing, dreams, fixit, fuel, garden, greenhouse, habits, letter, life, mars, mirror, moods, neighbour, notes, pet, planner, promises, questions, quirks, salvage, sketches, voice, wants, weather, whatson
+from . import beliefs, belongings, body, brain, cafe, character, computer, config, diary, drawing, dreams, fixit, fuel, garden, greenhouse, habits, letter, life, mars, mirror, moods, neighbour, notes, pet, planner, promises, questions, quirks, salvage, sketches, voice, wants, weather, whatson
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -111,6 +111,7 @@ class Robot:
             self.s["parts_wear"] = body.fresh_parts(self.s.get("wear", 15.0))
         if "life_since" not in self.s:   # the 2026-12-06 features start today for a Bozo who was already running
             self.s["life_since"] = now if self.s.get("born_at", now) < now - 3600 else self.s.get("born_at", now)
+        brain.started(self.s, now)       # his brain engine too (robot/brain.py)
         mirror.started(self.s, now)      # knowing himself starts today too, for a Bozo who was already running
         garden.ensure(self, now)
         if old or not self.s.get("pet"):
@@ -169,6 +170,7 @@ class Robot:
         if mid in work or len(work) >= config.MAX_LINE:
             return
         work.append(mid)
+        brain.lesson_arrived(self, mid, topic, now)     # a new lesson goes to the front of his mind
         if self.s["battery"] < config.WORK_MIN_BATTERY or (self.s["action"] == "sort_racks" and self.s.get("working")):
             return        # too drained to start, or already working through the bench
         self._start_work(now)
@@ -237,6 +239,7 @@ class Robot:
             for k in scores:
                 if k not in ("recharge", "sleep"):
                     scores[k] -= 1.5
+        learned = brain.pull(self, scores, now)        # a small lean toward what he has learned helps (robot/brain.py)
         habit = None
         for a in habits.current(s, hour(now)):     # habits pull a little at their time of day
             if scores.get(a, -9) > -1:
@@ -260,7 +263,8 @@ class Robot:
         if night and s["action"] == "sleep" and b > 15:
             scores["sleep"] += 0.35 * (s["streak"] + 1)        # but sleep runs through the night
         return scores, {"night": night, "inbox": inbox, "queue": queue, "habit": habit, "whatson": on,
-                        "weather": sky, "fav": fav, "routine": routine}
+                        "weather": sky, "fav": fav, "routine": routine,
+                        "learned": learned}
 
     def choose(self, now):
         s = self.s
@@ -290,6 +294,9 @@ class Robot:
         s["left"] = self.rng.randint(lo_, hi_)
         s["topic"] = self._pick_topic()
         s["thought"] = self._thought(pick, now)
+        brain.action_started(self, pick, now)
+        if pick == "ponder":
+            s["thought"] = brain.begin_ponder(self, now) or s["thought"]     # one memory reminds him of another
         if pick == "browse":
             computer.start_session(self, now)
         s["sketch"] = None
@@ -319,6 +326,9 @@ class Robot:
         return None
 
     def _pick_topic(self):
+        on_mind = brain.topic(self)
+        if on_mind:
+            return on_mind
         rows = self.store.memories("forgotten_at IS NULL AND hidden=0 AND kind != 'puzzle' AND superseded_by IS NULL",
                                    order="RANDOM()", limit=1)
         return rows[0]["topic"] if rows else ""
@@ -441,6 +451,7 @@ class Robot:
         habits.observe(s, t, s["action"], minutes, hour(t))
         character.observe(s, t, s["action"], minutes)
         whatson.step(self, t)
+        brain.step(self, t, minutes)
         moods.track(self, t)
         wants.check(self, t)
         s["left"] -= minutes
@@ -511,6 +522,7 @@ class Robot:
     def _finish(self, t):
         a = self.s["action"]
         s = self.s
+        brain.action_finished(self, a, t)     # did that help? (robot/brain.py)
         life.finish(self, a, t)       # finds, trips, projects, stars, signals (robot/life.py), before his own repairs
         if a == "wander":
             weather.build_frostbot(self, t)      # only on a frosty morning, once a day
@@ -549,7 +561,8 @@ class Robot:
             if n:
                 self.store.event(t, "sort", "put %d new drawing%s on the racks" % (n, "s" if n > 1 else ""))
         elif a == "ponder":
-            self.recall_one(t)
+            if not brain.finish_ponder(self, t):      # the memory his train of thought led to, or any memory
+                self.recall_one(t)
         elif a == "draw" and s.get("sketch"):
             sketches.finish(self, t)
         elif a == "draw" and self.s.get("topic"):
@@ -621,6 +634,7 @@ class Robot:
         dreams.remember(self, t, mid, text, pattern, from_today)
         self.reinforce(a, t, taught=False)
         self.reinforce(b, t, taught=False)
+        brain.dreamed(self, a["id"], b["id"], t)
         return mid
 
     def nightly(self, t):
@@ -645,6 +659,7 @@ class Robot:
         quirks.review(self, t)
         wants.review(self, t)
         beliefs.review(self, t)
+        brain.nightly(self, t)
         promises.review(self, t)
         character.review(self, t)
         sol = mars.sols_between(s.get("born_at", t), t) + 1
@@ -723,6 +738,7 @@ class Robot:
         for k, v in config.VERDICT_FX.get(verdict or "", {}).items():
             s[k] = clamp(s[k] + v)
         s["last_visit_at"] = t
+        brain.visitor(self, t)
         if verdict == "contradicted":
             wants.notice(self, "dictionary", t, "someone taught me something that didn't check out")
         if verdict == "confirmed":

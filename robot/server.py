@@ -16,7 +16,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import explore
-from . import beliefs, belongings, body, cafe, character, config, dreams, engine, faces, fixit, fuel, garden, letter, life, mars, mirror, moods, neighbour, notes, pet, planner, promises, quirks, safety, salvage, sketches, upgrades, wants, weather, whatson
+from . import beliefs, belongings, body, brain, cafe, character, config, dreams, engine, faces, fixit, fuel, garden, letter, life, mars, mirror, moods, neighbour, notes, pet, planner, promises, quirks, safety, salvage, sketches, upgrades, wants, weather, whatson
 from .engine import Robot, day_key
 from .lessons import STATUS_TEXT, Teacher, public_memory
 from .chat import Chat
@@ -202,6 +202,7 @@ class App:
                 "body": {"condition": body.condition(s["wear"]), "parts": s["parts"],
                          "by_part": body.public_parts(s.get("parts_wear") or {})},
                 "who": character.FIXED, "character": character.public(s), "mirror": mirror.public(s, now),
+                "thinking": brain.public(r, now),
                 "promises": promises.public(s), "pet": pet.public(s),
                 "mood_today": arc, "mood_line": moods.arc_line(arc), "shifts": shifts,
                 "told": [{"at": e["ts"], "text": e["text"]} for e in self.store.events_of("told", now - 30 * 86400, 5)],

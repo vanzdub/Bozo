@@ -69,6 +69,9 @@ def rule_why(robot, pick, now, info):
     if sky in ("fog", "windy", "flurry") and pick in ("draw", "browse", "ponder", "research"):
         return {"fog": "it's foggy outside, so he stays in", "windy": "it's too windy to go out",
                 "flurry": "ice crystals are falling, so he stays in"}[sky]
+    if (info.get("learned") or (None,))[0] == pick:
+        from . import brain
+        return brain.why(pick, info["learned"][1])
     if info.get("fav") == pick:
         return "it's his favourite spot"
     if pick == "recharge":
