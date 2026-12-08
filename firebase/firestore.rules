@@ -17,7 +17,7 @@ service cloud.firestore {
         && request.resource.data.raw is string && request.resource.data.raw.size() <= 2000
         && request.resource.data.from is string && request.resource.data.from.size() <= 64
         && (
-          request.resource.data.path in ['/api/teach', '/api/chat', '/api/leave', '/api/upgrade']
+          request.resource.data.path in ['/api/teach', '/api/chat', '/api/leave', '/api/upgrade', '/api/note']
           || (request.resource.data.path is string
               && request.resource.data.path.matches('/api/admin/[a-z_]{1,20}')
               && request.resource.data.sig is string && request.resource.data.sig.size() == 64)

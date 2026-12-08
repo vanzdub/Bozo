@@ -9,7 +9,7 @@ import math
 import random
 import time
 
-from . import beliefs, belongings, body, cafe, character, computer, config, diary, drawing, dreams, fixit, fuel, garden, greenhouse, habits, letter, life, mars, moods, neighbour, pet, planner, promises, questions, quirks, salvage, sketches, voice, wants, weather, whatson
+from . import beliefs, belongings, body, cafe, character, computer, config, diary, drawing, dreams, fixit, fuel, garden, greenhouse, habits, letter, life, mars, moods, neighbour, notes, pet, planner, promises, questions, quirks, salvage, sketches, voice, wants, weather, whatson
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -210,7 +210,8 @@ class Robot:
             # his own computer, for fun: stronger with an open question or a book he wished for
             "browse": (0.07 + cu / 100 * 0.55 + (0.1 if s.get("question") or any(
                 w.get("key") == "book" and w.get("status") == "open" for w in s.get("wants") or []) else 0)
-                + (config.PROMISE_BROWSE_PULL if promises.next_topic(s) else 0) + cafe.saving_pull(s))
+                + (config.PROMISE_BROWSE_PULL if promises.next_topic(s) else 0) + notes.pull(self, now)
+                + cafe.saving_pull(s))
             if b >= config.BROWSE_MIN_BATTERY else -9,
             "ponder": (0.15 + co / 100 * 0.5) if have_mem else -9,
             "wander": 0.18 + cu / 100 * 0.6,

@@ -244,6 +244,23 @@
           </div>
           <p id="pc-trail-label" class="pc-links-label" hidden>his trail this time</p>
           <ol id="pc-trail" class="pc-trail" aria-label="Pages he read this time"></ol>
+          <div class="pc-notes">
+            <p class="pc-links-label">notes stuck on his screen</p>
+            <ul id="pc-notes" class="pc-notes-list" aria-label="Pages visitors left for him to read"></ul>
+            <form id="note-form" class="pc-note-form">
+              <label for="note-text" class="visually-hidden">A Wikipedia topic or link</label>
+              <input id="note-text" maxlength="200" placeholder="Wikipedia topic or link, e.g. Volcano" autocomplete="off">
+              <button type="submit">Stick it on his screen</button>
+            </form>
+            <p class="pc-note">Leave him a Wikipedia page to read. He gets to it in his own time, one note each time he sits
+              down and a few a day. Only Wikipedia: other links are refused, and nothing you type is ever opened as a link.</p>
+            <p id="note-msg" class="reply" aria-live="polite"></p>
+          </div>
+          <details id="pc-history" class="pc-history">
+            <summary>Everything he's read <span id="pc-total"></span></summary>
+            <ul id="pc-hist" class="pc-hist"></ul>
+            <button type="button" id="pc-hist-more" class="ghost" hidden>older pages</button>
+          </details>
           <p class="pc-note">His own computer. When he wants to entertain himself he reads Wikipedia and clicks links,
             just for fun. What he reads here is <b>read it myself on Wikipedia</b>: not taught by anyone, no fuel.</p>
         </div>

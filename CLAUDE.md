@@ -25,6 +25,7 @@ architecture, data model, the fuel rule, fact-checking, safety and cost.
 - One shared Bozo (DESIGN.md s39): he runs on the owner's Mac with `python3 tools/home.py`; `tools/wake.py` + `.github/workflows/bozo-wake.yml` wake him on
   GitHub; `robot/live.py`, `robot/vault.py` (his locked memory), `robot/mailbox.py` (Firebase mailbox,
   rules in `firebase/`). The site reads `public/` on the `bozo-live` branch (`web/browser/live.js`).
+- `robot/notes.py`: Wikipedia pages visitors stick on his computer screen (DESIGN.md s41).
 - `docs/DESIGN.md`: design, phases, open questions.
 
 ## Hard rules

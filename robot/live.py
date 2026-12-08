@@ -25,11 +25,11 @@ from .browser import BrowserApp, PageHandler, admin_events
 from .engine import rack_state
 
 # paged lists: (endpoint, page size, most items kept in the snapshot)
-PAGED = (("wall", 20, 400), ("racks", config.RACKS_PAGE, 400), ("diary", 10, 200), ("letters", 4, 60))
+PAGED = (("wall", 20, 400), ("readings", 20, 500), ("racks", config.RACKS_PAGE, 400), ("diary", 10, 200), ("letters", 4, 60))
 # one-shot views, made for "a visitor he hasn't met"
 SINGLE = ("state", "mind", "more", "whatson", "salvage", "table", "research_rack", "map", "questions",
           "hello", "chat/hello", "you")
-MAIL_PATHS = ("/api/teach", "/api/chat", "/api/leave", "/api/upgrade")
+MAIL_PATHS = ("/api/teach", "/api/chat", "/api/leave", "/api/upgrade", "/api/note")
 ADMIN_PREFIX = "/api/admin/"
 NEWCOMER = "someone-new"        # the "who" used for the public views: a visitor he hasn't met
 

@@ -1246,3 +1246,35 @@ no key, never fuel, memories, verdicts or progress toward home.
 Simulation (365 days, 10 visitors a day, `sim.py` "Slow growth" table): first own invention around
 week three, toys at about two months, machines at six months, simulators at about a year, 20 made in the
 year. With fewer teachers he stays on the smaller kinds for much longer.
+
+## 41. Notes on his computer, and everything he has read (2026-12-08, owner: "make it so anyone can view bozo's computer and put stuff on it so he can research and bring up his fun and curiosity levels", "also to keep track on what he reads")
+
+Anyone can see his computer on the site (it was already public) and now stick a note on its screen: a
+Wikipedia topic, or an English Wikipedia link (`robot/notes.py`, `POST /api/note`).
+
+- **Wikipedia only.** A link is turned into its article title and never fetched; any other link, other
+  languages and special pages (User:, Talk:, File:, Special:, "List of ...") are refused. The title goes
+  through the lesson word filter, injection, personal-data and gibberish checks, 80 characters at most.
+  His computer still only calls the fixed search/summary/links endpoints in `research.py`.
+- **Limits.** Per visitor (salted hash): 3 notes a day, at most 2 waiting at once. Everyone together: 60 a
+  day, 24 on the screen at once. Duplicates and topics he read in the last 2 days are refused. Unread notes
+  fall off after 21 days. A banned visitor's notes are refused.
+- **What it does to him.** A new note: curiosity +5, loneliness -3, but only for the first 4 notes of a
+  day, so nobody can pump his needs (there is no "fun" need; curiosity is the one that pulls him to the
+  computer). A waiting note makes his computer a little more tempting (+0.08, like a promise). When he
+  sits down, the oldest note is what he looks up (after promises), one note per sitting and at most 6 a
+  day; then he follows links as usual. Reading it: loneliness -3, confusion -1, a thank-you thought and a
+  log line naming the sender's optional name. It is still only reading: no fuel, no lessons, no progress.
+- **Reading history.** Every page he reads is kept (last 500; a running total is kept for ever in
+  `readings_total`) and shown under "Everything he's read" on his computer, newest first, with why he read
+  it ("Mia left a note on his computer about Volcano", "a link on the Dog page", ...).
+  `GET /api/readings?before=` pages it; on the shared Bozo it is `public/readings.json`.
+- **Reaching the Mac Bozo.** Notes travel through the existing free Firebase mailbox (s39). The Firestore
+  rules gain `/api/note` (the owner republishes `firebase/firestore.rules`). `tools/home.py` opens the
+  mailbox when it finds the Firebase service-account key file (`*firebase-adminsdk*.json` in ~/Documents or
+  ~/Downloads, or `FIREBASE_KEY_FILE` in the keys file); this also delivers visitors' lessons and chat to
+  the Mac Bozo. He reads mail every minute; the note shows on the site at his next save (about 5 minutes).
+- Simulation (`python3 sim.py --days 60`, 15 visitors a day, 20 % leave a note): about 2.8 notes read a
+  day; browsing 7 % to 11 % of his time (the notes add sittings), battery stays above 15, need ranges
+  unchanged. Bots scenario: a bot spamming notes 200 times a day gets 3 a day through.
+- Tests: `tests/test_notes.py`.

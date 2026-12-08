@@ -10,7 +10,7 @@ progress levels, lookups per day and cache hit rate.
 import argparse, collections, os, random, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import json
-from robot import beliefs, character, config, faces, fuel, pet, promises, salvage, wants
+from robot import beliefs, character, config, faces, fuel, notes, pet, promises, salvage, wants
 from robot import inventions, places as places_, reading, stars, upgrades, workshop
 from robot.llm import LLM
 from robot.engine import Robot, day_key
@@ -71,6 +71,7 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False, ending
     t = t0
     known_topics = 0
     told = [0]
+    note_tries, note_ok = [0], [0]
     pet_lo = {k: 100 for k in ("charge", "dust", "zoom")}; pet_hi = {k: 0 for k in ("charge", "dust", "zoom")}
     pet_doing = collections.Counter()
     coins_hi = [0]
@@ -100,12 +101,15 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False, ending
                 plan.append((rng.uniform(8, 23) * 3600, who, "LEAVE"))
             if rng.random() < 0.08:     # some ask him to look something up for them
                 plan.append((rng.uniform(8, 23) * 3600, who, "ASK"))
+            if rng.random() < 0.2:      # some stick a Wikipedia page on his computer (robot/notes.py)
+                plan.append((rng.uniform(8, 23) * 3600, who, "NOTE"))
             if rng.random() < 0.3:      # and some come back and see the page (he tells them his news)
                 plan.append((rng.uniform(8, 23) * 3600, who, "LOOK"))
         if scenario == "bots":
             for i in range(200):   # one bot repeating, one bot with varied nonsense
                 plan.append((rng.uniform(0, 24) * 3600, "bot-repeat", "Thing1 is a city"))
                 plan.append((rng.uniform(0, 24) * 3600, "bot-varied", "Thing%d is a %s" % (rng.randint(0, 5999), rng.choice(KINDS))))
+                plan.append((rng.uniform(0, 24) * 3600, "bot-notes", "NOTE"))
         plan.sort()
         pi = 0
         for _ in range(144):                       # 10 minute chunks
@@ -119,6 +123,9 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False, ending
                         faces.note(r, who, t)
                 elif text == "ASK":
                     promises.make(r, who, "", "Thing%d" % rng.randint(0, 5999), t)
+                elif text == "NOTE":
+                    note_tries[0] += 1
+                    note_ok[0] += notes.leave(r, who, "", "Thing%d" % rng.randint(0, 5999), t)[0]
                 elif text == "LOOK":
                     told[0] += len(promises.told(r, who, t))
                 else:
@@ -194,6 +201,9 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False, ending
     mind["beliefs"] = [(b["key"], b["sure"], b["words"], bel_lo.get(b["key"], 0.5), bel_hi.get(b["key"], 0.5))
                        for b in beliefs.public(s)]
     pages = [st.counter_get("browse_pages", k) for k in days_keys]
+    mind["notes"] = dict(tries=note_tries[0], left=note_ok[0],
+                         by=collections.Counter(n["status"] for n in s.get("notes") or []),
+                         read=sum(st.counter_get("notes_read", k) for k in days_keys))
     mind["reading"] = dict(pages=st.count_readings(), reminded=st.count_readings("reminded IS NOT NULL"),
                            clicked=st.count_readings("came_from != ''"), sessions=s.get("browse_seq", 0),
                            max_day=max(pages or [0]), sketches=s.get("sketches", 0),
@@ -272,6 +282,9 @@ def report(days, visitors, scenario, ai=False, db=None, grant=False, ending_now=
     lines += ["His computer: %d sessions, %d pages read (%.1f/day, max %d in a day, cap %d), %d by clicking a link, "
               "%d reminded him of a lesson" % (rd["sessions"], rd["pages"], rd["pages"] / days, rd["max_day"],
                                                 config.BROWSE_PAGES_PER_DAY, rd["clicked"], rd["reminded"])]
+    nt = mi["notes"]
+    lines += ["Notes on his computer: %d tries, %d stuck on his screen, %d read (%.1f/day); last %d kept: %s"
+              % (nt["tries"], nt["left"], nt["read"], nt["read"] / days, sum(nt["by"].values()), dict(nt["by"]))]
     lines += ["Research rack: %d drawings of his own reading (%.2f/day), %d kept in his folder, %d pages waiting to be drawn"
               % (rd["sketches"], rd["sketches"] / days, rd["on_rack"], rd["waiting"])]
     c = mi["cafe"]
