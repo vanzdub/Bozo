@@ -471,6 +471,17 @@ with three.js's GLTFLoader (vendored, r160). Named nodes keep the animation and
 the state effects (eye colour, battery bar, bulb, glitches, bolts, carried
 paper). The block robot stays in `world.js` as the fallback.
 
+Rover look (2026-12-08, owner asked for a look "like WALL-E"): an original
+scrappy salvage rover in the same spirit, deliberately not that character. Two
+long rounded tread belts with road wheels, sprockets and rust fenders; a wide
+low show-cabinet hull with a red show stripe, a sloped dashboard (battery bar),
+bumper headlamps (one dead), a folding solar wing, toolbox and loose cable; a
+wide projector-box head on a turret yoke (no neck stalk) with a rust brow and
+two lens eyes of different sizes; an old film reel on his head; three-finger
+grabber arms. Bozo's own colours stay (cream, rust, red bow tie, gold bulbs,
+blue eyes). The glb is about 650 KB. `web/draw.js` drawBozo and the site logo
+match it.
+
 ## 17. Feeling more alive (added 2026-12-02 at the owner's request)
 
 Built from phases 3 to 5, all on plain rules, all working with no key. Nothing

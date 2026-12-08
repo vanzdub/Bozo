@@ -805,14 +805,14 @@ function kioskText() {
 const bozo = new THREE.Group(); scene.add(bozo);
 const body = new THREE.Group(); bozo.add(body);
 const tan = mat("#c9b79c"), dark = mat("#3a3a3a"), rust = mat("#9a5a32");
-mesh(new THREE.BoxGeometry(1.5, 0.45, 1.7), dark, 0, 0.25, 0, body);                 // treads
+[-0.6, 0.6].forEach((x) => mesh(new THREE.BoxGeometry(0.34, 0.48, 1.86), dark, x, 0.25, 0, body));   // treads
 mesh(new THREE.BoxGeometry(1.2, 1.1, 1.0), tan, 0, 1.0, 0, body);                     // torso
 mesh(new THREE.BoxGeometry(1.24, 0.12, 1.04), rust, 0, 1.5, 0, body);
 let chest = mesh(new THREE.PlaneGeometry(0.6, 0.22), new THREE.MeshBasicMaterial({ color: "#7fe08a" }), 0, 1.15, 0.51, body);
 const head = new THREE.Group(); head.position.y = 1.95; body.add(head);
-mesh(new THREE.BoxGeometry(1.0, 0.7, 0.8), mat("#d8c7ab"), 0, 0, 0, head);
+mesh(new THREE.BoxGeometry(0.86, 0.46, 0.62), mat("#d8c7ab"), 0, 0.02, 0, head);
 const eyeMat = new THREE.MeshBasicMaterial({ color: "#2b9fd6" });
-const eyes = [-0.22, 0.22].map((x) => mesh(new THREE.SphereGeometry(0.11, 10, 10), eyeMat, x, 0.05, 0.4, head));
+const eyes = [[-0.19, 0.08], [0.19, 0.11]].map(([x, r]) => mesh(new THREE.SphereGeometry(r, 10, 10), eyeMat, x, 0.02, 0.33, head));
 mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), dark, 0.15, 0.6, 0, head);
 let bulb = mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: "#e0455a" }), 0.15, 0.88, 0, head);
 const arms = [-1, 1].map((s) => { const a = new THREE.Group(); a.position.set(s * 0.68, 1.4, 0); body.add(a);
