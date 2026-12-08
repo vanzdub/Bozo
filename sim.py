@@ -11,7 +11,7 @@ import argparse, collections, os, random, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import json
 from robot import beliefs, character, config, faces, fuel, notes, pet, promises, salvage, wants
-from robot import inventions, mirror, places as places_, reading, stars, upgrades, workshop
+from robot import brain, inventions, mirror, places as places_, reading, stars, upgrades, workshop
 from robot.llm import LLM
 from robot.engine import Robot, day_key
 from robot.lessons import Teacher
@@ -250,6 +250,8 @@ def run(days, visitors, scenario, seed=1, ai=False, db=None, grant=False, ending
     mind["growth"] = growth
     mind["mirror"] = dict(events=[e["text"] for e in st.q("select text from events where type='self' order by id")],
                           pub=mirror.public(s, t))
+    mind["brain"] = dict(events=[e["text"] for e in st.q("select text from events where type='thought' order by id")],
+                         pub=brain.public(SimBrainView(s, st), t), learn=brain.st(s)["learn"])
     return dict(state=s, mind=mind, body=body, acts=acts, moods=moods, lo=lo, hi=hi, monthly=monthly, look=look, hits=hits, miss=miss,
                 fuel_by=fuel_by, lessons=st.count_memories(), rejected=st.q("select name, sum(value) v from counters where name like 'rejected_%' group by name"))
 
@@ -343,8 +345,25 @@ def report(days, visitors, scenario, ai=False, db=None, grant=False, ending_now=
     lines += ["  " + e for e in mr["events"][:8]] + (["  ..."] if len(mr["events"]) > 12 else []) + ["  " + e for e in mr["events"][8:][-4:]]
     lines += ["  noticed now: " + (" | ".join(n["line"] for n in mr["pub"]["noticed"]) or "nothing")]
     lines += ["  wonders now: " + (" | ".join("%s (%d/%d)" % (w["q"], w["stage"] + 1, w["stages"]) for w in mr["pub"]["wonders"]) or "none")]
+    br = mi["brain"]
+    pb = br["pub"]
+    ins = [e for e in br["events"] if e.startswith(("I've noticed", "I used to"))]
+    kept = [i["line"] for i in pb["insights"]]
+    lines += ["", "Brain engine: %d memory links (strongest %.2f), %d trains of thought logged, %d things learned said out loud" % (
+        pb["links"], max([e["w"] for e in pb["web"]["edges"]] or [0]), len(br["events"]) - len(ins), len(ins))]
+    lines += ["  " + e for e in ins[:8]] + ["  he knows now: " + (" | ".join(kept) or "nothing yet")]
+    lines += ["  on his mind: " + (" | ".join("%s (%.1f)" % (m["what"], m["w"]) for m in pb["mind"]) or "nothing")]
+    lines += ["  thoughts: " + " | ".join([e for e in br["events"] if e not in ins][-4:])]
+    rows = sorted(((k, v) for k, v in br["learn"].items() if v[1] >= 12), key=lambda kv: -kv[1][0])
+    lines += ["  learned (points/hour better, tries): " + ", ".join("%s %.1f/%d" % (k, v[0], v[1]) for k, v in rows[:6])]
     lines += ["Rejected: " + (", ".join("%s %d" % (r["name"][9:], r["v"]) for r in out["rejected"]) or "none")]
     return "\n".join(lines)
+
+
+class SimBrainView:
+    """Just what brain.public needs from a robot."""
+    def __init__(self, s, store):
+        self.s, self.store = s, store
 
 
 if __name__ == "__main__":
