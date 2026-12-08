@@ -538,37 +538,62 @@ function drawScene(canvas, st, t) {
 }
 
 function drawBozo(ctx, x, y, s, st, t) {
+  // the scrappy salvage rover (same look as web/models/bozo.glb, tools/bozo_model.py)
   const sleeping = st.action === "sleep";
   const bob = sleeping ? 0 : Math.sin(t / 300) * s * 0.03;
   const lean = st.mood === "lonely" || st.mood === "wistful" ? -0.08 : st.mood === "proud" ? 0.05 : 0;
+  const rr = (x0, y0, w0, h0, r0) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, w0, h0, r0) : ctx.rect(x0, y0, w0, h0); ctx.fill(); };
   ctx.save(); ctx.translate(x, y + bob); ctx.rotate(lean);
-  // treads
-  ctx.fillStyle = "#3b3b3b"; ctx.fillRect(-s * 0.45, -s * 0.12, s * 0.9, s * 0.16);
-  // body
-  ctx.fillStyle = "#c9b79c"; ctx.fillRect(-s * 0.35, -s * 0.7, s * 0.7, s * 0.58);
-  ctx.fillStyle = "#a8957a"; ctx.fillRect(-s * 0.35, -s * 0.7, s * 0.7, s * 0.06);
-  // chest screen shows battery
+  // treads: a long rounded belt with road wheels, under a rust fender
+  ctx.fillStyle = "#2a2826"; rr(-s * 0.55, -s * 0.2, s * 1.1, s * 0.24, s * 0.12);
+  for (let i = 0; i < 5; i++) { ctx.fillStyle = "#7d858c"; ctx.beginPath(); ctx.arc(-s * 0.4 + i * s * 0.2, -s * 0.08, s * 0.07, 0, 7); ctx.fill();
+    ctx.fillStyle = "#9a5a32"; ctx.beginPath(); ctx.arc(-s * 0.4 + i * s * 0.2, -s * 0.08, s * 0.025, 0, 7); ctx.fill(); }
+  ctx.fillStyle = "#9a5a32"; rr(-s * 0.5, -s * 0.25, s * 1.0, s * 0.05, s * 0.02);
+  // hull: an old show cabinet, wider than tall, with a red show stripe
+  ctx.fillStyle = "#c9b79c"; rr(-s * 0.36, -s * 0.72, s * 0.72, s * 0.48, s * 0.05);
+  ctx.fillStyle = "#9c3a3f"; ctx.fillRect(-s * 0.36, -s * 0.5, s * 0.06, s * 0.04); ctx.fillRect(s * 0.3, -s * 0.5, s * 0.06, s * 0.04);
+  ctx.fillStyle = "#9a5a32"; rr(-s * 0.39, -s * 0.76, s * 0.78, s * 0.06, s * 0.02);
+  // marquee bulbs on the collar, one burnt out
+  for (let i = 0; i < 6; i++) { ctx.fillStyle = i === 4 ? "#6b6250" : "#f2d27a"; ctx.beginPath(); ctx.arc(-s * 0.3 + i * s * 0.12, -s * 0.73, s * 0.018, 0, 7); ctx.fill(); }
+  // dashboard screen shows battery
   const b = (st.needs.battery || 0) / 100;
-  ctx.fillStyle = "#222"; ctx.fillRect(-s * 0.2, -s * 0.55, s * 0.4, s * 0.12);
-  ctx.fillStyle = b < 0.2 ? "#e0455a" : "#7fe08a"; ctx.fillRect(-s * 0.18, -s * 0.53, s * 0.36 * b, s * 0.08);
+  ctx.fillStyle = "#1d2228"; rr(-s * 0.22, -s * 0.62, s * 0.44, s * 0.16, s * 0.02);
+  ctx.fillStyle = b < 0.2 ? "#e0455a" : "#7fe08a"; ctx.fillRect(-s * 0.18, -s * 0.58, s * 0.36 * b, s * 0.08);
   // repairs show as bolts
-  for (let i = 0; i < Math.min(5, st.world.repairs || 0); i++) { ctx.fillStyle = "#777"; ctx.beginPath(); ctx.arc(-s * 0.28 + i * s * 0.14, -s * 0.22, s * 0.025, 0, 7); ctx.fill(); }
-  // head
-  ctx.fillStyle = "#d8c7ab"; ctx.fillRect(-s * 0.28, -s * 1.05, s * 0.56, s * 0.34);
-  ctx.strokeStyle = "#6b5b4b"; ctx.lineWidth = 2; ctx.strokeRect(-s * 0.28, -s * 1.05, s * 0.56, s * 0.34);
-  // eyes
-  ctx.fillStyle = sleeping ? "#6b5b4b" : st.mood === "muddled" ? "#e0a030" : "#2b9fd6";
-  if (sleeping) { ctx.fillRect(-s * 0.18, -s * 0.9, s * 0.12, s * 0.02); ctx.fillRect(s * 0.06, -s * 0.9, s * 0.12, s * 0.02); }
-  else { ctx.beginPath(); ctx.arc(-s * 0.12, -s * 0.9, s * 0.06, 0, 7); ctx.arc(s * 0.12, -s * 0.9, s * (st.mood === "muddled" ? 0.035 : 0.06), 0, 7); ctx.fill(); }
-  // little antenna on his head
-  ctx.strokeStyle = "#6b5b4b"; ctx.beginPath(); ctx.moveTo(0, -s * 1.05); ctx.lineTo(s * 0.05, -s * 1.2); ctx.stroke();
-  ctx.fillStyle = st.mood === "proud" ? "#f2c94c" : "#e0455a"; ctx.beginPath(); ctx.arc(s * 0.05, -s * 1.22, s * 0.035, 0, 7); ctx.fill();
-  // arms
-  ctx.strokeStyle = "#8d7d66"; ctx.lineWidth = Math.max(2, s * 0.05);
+  for (let i = 0; i < Math.min(5, st.world.repairs || 0); i++) { ctx.fillStyle = "#777"; ctx.beginPath(); ctx.arc(-s * 0.28 + i * s * 0.14, -s * 0.33, s * 0.025, 0, 7); ctx.fill(); }
+  // bow tie
+  ctx.fillStyle = "#b0414b"; ctx.beginPath(); ctx.moveTo(0, -s * 0.8); ctx.lineTo(-s * 0.09, -s * 0.85); ctx.lineTo(-s * 0.09, -s * 0.75); ctx.closePath();
+  ctx.moveTo(0, -s * 0.8); ctx.lineTo(s * 0.09, -s * 0.85); ctx.lineTo(s * 0.09, -s * 0.75); ctx.closePath(); ctx.fill();
+  // yoke and a wide projector-box head with a rust brow
+  ctx.fillStyle = "#7d858c"; ctx.fillRect(-s * 0.3, -s * 0.98, s * 0.04, s * 0.18); ctx.fillRect(s * 0.26, -s * 0.98, s * 0.04, s * 0.18);
+  ctx.fillStyle = "#d8c7ab"; rr(-s * 0.27, -s * 1.12, s * 0.54, s * 0.28, s * 0.06);
+  ctx.fillStyle = "#9a5a32"; ctx.beginPath(); ctx.arc(-s * 0.29, -s * 0.98, s * 0.05, 0, 7); ctx.arc(s * 0.29, -s * 0.98, s * 0.05, 0, 7); ctx.fill();
+  ctx.fillRect(-s * 0.26, -s * 1.15, s * 0.52, s * 0.03);
+  ctx.fillStyle = "#1d2228"; rr(-s * 0.23, -s * 1.08, s * 0.46, s * 0.19, s * 0.03);
+  // two lens eyes of different sizes
+  const eye = sleeping ? "#33424d" : st.mood === "muddled" ? "#e0a030" : "#2b9fd6";
+  [[s * 0.11, s * 0.085], [-s * 0.11, s * 0.065]].forEach(([ex, er]) => {
+    ctx.fillStyle = "#7d858c"; ctx.beginPath(); ctx.arc(ex, -s * 0.985, er, 0, 7); ctx.fill();
+    ctx.fillStyle = "#10161c"; ctx.beginPath(); ctx.arc(ex, -s * 0.985, er * 0.78, 0, 7); ctx.fill();
+    ctx.fillStyle = eye;
+    if (sleeping) ctx.fillRect(ex - er * 0.5, -s * 0.99, er, s * 0.015);
+    else { ctx.beginPath(); ctx.arc(ex, -s * 0.985, er * (st.mood === "muddled" && ex < 0 ? 0.25 : 0.42), 0, 7); ctx.fill(); }
+  });
+  // antenna with its bulb, and the old film reel
+  ctx.strokeStyle = "#3a3a3a"; ctx.lineWidth = Math.max(1.5, s * 0.02); ctx.beginPath(); ctx.moveTo(s * 0.14, -s * 1.12); ctx.lineTo(s * 0.14, -s * 1.32); ctx.stroke();
+  ctx.fillStyle = st.mood === "proud" ? "#f2c94c" : "#e0455a"; ctx.beginPath(); ctx.arc(s * 0.14, -s * 1.34, s * 0.035, 0, 7); ctx.fill();
+  ctx.fillStyle = "#7d858c"; ctx.beginPath(); ctx.arc(-s * 0.1, -s * 1.2, s * 0.07, 0, 7); ctx.fill();
+  ctx.fillStyle = "#1d2228"; for (let k = 0; k < 5; k++) { const a = k * 1.2566 + t / 900; ctx.beginPath(); ctx.arc(-s * 0.1 + Math.cos(a) * s * 0.038, -s * 1.2 + Math.sin(a) * s * 0.038, s * 0.014, 0, 7); ctx.fill(); }
+  // grabber arms
+  ctx.strokeStyle = "#7d858c"; ctx.lineWidth = Math.max(2, s * 0.045); ctx.lineCap = "round";
   const wave = st.mood === "lonely" ? Math.sin(t / 200) * 0.6 : 0;
-  ctx.beginPath(); ctx.moveTo(-s * 0.35, -s * 0.5); ctx.lineTo(-s * 0.55, -s * 0.3 - wave * s * 0.3); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(s * 0.35, -s * 0.5); ctx.lineTo(s * 0.55, -s * 0.3); ctx.stroke();
-  if (sleeping) { ctx.fillStyle = "#fff"; ctx.font = Math.round(s * 0.2) + "px sans-serif"; ctx.fillText("z", s * 0.35, -s * 1.15 - ((t / 40) % 20)); }
+  [[-1, wave], [1, 0]].forEach(([d, w]) => {
+    const hx = d * s * 0.56, hy = -s * 0.42 - w * s * 0.3;
+    ctx.beginPath(); ctx.moveTo(d * s * 0.38, -s * 0.66); ctx.lineTo(d * s * 0.5, -s * 0.56); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - s * 0.04, hy + s * 0.06); ctx.moveTo(hx, hy); ctx.lineTo(hx + s * 0.04, hy + s * 0.06); ctx.stroke();
+  });
+  ctx.lineCap = "butt";
+  if (sleeping) { ctx.fillStyle = "#fff"; ctx.font = Math.round(s * 0.2) + "px sans-serif"; ctx.fillText("z", s * 0.35, -s * 1.25 - ((t / 40) % 20)); }
   ctx.restore();
 }
 
