@@ -620,7 +620,8 @@ class Robot:
         if len(rows) < 2:
             return None
         a, b = rows
-        text, pattern = dreams.compose(self, t, a["topic"], b["topic"], self.mood(t))
+        ta, tb = dreams.thing(a), dreams.thing(b)
+        text, pattern, many = dreams.compose(self, t, ta, tb, self.mood(t))
         mid = self.store.add_memory({
             "kind": "dream", "verdict": "dream", "text": text, "topic": "dream",
             "normalized": "", "fingerprint": "", "confidence": 0, "base_strength": 1.0,
@@ -629,7 +630,7 @@ class Robot:
             "sources": [], "facts": ["mixed from: " + a["text"][:80], "and: " + b["text"][:80]],
             "note": "a dream", "links": [a["id"], b["id"]], "teachers": [], "fuel": 0,
         })
-        spec = drawing.dream(mid, a.get("drawing") or {}, b.get("drawing") or {}, self.skill())
+        spec = drawing.dream(mid, ta, tb, many, self.skill())
         self.store.update_memory(mid, drawing=spec)
         dreams.remember(self, t, mid, text, pattern, from_today)
         self.reinforce(a, t, taught=False)

@@ -116,6 +116,18 @@ _ABOUT = re.compile(r"\babout\s+(?:the\s+|a\s+|an\s+)?([a-z][a-z' -]{1,40}?)(?=[
 _NAME = re.compile(r"\b([A-Z][a-z'\-]+(?:\s+(?:of\s+|de\s+|van\s+)?[A-Z][a-z'\-]+){1,3})\b")
 
 
+_HELLO_WORDS = {"hi", "hello", "hey", "yo", "hiya", "howdy", "greetings", "sup"}
+_HELLO_FILL = {"doing", "going", "today", "there", "pal", "mate", "everyone", "morning", "evening", "day"}
+
+
+def _chatty_hello(t):
+    """'hey how are you my good friend' is a hello, not a fact to draw on his wall."""
+    words = re.findall(r"[a-z']+", t.lower())
+    if not words or words[0] not in _HELLO_WORDS or len(words) > 10:
+        return False
+    return all(w in _CHATTER or w in _HELLO_WORDS or w in _HELLO_FILL for w in content_words(t))
+
+
 def subject(text):
     """What an opinion or story is about, for looking it up: a name, an 'about X', or plain words."""
     for m in _NAME.finditer(text):
@@ -141,7 +153,7 @@ def classify(text):
     t = strip_label(text)
     low = t.lower()
     out = {"kind": "fact", "claim": None, "topic": ""}
-    if _GREETING.match(t):
+    if _GREETING.match(t) or _chatty_hello(t):
         out["kind"] = "greeting"
         return out
     if t.endswith("?") or (_Q_START.match(t) and "?" in t):

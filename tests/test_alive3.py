@@ -98,8 +98,38 @@ class Dreams(unittest.TestCase):
 
     def test_wording_varies(self):
         st, r, t = make()
-        texts = {dreams.compose(r, T0, "a", "b", "content")[1] for _ in range(60)}
+        a, b = dreams.thing({"text": "a cat"}), dreams.thing({"text": "a moon"})
+        texts = {dreams.compose(r, T0, a, b, "content")[1] for _ in range(60)}
         self.assertGreater(len(texts), 6)
+
+    def test_dreams_are_about_things_he_can_picture(self):
+        # the owner's example: "a show for reduced, and the whole audience was dog"
+        self.assertIsNone(dreams.thing({"text": "Reduced means made smaller or less in size, amount, price."}))
+        self.assertIsNone(dreams.thing({"text": "Sleep is a natural state of rest."}))
+        self.assertIsNone(dreams.thing({"text": "hey how are you my good friend"}))
+        self.assertEqual(dreams.thing({"text": 'Bee: "A bee is a flying insect that makes honey."'})["word"], "bee")
+        self.assertEqual(dreams.thing({"text": "In meteorology, a cloud is an aerosol"})["word"], "cloud")
+        self.assertEqual(dreams.thing({"text": "turtles are green"})["word"], "turtle")
+        mj = dreams.thing({"text": "Michael Jackson, one of the best musician to exist"})
+        self.assertEqual((mj["word"], mj["name"]), ("Michael Jackson", True))
+        self.assertEqual(dreams.forms(dreams.thing({"text": "a dog is a mammal that barks"}))["many"], "dogs")
+        self.assertEqual(dreams.forms(dreams.thing({"text": "an owl is a bird"}))["one"], "an owl")
+
+    def test_a_dream_says_something_he_really_knows_and_draws_both_things(self):
+        st, r, t = make()
+        for text in ("a dog is a mammal that barks", "a bee is an insect that makes honey", "Reduced means smaller"):
+            st.add_memory(dict(kind="fact", verdict="confirmed", text=text, topic=text.split()[1], normalized="",
+                               fingerprint="", confidence=1, base_strength=1, half_life_days=180, hl_mult=1,
+                               created_at=T0, last_recalled_at=T0, racked_at=T0, teacher_name="", teacher_hash="",
+                               sources=[], facts=[], note="", links=[], teachers=[], fuel=0))
+        for k in range(6):
+            r.s.pop("dream_last", None)
+            mid = r.dream(T0 + 9 * 3600 + k)
+            text = st.memory(mid)["text"]
+            self.assertNotIn("reduced", text.lower())
+            self.assertTrue("barked the whole time" in text or "made honey" in text, text)
+            shapes = {o["s"] for o in st.memory(mid)["drawing"]["objects"]}
+            self.assertEqual(shapes, {"animal", "bug"})
 
     def test_chat_tells_the_dream(self):
         st, r, t = make()

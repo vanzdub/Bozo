@@ -903,6 +903,15 @@ memories (except the nightly dream, as before), changes verdicts or shows progre
   his day (the weather, Nimbus, Pip, his plants, Tim Bolts, a gift) and his mood. When he wakes he tells it (thought
   bubble and log), visitors see it on the page until 2 pm ("Bozo has something for you"), chat answers "what did you
   dream?", the next diary repeats it, and the brain page keeps a dream journal of the last 7.
+  *Fixed 2026-12-09 (owner: "his dreams don't make sense").* A dream is only about things he can picture: a thing
+  from his drawing table named near the start of a memory ("a bee", "a cloud") or a named person, never an idea word
+  ("reduced", "mass", "sleep") or a messy topic key ("bee bee"). The two things are different, said with a/an or a
+  plural ("the whole audience was dogs"), and one detail he really knows comes along when the memory's own words say
+  it ("the dog barked the whole time"). The dream picture draws exactly those two things (a crowd of the "many" one)
+  instead of shuffling bits of two old pictures. Pictures: what he read is only added to a picture when the reading
+  backs the lesson up (confirmed, partly, contradicted), not on an "unclear" match, which can be the wrong page; a
+  caption is only a name when the lesson starts with it ("In meteorology..." is captioned "cloud"); a hello with
+  only chatter words is a greeting, not a lesson. Drawing VERSION 4 redraws old pictures once (dreams keep theirs).
 - **His garden** (`robot/garden.py`). A small greenhouse of spare panel glass west of the door, an old seed tin from
   his show trunk. Two pots to start, one more per 20 skill, up to six. Each kind takes its own days to flower (radish 14
   to cactus 45), faster in summer, slower in winter, at night and in storms. Pots dry out in about 2.5 days; thirsty
