@@ -96,6 +96,23 @@ class Dreams(unittest.TestCase):
         self.assertTrue(dreams.tell_line(r.s, morning).startswith("I had a dream last night."))
         self.assertTrue(st.memory(old))
 
+    def test_old_dreams_hidden_once(self):
+        st, r, t = make()
+        base = dict(kind="dream", verdict="dream", topic="dream", normalized="", fingerprint="", confidence=0,
+                    base_strength=1, half_life_days=21, hl_mult=1, created_at=T0, last_recalled_at=T0, racked_at=T0,
+                    teacher_name="", teacher_hash="", sources=[], facts=[], note="", links=[], teachers=[], fuel=0)
+        old = st.add_memory(dict(base, text="a show for reduced", drawing={"v": 1, "objects": []}))
+        new = st.add_memory(dict(base, text="a dog and bees", drawing={"v": 4, "objects": []}))
+        r.s["dream_journal"] = [{"id": old, "text": "x", "at": T0}, {"id": new, "text": "y", "at": T0}]
+        r.s["dream_last"] = {"id": old, "text": "x", "at": T0}
+        r.s.pop("old_dreams_hidden", None)
+        self.assertEqual(r.hide_old_dreams(), 1)
+        self.assertEqual(st.memory(old)["hidden"], 1)
+        self.assertEqual(st.memory(new)["hidden"], 0)
+        self.assertEqual([j["id"] for j in r.s["dream_journal"]], [new])
+        self.assertNotIn("dream_last", r.s)
+        self.assertEqual(r.hide_old_dreams(), 0)
+
     def test_wording_varies(self):
         st, r, t = make()
         a, b = dreams.thing({"text": "a cat"}), dreams.thing({"text": "a moon"})
