@@ -13,24 +13,53 @@ of it and puts it on his memory wall (as before). Now:
   event log, to visitors who come before DREAM_TELL_UNTIL (on the page and if
   they ask in chat), and in the next diary.
 
+Fixed 2026-12-09 (the owner: "his dreams don't make sense"): a dream is only
+about things he can picture, said as words ("a bee", "dogs", never "reduced"
+or "bee bee"), about two different things, with one detail he really knows
+about one of them ("the dog barked the whole time", because his lesson says
+dogs bark), and its picture shows those two things, not a jumble.
+
 Plain rules. The memory and fuel rules are unchanged: a dream memory earns no
 fuel, and only reinforces the two memories it was made from.
 """
-from . import config
+import re
 
+from . import config, drawing
+
+# {a}/{b}: "a bee" or a name; {as_}/{bs}: "bees"; {the_a}: "the bee". Only things he can picture go in.
 DREAMS = [
     "I dreamed {a} and {b} were the same thing, and nobody minded.",
-    "I dreamed I was putting on a show for {a}, and the whole audience was {b}.",
-    "I dreamed {a} came to visit, but it was wearing {b} like a hat.",
-    "I dreamed I was looking for {a} in the dunes, and every rock I turned over was {b}.",
+    "I dreamed I was putting on a show for {a}, and the whole audience was {bs}.",
+    "I dreamed {a} came to visit, wearing {b} like a hat.",
+    "I dreamed I was looking for {a} in the dunes, and under every rock there were {bs}.",
     "I dreamed {b} was teaching {a} to sing. it was very loud.",
-    "I dreamed my racks were full of {a}, and {b} was sorting them for me.",
+    "I dreamed my racks were full of {as_}, and {b} was sorting them for me.",
     "I dreamed I was {a}. then I was {b}. then I was Bozo again, but taller.",
     "I dreamed {a} and {b} were dancing on Phobos.",
     "I dreamed I mailed {a} to Earth, and it came back as {b}.",
-    "I dreamed I had a ticket to see {a}, but the show was about {b}.",
-    "I dreamed {a} grew in my greenhouse, and its flowers were {b}.",
-    "I dreamed a long train of {a} rolled past the warehouse, with {b} driving.",
+    "I dreamed I had a ticket to see {a}, but the show was all about {bs}.",
+    "I dreamed {a} grew in my greenhouse, and its flowers were tiny {bs}.",
+    "I dreamed a long train of {as_} rolled past the warehouse, with {b} driving.",
+]
+# which slot of a pattern is "many" (drawn as a little crowd)
+MANY = {"bs": "b", "as_": "a"}
+# a detail he really knows: when a memory's own words say it, the dream shows it
+DOES = [
+    (r"\bbark", "barked the whole time"),
+    (r"\bhoney\b", "made honey out of nothing"),
+    (r"\b(pollen|polene|nectar)\b", "left pollen on everything"),
+    (r"\bshells?\b", "kept hiding in a shell"),
+    (r"\beggs?\b", "laid an egg, very carefully"),
+    (r"\b(fly|flies|flying|flew)\b", "flew loops over everything"),
+    (r"\b(swim|swims|swimming)\b|\bin and out of water\b", "swam through the air like it was water"),
+    (r"\b(sing|sings|singer|song|songs|musician|music)\b", "sang the whole time"),
+    (r"\b(dance|dances|dancer|dancing)\b", "danced"),
+    (r"\b(roots?|trunk|branch|branches)\b", "put roots down into the warehouse floor"),
+    (r"\b(leaf|leaves)\b", "dropped leaves on my head"),
+    (r"\b(droplets?|rain|ice crystals?)\b", "rained a little, on purpose"),
+    (r"\bbite\b", "tried to bite my tread"),
+    (r"\b(meow|purr)", "purred like a motor"),
+    (r"\b(roar)", "roared, but politely"),
 ]
 EXTRAS = {
     "neighbour": ["{n} was there too, measuring everything.", "{n} kept saying it was \"statistically unlikely\".",
@@ -50,24 +79,90 @@ MOOD_ENDS = {
     "proud": ["I think it was a good dream. I learned something in it.", "I woke up smiling. on the inside."],
     "wistful": ["I woke up missing something.", "Earth was in it somewhere, I think."],
 }
-NIGHTMARE = ["I dreamed I couldn't find {a} anywhere, and my racks were empty.",
-             "I dreamed {a} kept turning into {b} every time I tried to draw it."]
+NIGHTMARE = ["I dreamed I couldn't find {the_a} anywhere, and my racks were empty.",
+             "I dreamed {the_a} kept turning into {b} every time I tried to draw it."]
 TELL = ["good morning! I had the strangest dream. {d}", "I had a dream last night. {d}",
         "you won't believe what I dreamed. {d}", "listen to this. {d}"]
 
 
+# ideas, not things: they can't sit in an audience or drive a train
+NOT_THINGS = {"sleep", "nap", "dream", "chemistry", "physics", "science", "math", "biology", "medicine", "history",
+              "electricity", "energy", "heat", "light", "time", "love", "art", "music", "weather", "space", "day",
+              "night", "summer", "winter", "year", "century", "hour", "minute", "olympic", "family", "language", "word"}
+
+
+def _plural(w):
+    if w in ("sheep", "fish", "deer"):
+        return w
+    if w in ("mouse",):
+        return "mice"
+    if w in ("person",):
+        return "people"
+    if re.search(r"[^aeiou]y$", w):
+        return w[:-1] + "ies"
+    if re.search(r"(s|sh|ch|x|z)$", w):
+        return w + "es"
+    return w + "s"
+
+
+def thing(m):
+    """What a memory looks like in a dream: {"word", "name", "draw", "does"}, or None.
+
+    Only memories about something he can picture: a thing from his drawing
+    table ("a bee", "a tree") or a named person ("Michael Jackson"). Words like
+    "reduced" or "mass" and a hello don't go into dreams.
+    """
+    from .classify import _NAME, strip_label
+    text = strip_label(m.get("text") or "")
+    low = text.lower()
+    does = next((d for pat, d in DOES if re.search(pat, low)), "")
+    if drawing._person(text, m.get("facts") or []):
+        n = _NAME.search(text)
+        if n and n.start() < 3:
+            return {"word": n.group(1), "name": True, "draw": None, "does": does}
+    head = re.findall(r"[a-z]+", low)[:6]          # it has to be what the memory is about, near the start
+    for word, shape, _c, _n, _s in drawing._things(text, []):
+        if not word or word in drawing.GENERIC or word in NOT_THINGS:
+            continue
+        raw = next((r for r in head if drawing._find(drawing.SHAPES, r) == word), None)
+        if not raw or raw in NOT_THINGS:
+            continue
+        for cut, add in (("ies", "y"), ("es", ""), ("s", "")):
+            if raw.endswith(cut) and not raw.endswith("ss") and drawing._find(drawing.SHAPES, raw[:-len(cut)] + add) == word:
+                raw = raw[:-len(cut)] + add
+                break
+        return {"word": raw, "name": False, "draw": word, "does": does}
+    return None
+
+
+def forms(th):
+    """The ways a dream sentence can say it."""
+    w = th["word"]
+    if th["name"]:
+        return {"one": w, "the": w, "many": "lots of little " + w + "s"}
+    art = "an" if w[:1] in "aeiou" else "a"
+    return {"one": art + " " + w, "the": "the " + w, "many": _plural(w)}
+
+
 def day_memories(robot, t):
-    """Two memories for tonight's dream: today's first, older ones only to fill in."""
+    """Two memories for tonight's dream, about two different things he can picture: today's first."""
     since = t - config.DREAM_DAY_HOURS * 3600
     base = ("forgotten_at IS NULL AND hidden=0 AND racked_at IS NOT NULL AND kind NOT IN ('dream','puzzle') "
             "AND superseded_by IS NULL")
     today = robot.store.memories(base + " AND (created_at > ? OR last_recalled_at > ?)", (since, since),
-                                 order="RANDOM()", limit=2)
-    if len(today) >= 2:
-        return today, True
-    have = {m["id"] for m in today}
-    rest = [m for m in robot.store.memories(base, order="RANDOM()", limit=4) if m["id"] not in have]
-    return (today + rest)[:2], False
+                                 order="RANDOM()", limit=12)
+    picked, words = [], set()
+    def take(rows):
+        for m in rows:
+            th = thing(m)
+            if len(picked) < 2 and th and th["word"].lower() not in words and m["id"] not in {p["id"] for p in picked}:
+                words.add(th["word"].lower())
+                picked.append(m)
+    take(today)
+    if len(picked) >= 2:
+        return picked, True
+    take(robot.store.memories(base, order="RANDOM()", limit=30))
+    return picked, False
 
 
 def ingredients(robot, t):
@@ -103,6 +198,7 @@ def ingredients(robot, t):
 
 
 def compose(robot, t, a, b, mood):
+    """a, b: things from thing(). Returns (text, pattern, which slot is a crowd or "")."""
     rng = robot.rng
     if mood == "muddled" and rng.random() < 0.5:
         text = rng.choice(NIGHTMARE)
@@ -111,14 +207,27 @@ def compose(robot, t, a, b, mood):
         choices = [d for d in DREAMS if d != last] or DREAMS
         text = rng.choice(choices)
     pattern = text
-    text = text.format(a=a, b=b)
+    fa, fb = forms(a), forms(b)
+    many = next((slot for key, slot in MANY.items() if "{" + key + "}" in pattern), "")
+    text = text.format(a=fa["one"], b=fb["one"], as_=fa["many"], bs=fb["many"], the_a=fa["the"])
+    parts = [text]
+    # one thing he really knows about one of them shows up in the dream
+    for th, f, slot in ((a, fa, "a"), (b, fb, "b")):
+        if th.get("does"):
+            who = f["many"] if many == slot and not th["name"] else f["the"]
+            parts.append(who + " " + th["does"] + ".")
+            break
     bits = ingredients(robot, t)
     if bits:
         key, kw = rng.choice(bits)
-        text += " " + rng.choice(EXTRAS[key]).format(**kw)
+        parts.append(rng.choice(EXTRAS[key]).format(**kw))
     if mood in MOOD_ENDS and rng.random() < 0.6:
-        text += " " + rng.choice(MOOD_ENDS[mood])
-    return text[:240], pattern
+        parts.append(rng.choice(MOOD_ENDS[mood]))
+    out = parts[0]
+    for p in parts[1:]:
+        if len(out) + 1 + len(p) <= 240:
+            out += " " + p
+    return out, pattern, many
 
 
 def remember(robot, t, mid, text, pattern, from_today):

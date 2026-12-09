@@ -92,7 +92,7 @@ MORE = {
     "science": "atom", "biology": "flower", "medicine": "heart", "doctor": "person", "teacher": "person",
     "artist": "person", "actor": "person", "athlete": "person", "inventor": "person", "astronaut": "rocket",
     "olympic": "ball", "tennis": "ball", "basketball": "ball", "baseball": "ball", "chess": "gear",
-    "pizza": "pizza", "pie": "pizza", "microphone": "mic", "mic": "mic", "year": "digits", "century": "clock", "hour": "clock", "minute": "clock", "birthday": "heart",
+    "sleep": "moon", "nap": "moon", "dream": "cloud", "pizza": "pizza", "pie": "pizza", "microphone": "mic", "mic": "mic", "year": "digits", "century": "clock", "hour": "clock", "minute": "clock", "birthday": "heart",
 }
 for _k, _v in MORE.items():
     SHAPES.setdefault(stem(_k), _v)
@@ -150,7 +150,7 @@ ROLES = {
 ROLES = {stem(k): v for k, v in ROLES.items()}
 PERSON_HINTS = {stem(w) for w in ("human", "person", "man", "woman", "born", "died")}
 
-VERSION = 3   # bump when the drawing code gets better; old pictures are redrawn once
+VERSION = 4   # bump when the drawing code gets better; old pictures are redrawn once
 
 # where a shape lives in a little scene
 SKY = {"sun", "star", "moon", "planet", "spiral", "cloud", "rain", "snow", "bolt", "bird", "rocket"}
@@ -242,7 +242,9 @@ def _with_reading(things, facts, verdict, kind):
             if t[0] and t[1] != "digits" and t[0] not in read:
                 marks[t[0]] = "x" if verdict == "contradicted" else "q"
     have = {t[0] for t in things}
-    want = 1 if verdict == "confirmed" else 2
+    # only add things from his reading when it backs the lesson up: an "unclear" match may be the wrong
+    # page (a turtle lesson matched a painting called "Bathers with a Turtle" and got paintbrushes)
+    want = {"confirmed": 1, "partly": 2, "contradicted": 2}.get(verdict, 0)
     extras = []
     for raw in re.findall(r"[a-z]+", " ".join(facts).lower()):
         w = _find(SHAPES, raw)
@@ -254,10 +256,15 @@ def _with_reading(things, facts, verdict, kind):
     return kept + extras + marked, marks, len(extras) + len(marked)
 
 
+_NOT_NAMES = {"in", "on", "at", "it", "its", "this", "that", "these", "there", "when", "if", "my", "our", "we",
+              "i", "you", "he", "she", "they", "some", "many", "most", "all", "every", "one", "hey", "hi", "hello"}
+
+
 def _caption(text, things):
     """A short handwritten label: the lesson's subject, as he understood it."""
     words = re.findall(r"[A-Za-z']+", text)
-    names = re.findall(r"(?:[A-Z][a-z]+\s?){1,3}", text)
+    names = [n for n in re.findall(r"^(?:[A-Z][a-z]+\s?){1,3}", text)     # a name the lesson starts with
+             if n.split()[0].lower() not in _NOT_NAMES]
     if names and text[:1].isupper() and names[0].split()[0].lower() not in NUMBERS and \
             names[0].split()[0].lower() not in COLORS and names[0].strip().lower() not in ("a", "an", "the", "no"):
         name = names[0].strip()
@@ -315,11 +322,14 @@ def _person_spec(rng, text, things, who, style, skill):
     return objs, scene
 
 
-def spec(mem_id, text, facts, verdict, skill, mood="content", kind="fact"):
+def spec(mem_id, text, facts, verdict, skill, mood="content", kind="fact", things=None):
     """Build a drawing spec. `skill` 0..1 grows slowly with how much he knows."""
     rng = random.Random(seed_for(mem_id, text))
     style = STYLE_FOR.get("dream" if kind == "dream" else ("correction" if kind == "correction" else verdict), "scribbly")
-    things = _things(text, facts)
+    if things is None:
+        # his reading only fills in a picture when it backs the lesson up (an unsure match may be the wrong page)
+        things = _things(text, facts if verdict in ("confirmed", "partly", "contradicted") else [])
+    own = things
     who = _person(text, facts) if kind != "dream" else None
     if who:
         wobble = round(max(0.15, 1.0 - skill * 0.7) * (1.6 if style in ("scribbly", "messy") else 1.0), 3)
@@ -383,7 +393,7 @@ def spec(mem_id, text, facts, verdict, skill, mood="content", kind="fact"):
         "wobble": wobble,
         "bg": bg,
         "scene": scene,
-        "label": _caption(text, things) if skill >= 0.1 else "",
+        "label": _caption(text, own or things) if skill >= 0.1 else "",
         "objects": objs[:8],
         "scribbles": {"bright": 0, "wobbly": 0, "scribbly": 1, "messy": 3, "dream": 1}[style],
         "sparkles": 3 if style == "bright" and mood == "proud" else 0,
@@ -400,21 +410,23 @@ def redraw(m, skill=None):
                 m.get("kind") or "fact")
 
 
-def dream(mem_id, a, b, skill):
-    """Mix two drawings into one weird new one."""
-    rng = random.Random(seed_for(mem_id, "dream"))
-    objs = []
-    for o in (a.get("objects") or [])[:2] + (b.get("objects") or [])[:2]:
-        o = dict(o)
-        o["x"] = round(min(0.85, max(0.15, o["x"] + rng.uniform(-0.2, 0.2))), 3)
-        o["y"] = round(min(0.85, max(0.2, o["y"] + rng.uniform(-0.2, 0.2))), 3)
-        o["r"] = round(o["r"] * rng.uniform(0.7, 1.4), 3)
-        o["rot"] = round(rng.uniform(-0.8, 0.8), 3)
-        objs.append(o)
-    return {"v": 1, "seed": seed_for(mem_id, "dream"), "style": "dream", "skill": round(skill, 3),
-            "wobble": round(max(0.2, 1.0 - skill * 0.6), 3), "bg": "#e9e3f3",
-            "objects": objs or [{"s": "spiral", "x": 0.5, "y": 0.55, "r": 0.3, "c": "#8e5cc2", "rot": 0}],
-            "scribbles": 2, "sparkles": 4}
+def dream(mem_id, a, b, many, skill):
+    """The dream's picture: the two things in it, drawn the dreamy way (a crowd of the one that was "many").
+
+    a, b: {"draw": shape-table word or None for a person}. Laid out by the same
+    rules as his other drawings, so it reads as "a dog and lots of bees", not a jumble.
+    """
+    def one(th, slot):
+        n = 3 if many == slot else 1
+        if not th or not th.get("draw"):
+            return ("", "person", None, n, 1.0)
+        return (th["draw"], SHAPES[th["draw"]], None, n, 1.15 if slot == "a" and many != "a" else 1.0)
+    things = [one(a, "a"), one(b, "b")]
+    sp = spec(mem_id, "dream", [], "dream", max(skill, 0.34), kind="dream", things=things)
+    sp["skill"] = round(skill, 3)
+    sp["label"] = "dream" if skill >= 0.1 else ""
+    sp["sparkles"] = 4
+    return sp
 
 
 def skill_for(active_memories):
