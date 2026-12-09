@@ -119,6 +119,24 @@ class Robot:
             pet.ensure(self, now)
         belongings.catch_up(self, now)
         self.redraw_old()
+        self.hide_old_dreams()
+
+    def hide_old_dreams(self):
+        """Once (owner, 2026-12-09): dreams from before the dream fix made no sense; hide them and their journal."""
+        if self.s.get("old_dreams_hidden"):
+            return 0
+        n = 0
+        for m in self.store.memories("kind='dream' AND hidden=0", limit=100000):
+            if (m.get("drawing") or {}).get("v", 1) < 4:
+                self.store.update_memory(m["id"], hidden=1)
+                n += 1
+        gone = {m["id"] for m in self.store.memories("kind='dream' AND hidden=1", limit=100000)}
+        self.s["dream_journal"] = [j for j in self.s.get("dream_journal") or [] if j.get("id") not in gone]
+        if (self.s.get("dream_last") or {}).get("id") in gone:
+            self.s.pop("dream_last", None)
+        self.s["old_dreams_hidden"] = True
+        self.store.put("state", self.s)
+        return n
 
     def redraw_old(self):
         """Redraw pictures made by older drawing code, once (dreams keep their old look)."""
